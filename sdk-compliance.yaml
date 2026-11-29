@@ -977,6 +977,48 @@ features:
       - SignOutReason.sessionRevoked
       - SignOutReason.sessionMissing
 
+  auth.swiftui.auth_state:
+    status: implemented
+    symbols:
+      - SupabaseAuthState
+      - SupabaseAuthState.init
+      - SupabaseAuthState.signIn
+      - SupabaseAuthState.signUp
+      - SupabaseAuthState.signOut
+      - SupabaseAuthState.refreshSession
+      - SupabaseAuthState.resetPassword
+      - SupabaseAuthState.clearError
+      - SupabaseAuthState.isAuthenticated
+      - SupabaseAuthState.user
+      - SupabaseAuthState.isLoading
+      - SupabaseAuthState.error
+    supporting_symbols:
+      - SupabaseAuthErrorAlertModifier
+      - SupabaseAuthErrorAlertModifier.init
+
+  auth.swiftui.environment:
+    status: implemented
+    symbols:
+      - EnvironmentValues.supabaseAuth
+    supporting_symbols:
+      - SupabaseAuthStateKey
+
+  auth.swiftui.view_modifiers:
+    status: implemented
+    symbols:
+      - View.supabaseAuth
+      - View.supabaseAuthErrorAlert
+
+  auth.swiftui.views:
+    status: implemented
+    symbols:
+      - SupabaseSignInButton
+      - SupabaseSignInButton.init
+      - SupabaseSignOutButton
+      - SupabaseSignOutButton.init
+      - SupabaseAuthGate
+      - SupabaseAuthGate.init
+
   auth.identities.link_identity:
     status: implemented
     symbols:
