@@ -184,6 +184,7 @@
       try await state.refreshSession()
 
       #expect(state.isLoading == false)
+      #expect(state.error == nil)
       #expect(state.isAuthenticated == true)
     }
 
