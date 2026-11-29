@@ -993,15 +993,11 @@ features:
       - SupabaseAuthState.isLoading
       - SupabaseAuthState.error
     supporting_symbols:
-      - SupabaseAuthErrorAlertModifier
-      - SupabaseAuthErrorAlertModifier.init
 
   auth.swiftui.environment:
     status: implemented
     symbols:
       - EnvironmentValues.supabaseAuth
-    supporting_symbols:
-      - SupabaseAuthStateKey
 
   auth.swiftui.view_modifiers:
     status: implemented
