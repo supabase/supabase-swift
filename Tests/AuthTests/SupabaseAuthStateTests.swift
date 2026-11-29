@@ -73,7 +73,7 @@
 
       #expect(state.isAuthenticated == true)
 
-      await client.signOut()
+      try await client.signOut()
       try await Task.sleep(for: .milliseconds(100))
 
       #expect(state.isAuthenticated == false)
@@ -90,7 +90,7 @@
       }
 
       let state = SupabaseAuthState(auth: client)
-      await state.signIn(email: "test@example.com", password: "password123")
+      try await state.signIn(email: "test@example.com", password: "password123")
 
       #expect(state.isAuthenticated == true)
       #expect(state.user != nil)
@@ -107,9 +107,10 @@
       }
 
       let state = SupabaseAuthState(auth: client)
-      await state.signIn(email: "bad@example.com", password: "wrong")
+      try await state.signIn(email: "bad@example.com", password: "wrong")
 
       #expect(state.isLoading == false)
+      #expect(state.error != nil)
     }
 
     // MARK: - signUp
@@ -122,7 +123,7 @@
       }
 
       let state = SupabaseAuthState(auth: client)
-      await state.signUp(email: "new@example.com", password: "password123")
+      try await state.signUp(email: "new@example.com", password: "password123")
 
       #expect(state.isLoading == false)
       #expect(state.error == nil)
@@ -136,9 +137,10 @@
       }
 
       let state = SupabaseAuthState(auth: client)
-      await state.signUp(email: "", password: "")
+      try await state.signUp(email: "", password: "")
 
       #expect(state.isLoading == false)
+      #expect(state.error != nil)
     }
 
     // MARK: - signOut
@@ -156,7 +158,7 @@
         (HTTPResponse(status: .ok), Data())
       }
 
-      await state.signOut()
+      try await state.signOut()
 
       #expect(state.isAuthenticated == false)
       #expect(state.user == nil)
@@ -179,7 +181,7 @@
         (HTTPResponse(status: .ok), MockData.session)
       }
 
-      await state.refreshSession()
+      try await state.refreshSession()
 
       #expect(state.isLoading == false)
       #expect(state.isAuthenticated == true)
@@ -195,7 +197,7 @@
       }
 
       let state = SupabaseAuthState(auth: client)
-      await state.resetPassword(email: "test@example.com")
+      try await state.resetPassword(email: "test@example.com")
 
       #expect(state.isLoading == false)
       #expect(state.error == nil)
@@ -206,9 +208,14 @@
     @Test
     func clearErrorRemovesError() async throws {
       let client = sut
-      let state = SupabaseAuthState(auth: client)
 
-      state.error = NSError(domain: "TestError", code: 1)
+      // Register a failing response so the auth operation populates error
+      http.respond(when: { $0.path == "/auth/v1/signup" }) { _, _ in
+        (HTTPResponse(status: .badRequest), Data())
+      }
+
+      let state = SupabaseAuthState(auth: client)
+      try await state.signUp(email: "", password: "")
       #expect(state.error != nil)
 
       state.clearError()
