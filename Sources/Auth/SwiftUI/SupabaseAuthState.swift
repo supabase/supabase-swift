@@ -3,22 +3,25 @@
 //  SupabaseAuthUI
 //
 //  SwiftUI integration for Supabase Auth.
-//  Provides an ObservableObject wrapper around SupabaseClient.auth
-//  with environment injection for SwiftUI views.
 //
+//  This file is guarded by #if canImport(SwiftUI) because SwiftUI is not available
+//  on Linux, and the Auth target builds on Linux as well.
+//
+
+#if canImport(SwiftUI)
 
 import Foundation
 import SwiftUI
 
 // MARK: - SupabaseAuthState
 
-/// Observable object that wraps `SupabaseClient.auth` for SwiftUI integration.
+/// Observable object that wraps `AuthClient.auth` for SwiftUI integration.
 ///
 /// Use this class in your SwiftUI views to listen to authentication state changes,
 /// perform sign-in/sign-up/sign-out operations, and handle errors declaratively.
 ///
 /// ```swift
-/// @StateObject private var authState = SupabaseAuthState(client: client)
+/// @StateObject private var authState = SupabaseAuthState(auth: client.auth)
 ///
 /// var body: some View {
 ///     SupabaseAuthGate {
@@ -26,11 +29,11 @@ import SwiftUI
 ///     } unauthenticated: {
 ///         LoginView()
 ///     }
-///     .supabaseAuth(authState)
+///     .environmentObject(authState)
 /// }
 /// ```
 @MainActor
-public final class SupabaseAuthState: ObservableObject, Sendable {
+public final class SupabaseAuthState: ObservableObject {
     /// Whether a user is currently signed in.
     @Published public private(set) var isAuthenticated: Bool = false
 
@@ -43,15 +46,28 @@ public final class SupabaseAuthState: ObservableObject, Sendable {
     /// Any error that occurred during the last auth operation.
     @Published public private(set) var error: Error?
 
-    private let client: SupabaseClient
+    private let auth: AuthClient
+    private var authTask: Task<Void, Never>?
 
-    /// Create an auth state observer bound to a Supabase client.
+    /// Create an auth state observer bound to an `AuthClient`.
     ///
-    /// - Parameter client: The `SupabaseClient` instance to observe.
-    public init(client: SupabaseClient) {
-        self.client = client
-        self.user = client.auth.currentUser
-        self.isAuthenticated = client.auth.currentUser != nil
+    /// - Parameter auth: The `AuthClient` instance to observe.
+    public init(auth: AuthClient) {
+        self.auth = auth
+        self.user = auth.currentUser
+        self.isAuthenticated = auth.currentUser != nil
+        self.authTask = Task { [weak self] in
+            for await change in auth.events() {
+                await MainActor.run {
+                    self?.user = change.session?.user
+                    self?.isAuthenticated = change.status.session != nil
+                }
+            }
+        }
+    }
+
+    deinit {
+        authTask?.cancel()
     }
 
     // MARK: - Authentication Methods
@@ -64,12 +80,17 @@ public final class SupabaseAuthState: ObservableObject, Sendable {
     public func signIn(email: String, password: String) async {
         isLoading = true
         error = nil
-        defer { isLoading = false }
+        defer {
+            isLoading = false
+        }
 
         do {
-            let response = try await client.auth.signIn(email: email, password: password)
-            self.user = response.user
+            let session = try await auth.signIn(email: email, password: password)
+            self.user = session.user
             self.isAuthenticated = true
+            self.error = nil
+        } catch is CancellationError {
+            throw error
         } catch {
             self.error = error
         }
@@ -83,12 +104,24 @@ public final class SupabaseAuthState: ObservableObject, Sendable {
     public func signUp(email: String, password: String) async {
         isLoading = true
         error = nil
-        defer { isLoading = false }
+        defer {
+            isLoading = false
+        }
 
         do {
-            let response = try await client.auth.signUp(email: email, password: password)
-            self.user = response.user
-            self.isAuthenticated = true
+            let result = try await auth.signUp(email: email, password: password)
+            switch result {
+            case .signedIn(let session):
+                self.user = session.user
+                self.isAuthenticated = true
+                self.error = nil
+            case .confirmationRequired(let user):
+                self.user = user
+                self.isAuthenticated = false
+                self.error = nil
+            }
+        } catch is CancellationError {
+            throw error
         } catch {
             self.error = error
         }
@@ -98,12 +131,17 @@ public final class SupabaseAuthState: ObservableObject, Sendable {
     public func signOut() async {
         isLoading = true
         error = nil
-        defer { isLoading = false }
+        defer {
+            isLoading = false
+        }
 
         do {
-            try await client.auth.signOut()
+            try await auth.signOut()
             self.user = nil
             self.isAuthenticated = false
+            self.error = nil
+        } catch is CancellationError {
+            throw error
         } catch {
             self.error = error
         }
@@ -113,12 +151,17 @@ public final class SupabaseAuthState: ObservableObject, Sendable {
     public func refreshSession() async {
         isLoading = true
         error = nil
-        defer { isLoading = false }
+        defer {
+            isLoading = false
+        }
 
         do {
-            let response = try await client.auth.refreshSession()
-            self.user = response.user
-            self.isAuthenticated = response.user != nil
+            let session = try await auth.refreshSession()
+            self.user = session.user
+            self.isAuthenticated = true
+            self.error = nil
+        } catch is CancellationError {
+            throw error
         } catch {
             self.error = error
         }
@@ -130,10 +173,15 @@ public final class SupabaseAuthState: ObservableObject, Sendable {
     public func resetPassword(email: String) async {
         isLoading = true
         error = nil
-        defer { isLoading = false }
+        defer {
+            isLoading = false
+        }
 
         do {
-            try await client.auth.resetPasswordForEmail(email)
+            try await auth.resetPassword(email: email)
+            self.error = nil
+        } catch is CancellationError {
+            throw error
         } catch {
             self.error = error
         }
@@ -162,12 +210,14 @@ public extension EnvironmentValues {
 // MARK: - View Modifiers
 
 public extension View {
-    /// Injects a `SupabaseAuthState` into the view environment.
+    /// Injects a `SupabaseAuthState` into the view environment using
+    /// `.environmentObject` so consumers can observe changes with
+    /// `@EnvironmentObject`.
     ///
     /// - Parameter state: The auth state object to inject.
-    /// - Returns: A view with the auth state available via `@Environment(\.supabaseAuth)`.
+    /// - Returns: A view with the auth state available via `@EnvironmentObject`.
     func supabaseAuth(_ state: SupabaseAuthState) -> some View {
-        environment(\.supabaseAuth, state)
+        environmentObject(state)
     }
 
     /// Shows an alert when an auth error occurs.
@@ -175,9 +225,26 @@ public extension View {
     /// - Parameter state: The auth state object to monitor for errors.
     /// - Returns: A view that displays an alert when `state.error` is non-nil.
     func supabaseAuthErrorAlert(state: SupabaseAuthState) -> some View {
-        alert(
+        modifier(SupabaseAuthErrorAlertModifier(state: state))
+    }
+}
+
+/// View modifier that observes `SupabaseAuthState` and presents an alert
+/// when its `error` property changes.
+private struct SupabaseAuthErrorAlertModifier: ViewModifier {
+    @ObservedObject private var state: SupabaseAuthState
+
+    init(state: SupabaseAuthState) {
+        self.state = state
+    }
+
+    func body(content: Content) -> some View {
+        content.alert(
             state.error?.localizedDescription ?? "Authentication Error",
-            isPresented: .constant(state.error != nil),
+            isPresented: Binding(
+                get: { state.error != nil },
+                set: { if !$0 { state.clearError() } }
+            ),
             actions: {
                 Button("OK") { state.clearError() }
             },
@@ -195,15 +262,30 @@ public extension View {
 /// Requires a `SupabaseAuthState` in the environment.
 public struct SupabaseSignInButton: View {
     @Environment(\.supabaseAuth) private var authState
-    @State private var email = ""
-    @State private var password = ""
+    @Binding var email: String
+    @Binding var password: String
 
-    public init() {}
+    /// Create a sign-in button with credential bindings.
+    ///
+    /// - Parameters:
+    ///   - email: Binding to the email text field.
+    ///   - password: Binding to the password text field.
+    public init(email: Binding<String>, password: Binding<String>) {
+        self._email = email
+        self._password = password
+    }
 
     public var body: some View {
         Button {
             Task {
-                await authState?.signIn(email: email, password: password)
+                do {
+                    try await authState?.signIn(email: email, password: password)
+                } catch is CancellationError {
+                    // Cancellation is not an auth error; do not alert.
+                } catch {
+                    // Error is already published by SupabaseAuthState; the
+                    // supabaseAuthErrorAlert modifier will present it.
+                }
             }
         } label: {
             Text("Sign In")
@@ -228,7 +310,15 @@ public struct SupabaseSignOutButton: View {
 
     public var body: some View {
         Button {
-            Task { await authState?.signOut() }
+            Task {
+                do {
+                    try await authState?.signOut()
+                } catch is CancellationError {
+                    // Cancellation is not an auth error; do not alert.
+                } catch {
+                    // Error is already published by SupabaseAuthState.
+                }
+            }
         } label: {
             Text("Sign Out")
                 .font(.headline)
@@ -254,7 +344,7 @@ public struct SupabaseSignOutButton: View {
 /// }
 /// ```
 public struct SupabaseAuthGate<AuthenticatedContent: View, UnauthenticatedContent: View>: View {
-    @Environment(\.supabaseAuth) private var authState
+    @EnvironmentObject private var authState: SupabaseAuthState
     private let authenticatedContent: AuthenticatedContent
     private let unauthenticatedContent: UnauthenticatedContent
 
@@ -268,7 +358,7 @@ public struct SupabaseAuthGate<AuthenticatedContent: View, UnauthenticatedConten
 
     public var body: some View {
         Group {
-            if authState?.isAuthenticated == true {
+            if authState.isAuthenticated {
                 authenticatedContent
             } else {
                 unauthenticatedContent
@@ -276,3 +366,5 @@ public struct SupabaseAuthGate<AuthenticatedContent: View, UnauthenticatedConten
         }
     }
 }
+
+#endif // canImport(SwiftUI)
