@@ -319,6 +319,23 @@
           "supabase.postgrest.table": .string("users"),
         ])
     }
+
+    @Test
+    func eachMeterProviderGetsItsOwnHistogram() async throws {
+      let client = try makeClient()
+      let other = TelemetryRecorder()
+
+      try await recorder.run {
+        _ = try await client.from("users").select().execute()
+        _ = try await client.from("users").select().execute()
+      }
+      try await other.run {
+        _ = try await client.from("users").select().execute()
+      }
+
+      #expect(recorder.durationPoints().only?.count == 2)
+      #expect(other.durationPoints().only?.count == 1)
+    }
   }
 
   extension Collection {

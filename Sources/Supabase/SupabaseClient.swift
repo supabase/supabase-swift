@@ -79,7 +79,8 @@ import Logging
 /// the providers registered with `OpenTelemetry`. The span carries `supabase.postgrest.operation`
 /// and the table or function the call targets. Its `url.full` keeps the values of `select`,
 /// `order`, `limit` and `offset` and replaces every other query value with `REDACTED`, because
-/// filters carry your data. When the tracer records, `traceparent` names this span instead of the
+/// filters carry your data. An RPC call redacts every query value, because its query can carry
+/// the function's arguments. When the tracer records, `traceparent` names this span instead of the
 /// active one, as the parent of the server's spans. So a PostgREST call carries `traceparent` even
 /// when no span is active.
 public final class SupabaseClient: Sendable {
