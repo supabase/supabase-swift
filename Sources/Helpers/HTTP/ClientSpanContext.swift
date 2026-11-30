@@ -14,4 +14,9 @@
 package enum ClientSpanContext {
   /// The W3C `traceparent` value of the client span, or `nil` outside one.
   @TaskLocal package static var traceParent: String?
+
+  /// The W3C `traceparent` value of a span, from its IDs and flags in hex.
+  package static func traceParent(traceId: String, spanId: String, traceFlags: String) -> String {
+    "00-\(traceId)-\(spanId)-\(traceFlags)"
+  }
 }
