@@ -7,19 +7,25 @@ enum JWTVerifier {
   enum Algorithm: String {
     case rs256 = "RS256"
     case es256 = "ES256"
+    /// EdDSA over Ed25519 only: swift-crypto has no Ed448.
+    case eddsa = "EdDSA"
   }
 
+  /// Binds from the key type, then requires a present `alg` to name that same algorithm.
   static func algorithm(for jwk: JWK) -> Algorithm? {
-    if let alg = jwk.alg {
-      return Algorithm(rawValue: alg)
+    let implied: Algorithm? =
+      switch (jwk.kty, jwk.crv) {
+      case ("RSA", _): .rs256
+      case ("EC", "P-256"): .es256
+      case ("OKP", "Ed25519"): .eddsa
+      default: nil
+      }
+    guard let alg = jwk.alg else {
+      return implied
     }
-    if jwk.kty == "EC", jwk.crv == "P-256" {
-      return .es256
-    }
-    if jwk.kty == "RSA" {
-      return .rs256
-    }
-    return nil
+    // RFC 9864 names the Ed25519 curve directly; it is equivalent to EdDSA on an Ed25519 key.
+    let name = alg == "Ed25519" ? Algorithm.eddsa.rawValue : alg
+    return Algorithm(rawValue: name) == implied ? implied : nil
   }
 
   static func verify(_ jwt: DecodedJWT, with jwk: JWK) -> Bool? {
@@ -46,6 +52,11 @@ enum JWTVerifier {
         return false
       }
       return publicKey.isValidSignature(signature, for: message)
+    case .eddsa:
+      guard let publicKey = jwk.ed25519PublicKey else {
+        return false
+      }
+      return publicKey.isValidSignature(jwt.signature, for: message)
     }
   }
 }
