@@ -114,8 +114,11 @@ import Helpers
     }
 
     /// The `http.client.request.duration` histogram and the meter provider it was built from.
+    ///
+    /// The provider is held weakly, so a provider the app replaced and shut down is not kept
+    /// alive. Once it is gone, the reference is `nil` and the next call builds a new histogram.
     private final class DurationHistogram {
-      let meterProvider: any MeterProvider
+      weak var meterProvider: (any MeterProvider)?
       let histogram: any DoubleHistogram
 
       init(meterProvider: any MeterProvider, histogram: any DoubleHistogram) {
