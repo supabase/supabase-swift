@@ -24,7 +24,7 @@ supports_ed25519() {
 }
 
 openssl_bin=""
-for candidate in "${OPENSSL:-openssl}" \
+for candidate in ${OPENSSL:+"$OPENSSL"} openssl \
   /opt/homebrew/opt/openssl/bin/openssl /opt/homebrew/opt/openssl@3/bin/openssl \
   /usr/local/opt/openssl/bin/openssl /usr/local/opt/openssl@3/bin/openssl; do
   if command -v "$candidate" >/dev/null 2>&1 && supports_ed25519 "$candidate"; then
