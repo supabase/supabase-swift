@@ -171,6 +171,19 @@ struct JWTVerifierTests {
   }
 
   @Test
+  func rs256AllZeroModulusFailsClosed() {
+    let jwk = JWK(
+      kty: "RSA",
+      alg: "RS256",
+      kid: "kid",
+      n: Base64URL.encode(Data(repeating: 0x00, count: 256)),
+      e: "AQAB"
+    )
+
+    #expect(jwk.rsaPublicKey == nil)
+  }
+
+  @Test
   func rs256ModulusWithLeadingZeroByteVerifies() throws {
     let signer = RS256TestSigner()
     let jwk = signer.jwk.withModulusPrefixedByZeroBytes(1)

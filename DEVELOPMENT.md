@@ -373,7 +373,10 @@ supabase stop
 `claimsVerifiesEdDSALocallyAgainstJWKS` needs an Auth server that signs access tokens with an
 Ed25519 (EdDSA) key, while every other integration test relies on the CLI's default ES256 key. It
 runs against a third, minimal project. `supabase gen signing-key` makes only ES256 and RS256 keys,
-so `scripts/gen-eddsa-signing-key.sh` writes the key set with openssl before each start:
+so `scripts/gen-eddsa-signing-key.sh` writes the key set with openssl before each start. It needs
+an openssl with Ed25519 support. The `/usr/bin/openssl` that macOS ships is an older LibreSSL
+without it, so on macOS install OpenSSL 3 with `brew install openssl@3`. The script finds
+Homebrew's OpenSSL on its own; set `OPENSSL` to use another binary.
 
 ```bash
 ./scripts/gen-eddsa-signing-key.sh Tests/IntegrationTests/supabase-eddsa/supabase/signing_keys.json

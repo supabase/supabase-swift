@@ -11,9 +11,35 @@
 #
 # `supabase gen signing-key` makes only ES256 and RS256 keys, so this script uses openssl. Run it
 # before `supabase start` in Tests/IntegrationTests/supabase-eddsa. The output is gitignored.
+#
+# It needs an openssl with Ed25519 support (OpenSSL 1.1.1 or later, LibreSSL 3.7 or later). The
+# /usr/bin/openssl that macOS ships is an older LibreSSL, so the script falls back to Homebrew's
+# OpenSSL (`brew install openssl@3`). Set OPENSSL to pick another binary.
 set -euo pipefail
 
 out="${1:?usage: gen-eddsa-signing-key.sh <output path>}"
+
+supports_ed25519() {
+  "$1" genpkey -algorithm ed25519 >/dev/null 2>&1
+}
+
+openssl_bin=""
+for candidate in "${OPENSSL:-openssl}" \
+  /opt/homebrew/opt/openssl/bin/openssl /opt/homebrew/opt/openssl@3/bin/openssl \
+  /usr/local/opt/openssl/bin/openssl /usr/local/opt/openssl@3/bin/openssl; do
+  if command -v "$candidate" >/dev/null 2>&1 && supports_ed25519 "$candidate"; then
+    openssl_bin="$(command -v "$candidate")"
+    break
+  fi
+done
+if [[ -z "$openssl_bin" ]]; then
+  echo "gen-eddsa-signing-key.sh: no openssl with Ed25519 support found." >&2
+  echo "Install OpenSSL 3 (macOS: brew install openssl@3), or set OPENSSL to its path." >&2
+  exit 1
+fi
+openssl() {
+  "$openssl_bin" "$@"
+}
 
 base64url() {
   base64 | tr '+/' '-_' | tr -d '=\n'
