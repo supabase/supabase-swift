@@ -278,7 +278,7 @@ extension AuthClientTests {
   }
 
   @Test
-  func claims_withEdDSAJWTAndJWKS_shouldVerifyLocally() async throws {
+  func claims_withEdDSASignedJWTAndJWKS_shouldVerifyLocally() async throws {
     let signer = Ed25519TestSigner()
     let jwt = try signer.sign(
       header: #"{"alg":"EdDSA","kid":"eddsa-test-kid","typ":"JWT"}"#,
@@ -300,7 +300,7 @@ extension AuthClientTests {
   }
 
   @Test
-  func claims_withTamperedEdDSAJWT_shouldThrowWithoutFallback() async throws {
+  func claims_withTamperedEdDSASignedJWT_shouldThrowWithoutFallback() async throws {
     let signer = Ed25519TestSigner()
     let jwt = try signer.sign(
       header: #"{"alg":"EdDSA","kid":"eddsa-test-kid","typ":"JWT"}"#,
