@@ -29,8 +29,9 @@ enum TraceContext {
       guard let context = OpenTelemetry.instance.contextProvider.activeSpan?.context else {
         return nil
       }
-      return
-        "00-\(context.traceId.hexString)-\(context.spanId.hexString)-\(context.traceFlags.hexString)"
+      return ClientSpanContext.traceParent(
+        traceId: context.traceId.hexString, spanId: context.spanId.hexString,
+        traceFlags: context.traceFlags.hexString)
     #else
       return nil
     #endif

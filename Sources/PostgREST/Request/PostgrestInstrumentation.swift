@@ -12,9 +12,7 @@ import Helpers
 #if OpenTelemetry
   import OpenTelemetryApi
   import OpenTelemetrySdk
-#endif
 
-#if OpenTelemetry
   /// The client span and duration metric of a PostgREST call, per the OpenTelemetry HTTP client
   /// conventions plus the `supabase.postgrest.*` attributes.
   ///
@@ -71,36 +69,38 @@ import Helpers
             PostgrestTelemetry.redactedURL(url, keepingShapingValues: call.operation != .rpc)))
       }
 
+      // A span that does not record, such as the one the default no-op tracer returns, has
+      // random IDs and is not sampled. Naming it in `traceparent` would turn off server-side
+      // sampling, so the app's own active span, if any, is sent instead.
+      let traceParent =
+        span.isRecording
+        ? ClientSpanContext.traceParent(
+          traceId: span.context.traceId.hexString, spanId: span.context.spanId.hexString,
+          traceFlags: span.context.traceFlags.hexString)
+        : ClientSpanContext.traceParent
+
       let elapsed = stopwatch()
       let result: Result<(HTTPTypes.HTTPResponse, Data), any Error>
       do {
-        // A span that does not record, such as the one the default no-op tracer returns, has
-        // random IDs and is not sampled. Naming it in `traceparent` would turn off server-side
-        // sampling, so the app's own active span, if any, is sent instead.
-        if span.isRecording {
-          let context = span.context
-          let traceParent =
-            "00-\(context.traceId.hexString)-\(context.spanId.hexString)-\(context.traceFlags.hexString)"
-          result = .success(
-            try await ClientSpanContext.$traceParent.withValue(traceParent) { try await send() })
-        } else {
-          result = .success(try await send())
-        }
+        result = .success(
+          try await ClientSpanContext.$traceParent.withValue(traceParent) { try await send() })
       } catch {
         result = .failure(error)
       }
       let seconds = elapsed()
 
       var outcome: [String: AttributeValue] = [:]
+      let errorType: String?
       switch result {
       case .success(let (response, _)):
         let statusCode = response.status.code
         outcome["http.response.status_code"] = .int(statusCode)
-        if statusCode >= 400 { outcome["error.type"] = .string(String(statusCode)) }
+        errorType = statusCode >= 400 ? String(statusCode) : nil
       case .failure(let error):
-        outcome["error.type"] = .string(PostgrestTelemetry.errorType(of: error))
+        errorType = PostgrestTelemetry.errorType(of: error)
       }
-      if case .string(let errorType) = outcome["error.type"] {
+      if let errorType {
+        outcome["error.type"] = .string(errorType)
         span.status = .error(description: errorType)
       }
       span.setAttributes(outcome)
@@ -108,9 +108,37 @@ import Helpers
 
       var metricAttributes = attributes.merging(outcome) { $1 }
       metricAttributes["url.scheme"] = .string(url.scheme ?? "")
-      var histogram = requestDuration(providers.meterProvider)
+      var histogram = requestDuration(providers.meterProvider).histogram
       histogram.record(value: seconds, attributes: metricAttributes)
       return try result.get()
+    }
+
+    /// The `http.client.request.duration` histogram and the meter provider it was built from.
+    private final class DurationHistogram {
+      let meterProvider: any MeterProvider
+      let histogram: any DoubleHistogram
+
+      init(meterProvider: any MeterProvider, histogram: any DoubleHistogram) {
+        self.meterProvider = meterProvider
+        self.histogram = histogram
+      }
+    }
+
+    /// The histogram of the last meter provider a call recorded to, guarded by
+    /// ``durationHistogramLock``. The SDK keeps one storage per instrument but rebuilds the
+    /// instrument on each `build()`, so a call reuses it.
+    nonisolated(unsafe) private static var durationHistogram: DurationHistogram?
+    private static let durationHistogramLock = NSLock()
+
+    /// The `http.client.request.duration` histogram of `meterProvider`, built once per provider.
+    private static func requestDuration(_ meterProvider: any MeterProvider) -> DurationHistogram {
+      durationHistogramLock.withLock {
+        if let cached = durationHistogram, cached.meterProvider === meterProvider { return cached }
+        let built = DurationHistogram(
+          meterProvider: meterProvider, histogram: buildRequestDuration(meterProvider))
+        durationHistogram = built
+        return built
+      }
     }
 
     /// `http.client.request.duration`, in seconds.
@@ -118,7 +146,9 @@ import Helpers
     /// The metrics API cannot set an instrument's unit or description
     /// (open-telemetry/opentelemetry-swift#1315), so they are set only when the app uses the
     /// official SDK, whose builder can.
-    private static func requestDuration(_ meterProvider: any MeterProvider) -> any DoubleHistogram {
+    private static func buildRequestDuration(_ meterProvider: any MeterProvider)
+      -> any DoubleHistogram
+    {
       let builder = meterProvider.meterBuilder(name: scopeName)
         .setInstrumentationVersion(instrumentationVersion: version)
         .build()

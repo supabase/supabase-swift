@@ -7,6 +7,7 @@
 
 import Foundation
 import HTTPTypes
+import Helpers
 
 #if canImport(FoundationNetworking)
   import FoundationNetworking
@@ -79,9 +80,6 @@ enum PostgrestTelemetry {
   /// Starts timing on `clock`. The returned closure gives the seconds since.
   static func stopwatch(on clock: some Clock<Duration>) -> () -> Double {
     let start = clock.now
-    return {
-      let elapsed = start.duration(to: clock.now).components
-      return Double(elapsed.seconds) + Double(elapsed.attoseconds) / 1e18
-    }
+    return { start.duration(to: clock.now).timeInterval }
   }
 }
