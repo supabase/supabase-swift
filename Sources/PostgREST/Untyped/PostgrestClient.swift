@@ -216,8 +216,10 @@ public struct PostgrestClient: Sendable {
       throw PostgrestError(
         kind: .invalidConfiguration,
         message:
-          "PostgrestClient configured with a URL that has no scheme or host: \(configuration.url)")
+          "PostgrestClient configured with a URL that has no scheme or host: \(configuration.url.removingUserInfo)"
+      )
     }
+    CleartextURL.check(configuration.url)
     self.init(checkedConfiguration: configuration)
   }
 
@@ -270,7 +272,7 @@ public struct PostgrestClient: Sendable {
     count: CountOption? = nil
   ) throws -> PostgrestFilterBuilder {
     let bodyData = try configuration.encoder.encodeRequestBody(params)
-    var request = makeRequest("rpc/\(fn)", method: head ? .head : get ? .get : .post)
+    var request = makeRequest("rpc", fn, method: head ? .head : get ? .get : .post)
 
     if head || get {
       request.leadingQuery.append(contentsOf: try Self.queryArguments(forJSONObject: bodyData))

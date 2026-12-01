@@ -91,7 +91,7 @@ struct PostgrestClientInfoFeaturesTests {
 
   @Test
   func aRequestWithoutAClientInfoHeaderGetsNone() {
-    var request = _PostgrestRequest(relation: "todos")
+    var request = _PostgrestRequest(path: ["todos"])
     request.clientInfoFeatures = [.typedAPI]
     let configuration = PostgrestClient.Configuration(
       url: URL(string: "https://example.supabase.co")!)

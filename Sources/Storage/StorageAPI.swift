@@ -39,7 +39,8 @@ struct StorageAPI: Sendable {
     else {
       throw StorageError(
         kind: .invalidConfiguration,
-        message: "StorageClient configured with a URL that has no scheme or host: \(url)")
+        message:
+          "StorageClient configured with a URL that has no scheme or host: \(url.removingUserInfo)")
     }
     guard isLegacySupabaseHost(host) else { return url }
 
@@ -76,6 +77,7 @@ struct StorageAPI: Sendable {
     }
 
     self.configuration = configuration
+    CleartextURL.check(configuration.url)
     self.requests = try StorageRequests(url: configuration.url)
   }
 

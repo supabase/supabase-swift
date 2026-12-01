@@ -125,8 +125,10 @@ public struct FunctionsClient: Sendable {
       throw FunctionsError(
         kind: .invalidConfiguration,
         message:
-          "FunctionsClient configured with a URL that has no scheme or host: \(configuration.url)")
+          "FunctionsClient configured with a URL that has no scheme or host: \(configuration.url.removingUserInfo)"
+      )
     }
+    CleartextURL.check(configuration.url)
     self.configuration = configuration
 
     var logger = configuration.logger.redactingSecrets()
@@ -148,12 +150,14 @@ public struct FunctionsClient: Sendable {
   /// - Parameters:
   ///   - name: The function's slug. May contain a sub-path, like `"api/users/1"`, and a query,
   ///     like `"search?q=swift"`, sent as written. Pass values that need encoding in the `query`
-  ///     option. A `query` option or the region replaces a same-named item.
+  ///     option. A `query` option or the region replaces a same-named item. A `.` or `..` segment
+  ///     throws before any request.
   ///   - body: What to send. `nil` sends no body.
   ///   - options: Method, headers, query, region and timeout for this call.
   /// - Returns: The status, headers and body the function answered with.
-  /// - Throws: ``FunctionsError`` for a query in `name` that Foundation cannot parse, a relay
-  ///   failure, a non-2xx status, a transport failure or an access token provider failure;
+  /// - Throws: ``FunctionsError`` for a `.` or `..` segment in `name`, a query in `name` that
+  ///   Foundation cannot parse, a relay failure, a non-2xx status, a transport failure or an
+  ///   access token provider failure;
   ///   `CancellationError` if the task is cancelled; whatever a
   ///   custom transport or middleware throws.
   @discardableResult
@@ -223,12 +227,14 @@ public struct FunctionsClient: Sendable {
   /// - Parameters:
   ///   - name: The function's slug. May contain a sub-path, like `"api/users/1"`, and a query,
   ///     like `"search?q=swift"`, sent as written. Pass values that need encoding in the `query`
-  ///     option. A `query` option or the region replaces a same-named item.
+  ///     option. A `query` option or the region replaces a same-named item. A `.` or `..` segment
+  ///     throws before any request.
   ///   - body: What to send. `nil` sends no body.
   ///   - options: Method, headers, query, region and timeout for this call.
   /// - Returns: The status and headers, and the body still to be read.
-  /// - Throws: ``FunctionsError`` for a query in `name` that Foundation cannot parse, a relay
-  ///   failure, a non-2xx status, a transport failure or an access token provider failure before
+  /// - Throws: ``FunctionsError`` for a `.` or `..` segment in `name`, a query in `name` that
+  ///   Foundation cannot parse, a relay failure, a non-2xx status, a transport failure or an
+  ///   access token provider failure before
   ///   the head arrives; `CancellationError` if the task is
   ///   cancelled; whatever a custom transport or middleware throws.
   public func stream(

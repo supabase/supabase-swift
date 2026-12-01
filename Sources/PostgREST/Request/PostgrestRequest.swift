@@ -27,7 +27,9 @@ import Logging
 /// shape is not settled.
 public struct _PostgrestRequest: Sendable {
   var method: HTTPTypes.HTTPRequest.Method
-  var relation: String
+  /// The path after the base URL, one raw value per segment: `["todos"]` or `["rpc", "fn"]`.
+  /// Each value is percent-encoded as exactly one segment, so a `/` in a name stays in it.
+  var path: [String]
   var query: [URLQueryItem] = []
 
   /// Query items sent ahead of ``query`` that a later item with the same name never replaces: the
@@ -60,11 +62,11 @@ public struct _PostgrestRequest: Sendable {
 
   init(
     method: HTTPTypes.HTTPRequest.Method = .get,
-    relation: String,
+    path: [String],
     headerFields: HTTPFields = HTTPFields()
   ) {
     self.method = method
-    self.relation = relation
+    self.path = path
     self.headerFields = headerFields
   }
 
@@ -97,6 +99,11 @@ public struct _PostgrestRequest: Sendable {
   ) async throws -> PostgrestResponse<T> {
     if let invalidFilterReason {
       throw PostgrestError(kind: .invalidRequest, message: invalidFilterReason)
+    }
+    // The gateway resolves `.` and `..`, even encoded, so the request would reach another route.
+    if let dots = path.first(where: { PathSegment.isDotSegment($0) }) {
+      throw PostgrestError(
+        kind: .invalidRequest, message: "A table, view or function name must not be '\(dots)'.")
     }
 
     if stripsNulls, headerFields[.accept] == "text/csv" {
@@ -216,7 +223,7 @@ public struct _PostgrestRequest: Sendable {
     }
     return HTTPTypes.HTTPRequest(
       method: method,
-      url: configuration.url.appendingPathComponent(relation).appendingQueryItems(
+      url: path.reduce(configuration.url) { $0.appendingPathSegment($1) }.appendingQueryItems(
         leadingQuery + query),
       headerFields: fields
     )
@@ -235,11 +242,11 @@ extension Data {
 
 extension PostgrestClient {
   func makeRequest(
-    _ relation: String,
+    _ path: String...,
     method: HTTPTypes.HTTPRequest.Method = .get
   ) -> _PostgrestRequest {
     _PostgrestRequest(
-      method: method, relation: relation,
+      method: method, path: path,
       headerFields: PostgrestClient.Configuration.defaultHeaders.merging(
         with: configuration.headers))
   }

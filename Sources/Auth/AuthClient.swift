@@ -222,9 +222,11 @@ public final class AuthClient: Sendable {
     guard configuration.url.hasSchemeAndHost else {
       throw AuthError(
         kind: .invalidConfiguration,
-        message: "AuthClient configured with a URL that has no scheme or host: \(configuration.url)"
+        message:
+          "AuthClient configured with a URL that has no scheme or host: \(configuration.url.removingUserInfo)"
       )
     }
+    CleartextURL.check(configuration.url)
     if configuration.http.containsAccessTokenMiddleware {
       reportIssue(
         "`AuthClient.Configuration.http` holds an `AccessTokenMiddleware`. Auth sends its own "

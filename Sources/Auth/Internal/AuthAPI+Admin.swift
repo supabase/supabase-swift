@@ -200,9 +200,11 @@ extension AuthAPI {
       decode: decoding(CustomProvider.self))
   }
 
-  func adminCustomProvider(identifier: String) -> AuthRequest<CustomProvider> {
-    request(
-      .get, "admin/custom-providers/\(identifier)", decode: decoding(CustomProvider.self))
+  func adminCustomProvider(identifier: String) throws -> AuthRequest<CustomProvider> {
+    try request(
+      .get,
+      url: pathURL("admin/custom-providers", segment: identifier),
+      decode: decoding(CustomProvider.self))
   }
 
   func adminUpdateCustomProvider(
@@ -210,12 +212,17 @@ extension AuthAPI {
     _ changes: UpdateCustomProvider
   ) throws -> AuthRequest<CustomProvider> {
     try request(
-      .put, "admin/custom-providers/\(identifier)", body: encodeBody(changes),
+      .put,
+      url: pathURL("admin/custom-providers", segment: identifier),
+      body: encodeBody(changes),
       decode: decoding(CustomProvider.self))
   }
 
-  func adminDeleteCustomProvider(identifier: String) -> AuthRequest<Void> {
-    request(.delete, "admin/custom-providers/\(identifier)", decode: ignoringBody)
+  func adminDeleteCustomProvider(identifier: String) throws -> AuthRequest<Void> {
+    try request(
+      .delete,
+      url: pathURL("admin/custom-providers", segment: identifier),
+      decode: ignoringBody)
   }
 }
 
@@ -247,8 +254,10 @@ extension AuthAPI {
       decode: decoding(SSOProvider.self))
   }
 
-  func adminSSOProvider(id: String) -> AuthRequest<SSOProvider> {
-    request(.get, "admin/sso/providers/\(id)", decode: decoding(SSOProvider.self))
+  func adminSSOProvider(id: String) throws -> AuthRequest<SSOProvider> {
+    try request(
+      .get, url: pathURL("admin/sso/providers", segment: id),
+      decode: decoding(SSOProvider.self))
   }
 
   func adminUpdateSSOProvider(
@@ -256,11 +265,14 @@ extension AuthAPI {
     _ changes: UpdateSSOProvider
   ) throws -> AuthRequest<SSOProvider> {
     try request(
-      .put, "admin/sso/providers/\(id)", body: encodeBody(changes),
+      .put, url: pathURL("admin/sso/providers", segment: id),
+      body: encodeBody(changes),
       decode: decoding(SSOProvider.self))
   }
 
-  func adminDeleteSSOProvider(id: String) -> AuthRequest<Void> {
-    request(.delete, "admin/sso/providers/\(id)", decode: ignoringBody)
+  func adminDeleteSSOProvider(id: String) throws -> AuthRequest<Void> {
+    try request(
+      .delete, url: pathURL("admin/sso/providers", segment: id),
+      decode: ignoringBody)
   }
 }

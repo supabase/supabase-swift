@@ -34,7 +34,7 @@ struct PostgrestRequestTests {
     url: URL(string: "https://example.supabase.co")!)
 
   private func accept(_ accept: String?) -> String? {
-    var request = _PostgrestRequest(relation: "todos")
+    var request = _PostgrestRequest(path: ["todos"])
     request.stripsNulls = true
     if let accept {
       request.headerFields[.accept] = accept

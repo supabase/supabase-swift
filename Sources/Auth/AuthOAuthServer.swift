@@ -60,7 +60,9 @@ public struct AuthOAuthServer: Sendable {
   public func authorizationDetails(
     id: String
   ) async throws -> OAuthAuthorizationDetailsResult {
-    try await api.authorizedExecute { authAPI.oauthAuthorizationDetails(id: id, accessToken: $0) }
+    try await api.authorizedExecute {
+      try authAPI.oauthAuthorizationDetails(id: id, accessToken: $0)
+    }
   }
 
   /// Approves a pending OAuth authorization request.

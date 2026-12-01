@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import Helpers
 
 /// One object path, ready for a URL or a JSON body.
 ///
@@ -55,18 +56,8 @@ struct ObjectKey: Hashable, Sendable {
     return trailingSlash && !parts.isEmpty ? joined + "/" : joined
   }
 
-  /// What stays literal inside one segment: the RFC 3986 path characters minus `+`, which some
-  /// proxies decode as a space. Spelled out because `.urlPathAllowed` differs by platform:
-  /// Linux's lacks `;`.
-  private static let allowed = CharacterSet(
-    charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~!$&'()*,;=:@")
-
   /// Percent-encodes one segment. Bucket ids go through this for the one segment they occupy.
   static func encode(_ segment: String) -> String {
-    switch segment {
-    case ".": "%2E"
-    case "..": "%2E%2E"
-    default: segment.addingPercentEncoding(withAllowedCharacters: allowed) ?? segment
-    }
+    PathSegment.encode(segment)
   }
 }

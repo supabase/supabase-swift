@@ -37,7 +37,7 @@ struct StorageRequests: Sendable {
     guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
       throw StorageError(
         kind: .invalidConfiguration,
-        message: "Storage client initialized with an invalid URL: \(url)")
+        message: "Storage client initialized with an invalid URL: \(url.removingUserInfo)")
     }
     let resumableURL = try StorageAPI.storageHost(url)
     while components.percentEncodedPath.hasSuffix("/") {

@@ -120,6 +120,7 @@ public struct AuthAdminClient: Sendable {
   ///
   /// - Parameter configuration: The settings the client is created with.
   public init(configuration: Configuration) {
+    CleartextURL.check(configuration.url)
     if configuration.http.containsAccessTokenMiddleware {
       reportIssue(
         "`AuthAdminClient.Configuration.http` holds an `AccessTokenMiddleware`. The admin client "

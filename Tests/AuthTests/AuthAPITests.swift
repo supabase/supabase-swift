@@ -438,7 +438,7 @@ struct AuthAPITests {
 
   @Test
   func oauthAuthorizationDetailsDecodesDetailsOrARedirect() throws {
-    let request = api.oauthAuthorizationDetails(id: "abc", accessToken: "token")
+    let request = try api.oauthAuthorizationDetails(id: "abc", accessToken: "token")
 
     let details = try request.decode(
       ok,

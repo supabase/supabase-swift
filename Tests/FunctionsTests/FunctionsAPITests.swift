@@ -379,6 +379,29 @@ struct FunctionsAPITests {
     }
   }
 
+  @Test(arguments: [
+    "../auth/v1/admin/users", "..", ".", "fn/../../auth", "fn/./x", "a/..?x=1", "%2E%2E/auth",
+  ])
+  func dotSegmentInTheNameThrowsBeforeAnyRequest(name: String) {
+    #expect {
+      _ = try FunctionsAPI.makeRequest(
+        name: name, body: nil, options: .init(), configuration: configuration)
+    } throws: { error in
+      (error as? FunctionsError)?.kind == .invalidRequest
+    }
+  }
+
+  @Test(arguments: [
+    ("fn/sub/path", "/functions/v1/fn/sub/path"),
+    ("fn..x/.hidden", "/functions/v1/fn..x/.hidden"),
+    ("fn?x=..", "/functions/v1/fn?x=.."),
+  ])
+  func nameKeepsItsSubPath(name: String, path: String) throws {
+    let (request, _) = try FunctionsAPI.makeRequest(
+      name: name, body: nil, options: .init(), configuration: configuration)
+    #expect(request.path == path)
+  }
+
   private func assertRequest(
     name: String,
     body: FunctionBody? = nil,

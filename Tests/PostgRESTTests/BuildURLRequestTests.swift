@@ -266,6 +266,36 @@ struct BuildURLRequestTests {
     }
   }
 
+  @Test(arguments: [
+    ("a/b", "/a%2Fb?select=%2A"),
+    ("../auth/v1/admin/users", "/..%2Fauth%2Fv1%2Fadmin%2Fusers?select=%2A"),
+    ("my table", "/my%20table?select=%2A"),
+  ])
+  func relationIsOneSegment(relation: String, path: String) async throws {
+    try await send { $0.from(relation).select() }
+
+    #expect(transport.requests.first?.head.path == path)
+  }
+
+  @Test(arguments: [
+    ("a/b", "/rpc/a%2Fb"),
+    ("../../auth/v1/admin/users", "/rpc/..%2F..%2Fauth%2Fv1%2Fadmin%2Fusers"),
+  ])
+  func rpcFunctionNameIsOneSegment(name: String, path: String) async throws {
+    try await send { try $0.rpc(name) }
+
+    #expect(transport.requests.first?.head.path == path)
+  }
+
+  @Test(arguments: [".", ".."])
+  func dotRelationOrFunctionThrowsBeforeAnyRequest(name: String) async throws {
+    let client = try PostgrestClient(
+      configuration: .init(url: url, http: .init(transport: transport)))
+    await #expect(throws: PostgrestError.self) { try await client.from(name).select().execute() }
+    await #expect(throws: PostgrestError.self) { try await client.rpc(name).execute() }
+    #expect(transport.requests.isEmpty)
+  }
+
   @Test
   func configurationKeepsTheHeadersItWasCreatedWith() throws {
     let client = try PostgrestClient(configuration: .init(url: url, schema: nil))

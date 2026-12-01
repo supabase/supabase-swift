@@ -138,7 +138,7 @@ extension PostgrestClient {
   public func rpc<F: _PostgrestFunction>(_ function: F) throws -> _PostgrestFunctionQuery<F.Result>
   {
     let client = scoped(toDeclaredSchema: F.Schema.name)
-    var request = client.makeRequest("rpc/\(F.functionName)", method: .post)
+    var request = client.makeRequest("rpc", F.functionName, method: .post)
     request.body = try client.configuration.typedEncoder.encodeRequestBody(function)
     return _PostgrestFunctionQuery(client: client, request: request)
   }

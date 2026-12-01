@@ -40,6 +40,11 @@ import Logging
 /// the actor. A stream is registered by the time its method returns, so it sees every change
 /// the next action causes.
 ///
+/// The client sends the `apikey` header's value in the WebSocket URL's query, as `apikey=…`,
+/// because a browser-style WebSocket handshake cannot carry custom headers. Proxies and server
+/// access logs that record full URLs record the key. An `http` URL connects over `ws`, so for any
+/// host other than this device, use `https`: the client reports a cleartext URL once per host.
+///
 /// ## Topics
 /// ### Channels
 /// - ``channels``
@@ -224,8 +229,10 @@ public actor RealtimeClient {
       throw RealtimeError(
         kind: .invalidConfiguration,
         message:
-          "RealtimeClient configured with a URL that has no scheme or host: \(configuration.url)")
+          "RealtimeClient configured with a URL that has no scheme or host: \(configuration.url.removingUserInfo)"
+      )
     }
+    CleartextURL.check(configuration.url)
     if configuration.http.containsAccessTokenMiddleware {
       reportIssue(
         "`RealtimeClient.Configuration.http` holds an `AccessTokenMiddleware`. Realtime takes its "

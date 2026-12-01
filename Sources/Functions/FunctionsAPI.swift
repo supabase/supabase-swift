@@ -29,8 +29,8 @@ enum FunctionsAPI {
   /// wins. A region, per call or client-wide, goes out as both the `x-region` header and the
   /// `forceFunctionRegion` query item, which is what the gateway reads.
   ///
-  /// - Throws: ``FunctionsError`` with kind `.invalidRequest` when Foundation cannot parse the
-  ///   query in `name`.
+  /// - Throws: ``FunctionsError`` with kind `.invalidRequest` for a `.` or `..` path segment, or
+  ///   when Foundation cannot parse the query in `name`.
   static func makeRequest(
     name: String,
     body: FunctionBody?,
@@ -66,14 +66,25 @@ enum FunctionsAPI {
   /// itself, are removed. Names match byte for byte, as a server compares them: `é` and `e` plus
   /// a combining accent are different names.
   ///
-  /// - Throws: ``FunctionsError`` with kind `.invalidRequest` when Foundation cannot parse the
-  ///   query, which iOS 16 and macOS 13 do for a raw space or non-ASCII character.
+  /// - Throws: ``FunctionsError`` with kind `.invalidRequest` for a `.` or `..` path segment, or
+  ///   when Foundation cannot parse the query, which iOS 16 and macOS 13 do for a raw space or
+  ///   non-ASCII character.
   static func functionURL(name: String, base: URL, replacing: [String]) throws -> URL {
     // Scalars, not Characters: a combining mark after `?` or `#` joins it into one Character,
     // which would hide the delimiter.
     let parts = name.unicodeScalars.prefix { $0 != "#" }
       .split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false)
-    let url = base.appendingPathComponent(String(Substring(parts[0])))
+    let path = String(Substring(parts[0]))
+    // The gateway resolves `.` and `..` before routing, so `../auth/v1/admin/users` would reach
+    // Auth with this client's key. `/` stays: it addresses a route inside the function.
+    if path.split(separator: "/", omittingEmptySubsequences: false).contains(where: {
+      PathSegment.isDotSegment($0.removingPercentEncoding ?? String($0))
+    }) {
+      throw FunctionsError(
+        kind: .invalidRequest,
+        message: "A function name must not contain a '.' or '..' path segment: '\(path)'.")
+    }
+    let url = base.appendingPathComponent(path)
     guard let rawQuery = parts.dropFirst().first else { return url }
     guard var components = URLComponents(string: "\(url.absoluteString)?\(Substring(rawQuery))")
     else {

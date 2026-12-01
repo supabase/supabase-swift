@@ -113,6 +113,18 @@ extension AuthAPI {
     return AuthRequest(head: head, body: body, decodeBody: decode)
   }
 
+  /// The URL for `path` followed by `value` as one percent-encoded segment.
+  ///
+  /// - Throws: ``AuthError`` with kind ``AuthError/Kind-swift.struct/invalidRequest`` when
+  ///   `value` is `.` or `..`: the API gateway resolves those, even encoded, so the request would
+  ///   reach a different route.
+  func pathURL(_ path: String, segment value: String) throws -> URL {
+    guard !PathSegment.isDotSegment(value) else {
+      throw AuthError.invalidRequest("An identifier must not be '\(value)'.")
+    }
+    return url.appendingPathComponent(path).appendingPathSegment(value)
+  }
+
   /// Encodes a request body as JSON.
   ///
   /// - Throws: ``AuthError`` with kind ``AuthError/Kind-swift.struct/invalidRequest`` when
@@ -621,10 +633,10 @@ extension AuthAPI {
   func oauthAuthorizationDetails(
     id: String,
     accessToken: String
-  ) -> AuthRequest<OAuthAuthorizationDetailsResult> {
-    request(
+  ) throws -> AuthRequest<OAuthAuthorizationDetailsResult> {
+    try request(
       .get,
-      url: url.appendingPathComponent("oauth/authorizations").appendingPathComponent(id),
+      url: pathURL("oauth/authorizations", segment: id),
       authorization: bearer(accessToken),
       decode: decoding(OAuthAuthorizationDetailsResult.self))
   }
@@ -636,8 +648,7 @@ extension AuthAPI {
   ) throws -> AuthRequest<OAuthRedirect> {
     try request(
       .post,
-      url: url.appendingPathComponent("oauth/authorizations")
-        .appendingPathComponent(authorizationID)
+      url: pathURL("oauth/authorizations", segment: authorizationID)
         .appendingPathComponent("consent"),
       authorization: bearer(accessToken),
       body: encodeBody(["action": action]), decode: decoding(OAuthRedirect.self))
