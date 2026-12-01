@@ -59,6 +59,10 @@ extension StorageClient {
     /// - Warning: Experimental. See ``ResumableUpload``.
     @_spi(Experimental) public var resumable = ResumableUploadConfiguration()
 
+    /// The signed-in user's ID, which binds each resumable upload record to its user. The
+    /// `Supabase` client sets it from Auth; a standalone client has no user.
+    package var resumableOwner: @Sendable () -> String? = { nil }
+
     /// The transport and middleware chain every request goes through.
     ///
     /// To send a user's access token, add an `AccessTokenMiddleware` to its middlewares. It runs

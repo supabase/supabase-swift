@@ -194,6 +194,101 @@ struct ResumableUploadTests {
       ])
   }
 
+  /// A server that answers every `PATCH` with `409`, while its offset keeps moving between two
+  /// values, never lets the upload finish. Each resync counts as a retry, so `retryTimeout` ends
+  /// it with the last `409`.
+  @Test
+  func repeatedConflictsSpendTheRetryBudgetAndFailTheUpload() async throws {
+    let loop: [Script.Step] = [
+      Self.status(409), Self.head(offset: 8), Self.status(409), Self.head(offset: 0),
+    ]
+    let script = Script(
+      [Self.created(offset: 0)] + Array(repeating: loop, count: 50).flatMap { $0 })
+    let upload = try makeBucket(script, retryTimeout: .seconds(5))
+      .resumableUpload(path: "video.mp4", fileURL: fileURL)
+
+    try await upload.start()
+    let error = await #expect(throws: StorageError.self) { try await upload.result }
+
+    #expect(error?.kind == .server)
+    #expect(error?.response?.status.code == 409)
+    #expect(!script.steps.value.isEmpty)
+    #expect(try store.records().count == 1)
+  }
+
+  private struct CountingClock: Clock {
+    let sleeps = LockIsolated(0)
+    var now: ContinuousClock.Instant { .now }
+    var minimumResolution: Duration { .zero }
+    func sleep(until deadline: ContinuousClock.Instant, tolerance: Duration?) async throws {
+      sleeps.withValue { $0 += 1 }
+    }
+  }
+
+  @Test
+  func eachStallWaitsBeforeTheNextAttempt() async throws {
+    let clock = CountingClock()
+    let script = Script(
+      [Self.created(offset: 0)] + Array(repeating: Self.appended(offset: 0), count: 20))
+    let upload = try makeStorage(script, clock: clock).from("bucket")
+      .resumableUpload(path: "video.mp4", fileURL: fileURL)
+
+    try await upload.start()
+    _ = try? await upload.result
+
+    #expect(clock.sleeps.value == ResumableUpload.stallBudget)
+  }
+
+  @Test
+  func anUploadThatIsGoneOnEveryChunkSpendsTheBudget() async throws {
+    let loop: [Script.Step] = [Self.status(404), Self.created(offset: 0)]
+    let script = Script(
+      [Self.created(offset: 0)] + Array(repeating: loop, count: 20).flatMap { $0 })
+    let upload = try makeBucket(script).resumableUpload(path: "video.mp4", fileURL: fileURL)
+
+    try await upload.start()
+    let error = await #expect(throws: StorageError.self) { try await upload.result }
+
+    #expect(error?.kind == .server)
+    let creates = script.log.value.filter { $0.hasPrefix("POST") }
+    #expect(creates.count == ResumableUpload.stallBudget + 1)
+  }
+
+  @Test
+  func anOffsetThatNeverMovesSpendsTheBudget() async throws {
+    let script = Script(
+      [Self.created(offset: 0)] + Array(repeating: Self.appended(offset: 0), count: 20))
+    let upload = try makeBucket(script).resumableUpload(path: "video.mp4", fileURL: fileURL)
+
+    try await upload.start()
+    let error = await #expect(throws: StorageError.self) { try await upload.result }
+
+    #expect(error?.kind == .server)
+    let patches = script.log.value.filter { $0.hasPrefix("PATCH") }
+    #expect(patches.count == ResumableUpload.stallBudget + 1)
+  }
+
+  /// Four stalls, progress, then four more: eight in all, more than the budget, but progress
+  /// refills it, so the upload completes. Each resync moves the offset, since one that finds it
+  /// unchanged fails at once.
+  @Test
+  func progressRefillsTheBudget() async throws {
+    #expect(ResumableUpload.stallBudget < 8)
+    let before: [Script.Step] = [
+      Self.status(409), Self.head(offset: 4), Self.status(409), Self.head(offset: 0),
+    ]
+    let after: [Script.Step] = [
+      Self.status(409), Self.head(offset: 12), Self.status(409), Self.head(offset: 8),
+    ]
+    let script = Script(
+      [Self.created(offset: 0)] + before + before + [Self.appended(offset: 8)] + after + after
+        + [Self.appended(offset: 16), Self.appended(offset: 20, complete: true)])
+    let upload = try makeBucket(script).resumableUpload(path: "video.mp4", fileURL: fileURL)
+
+    try await upload.start()
+    _ = try await upload.result
+  }
+
   @Test
   func aConflictThatLeavesTheOffsetUnchangedFailsTheUpload() async throws {
     let script = Script([

@@ -96,6 +96,8 @@ public actor ResumableUpload {
   public nonisolated let path: String
   /// The size of the upload.
   public nonisolated let totalBytes: Int64
+  /// The signed-in user the upload is made for, which its record keeps.
+  nonisolated let owner: String?
 
   /// Where the upload is now. ``statusChanges()`` reports every change.
   public private(set) var status: Status {
@@ -181,7 +183,7 @@ public actor ResumableUpload {
     handle(fingerprint: record.fingerprint, api: api) {
       ResumableUpload(
         fingerprint: record.fingerprint, bucketID: record.bucketID, path: record.path,
-        totalBytes: record.totalBytes, input: .prepared(record.source),
+        totalBytes: record.totalBytes, owner: record.owner, input: .prepared(record.source),
         options: UploadOptions(
           contentType: record.contentType,
           cacheControl: CacheControl(rawValue: record.cacheControl),
@@ -191,14 +193,15 @@ public actor ResumableUpload {
   }
 
   init(
-    fingerprint: Fingerprint, bucketID: String, path: String, totalBytes: Int64, input: Input,
-    options: UploadOptions, api: StorageAPI
+    fingerprint: Fingerprint, bucketID: String, path: String, totalBytes: Int64,
+    owner: String?, input: Input, options: UploadOptions, api: StorageAPI
   ) {
     self.id = ID(rawValue: fingerprint.rawValue)
     self.fingerprint = fingerprint
     self.bucketID = bucketID
     self.path = path
     self.totalBytes = totalBytes
+    self.owner = owner
     self.input = input
     self.options = options
     self.api = api
@@ -248,6 +251,7 @@ public actor ResumableUpload {
   ///   ``Status/failed(_:)``.
   public func start() async throws {
     guard case .pending = status, !startInProgress else { return }
+    try checkOwner()
     startInProgress = true
     let key = liveKey
     let claimed = claimLive(key)
@@ -294,6 +298,28 @@ public actor ResumableUpload {
     }
   }
 
+  /// Refuses to send an upload made for a user other than the one signed in now, since the
+  /// requests would carry that user's token.
+  private nonisolated func checkOwner() throws {
+    guard api.configuration.resumableOwner() == owner else {
+      throw StorageError(
+        kind: .invalidRequest, message: "The upload was made for another user.")
+    }
+  }
+
+  /// Pauses every upload in flight in this process for a signed-in user of `api`'s project and
+  /// record directory, so none goes on with the next user's token after sign-out.
+  static func pauseUserUploads(api: StorageAPI) async {
+    let directory = ResumableStore(configuration: api.configuration.resumable).directory.path + "/"
+    let uploads = live.withValue { live in
+      live.filter { $0.key.hasPrefix(directory) }.compactMap(\.value.upload)
+    }
+    for upload in uploads
+    where upload.owner != nil && upload.api.configuration.url == api.configuration.url {
+      await upload.pause()
+    }
+  }
+
   /// Gives up the claim ``start()`` took on the record when it ends without uploading.
   private func releaseStart(_ key: String) {
     Self.live.withValue { live in
@@ -316,6 +342,7 @@ public actor ResumableUpload {
   ///   that way, or the error the new attempt fails with.
   public func resume() async throws {
     guard canResume else { return }
+    try checkOwner()
     await loop?.value
     guard canResume else { return }
     guard record != nil else { return try await startAgain() }
@@ -398,19 +425,26 @@ public actor ResumableUpload {
     loop = Task { await run(from: offset, next: next) }
   }
 
+  /// How many steps in a row may leave the upload where it was before it fails: a `404` or `410`
+  /// recreate, or a chunk the server accepts without moving its offset. A chunk that moves the
+  /// offset refills it. One expiry is recreated as the spec says; a server that loses the upload
+  /// on every chunk would otherwise create uploads forever.
+  static let stallBudget = 5
+
   private func run(from start: Int64, next first: Next) async {
     var offset = start
     var next = first
     var retry = 0
     var waited = Duration.zero
-    while !pauseRequested, let record {
+    var stalls = 0
+    upload: while !pauseRequested, let record {
       do {
         switch next {
         case .resync(let conflict):
           let serverOffset = try await tus.offset(of: record.uploadURL)
           if let conflict, serverOffset == offset {
             fail(conflict, keepRecord: false)
-            break
+            break upload
           }
           offset = serverOffset
           next = .append
@@ -418,41 +452,82 @@ public actor ResumableUpload {
           offset = try await recreate(record).lastKnownOffset
           next = .append
         case .append:
-          guard let more = try await append(at: offset) else { break }
-          offset = more
+          guard let more = try await append(at: offset) else { break upload }
           retry = 0
           waited = .zero
+          if more > offset {
+            stalls = 0
+          } else {
+            guard await stalled(&stalls, "the server accepted a chunk without moving its offset")
+            else { break upload }
+          }
+          offset = more
           continue
         }
       } catch is CancellationError {
-        break
+        break upload
       } catch TusSession.Failure.offsetConflict(let error) {
+        // The spec counts a 409 resync as one retry attempt, under the same bounds as a
+        // transport failure.
+        guard await retried(after: error, retry: &retry, waited: &waited) else { break upload }
         next = .resync(after: error)
       } catch TusSession.Failure.uploadGone {
+        guard await stalled(&stalls, "the upload was gone on every chunk") else { break upload }
         next = .recreate
       } catch let error as StorageError where error.kind == .transport {
-        retry += 1
-        // Only `retryTimeout` bounds this loop, so each wait keeps a floor of half the cap;
-        // full jitter alone can draw near-zero waits and burst retries at a failing server.
-        let delay = RetryPolicy.default.backoffDelay(retry: retry) { _ in .random(in: 0.5...1) }
-        waited += delay
-        guard waited <= api.configuration.resumable.retryTimeout else {
-          fail(error, keepRecord: true)
-          break
-        }
-        api.configuration.logger.debug(
-          "Resumable upload \(id.rawValue) retrying in \(delay) after: \(LogRedaction.summary(of: error))"
-        )
-        try? await api.configuration.clock.sleep(for: delay)
-        if Task.isCancelled { break }
+        guard await retried(after: error, retry: &retry, waited: &waited) else { break upload }
         next = .resync(after: nil)
       } catch {
         fail(storageError(error), keepRecord: false)
-        break
+        break upload
       }
-      if status.isTerminal { break }
+      if status.isTerminal { break upload }
     }
     loop = nil
+  }
+
+  /// Counts one retry and waits before it. Once the waits pass
+  /// ``ResumableUploadConfiguration/retryTimeout``, fails the upload with `error` and keeps the
+  /// record for a later ``resume()``. Returns `false` when the loop has to stop.
+  private func retried(
+    after error: StorageError, retry: inout Int, waited: inout Duration
+  ) async -> Bool {
+    retry += 1
+    // Only `retryTimeout` bounds this loop, so each wait keeps a floor of half the cap; full
+    // jitter alone can draw near-zero waits and burst retries at a failing server.
+    let delay = RetryPolicy.default.backoffDelay(retry: retry) { _ in .random(in: 0.5...1) }
+    waited += delay
+    guard waited <= api.configuration.resumable.retryTimeout else {
+      fail(error, keepRecord: true)
+      return false
+    }
+    api.configuration.logger.debug(
+      "Resumable upload \(id.rawValue) retrying in \(delay) after: \(LogRedaction.summary(of: error))"
+    )
+    return await wait(delay)
+  }
+
+  /// Counts a step that left the upload where it was, then waits with backoff. Once the budget
+  /// is spent, fails the upload with a ``StorageError/Kind-swift.struct/server`` error and keeps
+  /// the record, so ``resume()`` can try again later. Returns `false` when the loop has to stop.
+  private func stalled(_ stalls: inout Int, _ reason: String) async -> Bool {
+    stalls += 1
+    guard stalls <= Self.stallBudget else {
+      fail(
+        StorageError(
+          kind: .server,
+          message: "The upload made no progress after \(Self.stallBudget) attempts: \(reason)."),
+        keepRecord: true)
+      return false
+    }
+    return await wait(RetryPolicy.default.backoffDelay(retry: stalls) { _ in .random(in: 0.5...1) })
+  }
+
+  /// Sleeps for `delay` unless the upload was paused, and returns whether the loop goes on.
+  private func wait(_ delay: Duration) async -> Bool {
+    guard !pauseRequested, !status.isTerminal else { return false }
+    try? await api.configuration.clock.sleep(for: delay)
+    return !Task.isCancelled && !pauseRequested && !status.isTerminal
   }
 
   /// Sends the chunk at `offset` and returns the server's new offset, or `nil` once the upload
@@ -488,7 +563,10 @@ public actor ResumableUpload {
     status = .completed(object)
   }
 
+  /// Fails the upload, unless it already ended: a response that lands after ``cancel()`` must
+  /// not turn the cancellation into a failure.
   private func fail(_ error: StorageError, keepRecord: Bool) {
+    guard !status.isTerminal else { return }
     if !keepRecord, let record { store.remove(record) }
     status = .failed(error)
   }
@@ -555,7 +633,8 @@ public actor ResumableUpload {
       upsert: options.upsert,
       contentType: options.contentType,
       cacheControl: options.cacheControl.rawValue,
-      metadata: options.metadata)
+      metadata: options.metadata,
+      owner: owner)
     try store.save(record)
     return record
   }

@@ -258,12 +258,13 @@ public struct StorageBucket: Sendable {
   ) throws -> ResumableUpload {
     let key = try ObjectKey(path)
     let (size, _) = try ResumableStore.attributes(of: fileURL)
+    let owner = api.configuration.resumableOwner()
     let fingerprint = try ResumableStore.fingerprint(
-      url: api.configuration.url, bucketID: id, path: key.path, fileURL: fileURL)
+      url: api.configuration.url, owner: owner, bucketID: id, path: key.path, fileURL: fileURL)
     return ResumableUpload.handle(fingerprint: fingerprint, api: api) {
       ResumableUpload(
         fingerprint: fingerprint,
-        bucketID: id, path: key.path, totalBytes: size, input: .file(fileURL),
+        bucketID: id, path: key.path, totalBytes: size, owner: owner, input: .file(fileURL),
         options: options.inferringContentType(from: fileURL), api: api)
     }
   }
@@ -286,12 +287,14 @@ public struct StorageBucket: Sendable {
     options: UploadOptions = UploadOptions()
   ) throws -> ResumableUpload {
     let key = try ObjectKey(path)
+    let owner = api.configuration.resumableOwner()
     let fingerprint = ResumableStore.fingerprint(
-      url: api.configuration.url, bucketID: id, path: key.path, data: data)
+      url: api.configuration.url, owner: owner, bucketID: id, path: key.path, data: data)
     return ResumableUpload.handle(fingerprint: fingerprint, api: api) {
       ResumableUpload(
         fingerprint: fingerprint,
-        bucketID: id, path: key.path, totalBytes: Int64(data.count), input: .data(data),
+        bucketID: id, path: key.path, totalBytes: Int64(data.count), owner: owner,
+        input: .data(data),
         options: options, api: api)
     }
   }

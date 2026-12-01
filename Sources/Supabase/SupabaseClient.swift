@@ -149,6 +149,10 @@ public final class SupabaseClient: Sendable {
     )
     storageConfiguration.clock = configuration.global.clock
     storageConfiguration.resumable = configuration.storage.resumable
+    // A third-party `accessToken` has no Auth user, so its records stay bound to the project only.
+    if configuration.auth.accessToken == nil {
+      storageConfiguration.resumableOwner = { [auth = _auth] in auth.currentUser?.id.uuidString }
+    }
     // `init` checked `supabaseURL`, so every URL derived from it passes `StorageClient`'s check.
     // swift-format-ignore: NeverUseForceTry
     return try! StorageClient(configuration: storageConfiguration)
@@ -556,8 +560,15 @@ public final class SupabaseClient: Sendable {
 
   /// Pushes the new token to the Realtime client only when it already exists. Building it here
   /// would install its observers in apps that never use Realtime; a client built later pulls
-  /// the current token itself.
+  /// the current token itself. At sign-out, also pauses and removes this project's resumable
+  /// uploads. That builds a `StorageClient`, which is cheap, and reads the record directory only
+  /// when it exists.
   func handleTokenChanged(event: AuthEvent, session: Session?) async {
+    if event == .signedOut {
+      // The next user of the device must not see or resume the previous user's uploads. Best
+      // effort: a record directory that cannot be read has nothing to remove.
+      try? await storage.resumableUploads.removeRecordsAtSignOut()
+    }
     if let accessToken = realtimeTokenToPush(event: event, session: session),
       let realtime = mutableState.realtime
     {

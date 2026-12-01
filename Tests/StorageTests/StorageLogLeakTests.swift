@@ -68,4 +68,21 @@ struct StorageLogLeakTests {
     #expect(!recorder.entries.isEmpty)
     #expect(!recorder.entries.contains { $0.contains("st-secret") })
   }
+
+  @Test
+  func aMalformedSignedURLGivesAnErrorWithNoURLText() async throws {
+    let sut = try makeSUT { _, _ in
+      (
+        HTTPTypes.HTTPResponse(status: .ok),
+        HTTPBody(Data(#"{"signedURL":"//[bad/object/sign/bucket?token=st-secret-3"}"#.utf8))
+      )
+    }
+
+    let error = await #expect(throws: StorageError.self) {
+      try await sut.from("bucket").createSignedURL(path: "file.txt", expiresIn: .seconds(60))
+    }
+    #expect(error?.kind == .decoding)
+    #expect(error.map { !"\($0)".contains("st-secret") } == true)
+    #expect(error.map { !$0.message.contains("object/sign") } == true)
+  }
 }
