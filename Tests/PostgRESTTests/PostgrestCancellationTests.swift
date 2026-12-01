@@ -36,8 +36,8 @@ struct PostgrestCancellationTests {
     var transport: ClosureTransport {
       ClosureTransport { [started, sawCancellation] _, _ in
         started.setValue(true)
-        while !Task.isCancelled { await Task.yield() }
-        sawCancellation.setValue(true)
+        try? await Task.sleep(nanoseconds: 10_000_000_000)
+        sawCancellation.setValue(Task.isCancelled)
         throw URLError(.cancelled)
       }
     }
@@ -66,8 +66,9 @@ struct PostgrestCancellationTests {
     let task = Task {
       try await client.from(Todo.self).select().execute()
     }
-    await waitUntil { hanging.started.value }
+    let started = await waitUntil { hanging.started.value }
     task.cancel()
+    try #require(started)
 
     await #expect(throws: CancellationError.self) { try await task.value }
     #expect(hanging.sawCancellation.value)
@@ -81,8 +82,9 @@ struct PostgrestCancellationTests {
     let task = Task {
       try await client.from("todos").select().execute()
     }
-    await waitUntil { hanging.started.value }
+    let started = await waitUntil { hanging.started.value }
     task.cancel()
+    try #require(started)
 
     await #expect(throws: CancellationError.self) { try await task.value }
     #expect(hanging.sawCancellation.value)
@@ -99,8 +101,9 @@ struct PostgrestCancellationTests {
     let task = Task {
       try await client.from(Todo.self).select().execute()
     }
-    await waitUntil { reading.value }
+    let started = await waitUntil { reading.value }
     task.cancel()
+    try #require(started)
 
     await #expect(throws: CancellationError.self) { try await task.value }
   }
@@ -113,8 +116,7 @@ struct PostgrestCancellationTests {
 
     func sleep(until deadline: ContinuousClock.Instant, tolerance: Duration?) async throws {
       sleeping.setValue(true)
-      while !Task.isCancelled { await Task.yield() }
-      throw CancellationError()
+      try await Task.sleep(nanoseconds: 10_000_000_000)
     }
   }
 
@@ -133,8 +135,9 @@ struct PostgrestCancellationTests {
     let task = Task {
       try await client.from(Todo.self).select().execute()
     }
-    await waitUntil { clock.sleeping.value }
+    let started = await waitUntil { clock.sleeping.value }
     task.cancel()
+    try #require(started)
 
     await #expect(throws: CancellationError.self) { try await task.value }
     #expect(attempts.value == 1)

@@ -1,5 +1,6 @@
 import ConcurrencyExtras
 import Foundation
+import TestHelpers
 import Testing
 
 @testable import Auth
@@ -64,28 +65,12 @@ struct JWKSCacheTests {
     }
   }
 
-  private struct Gate: Sendable {
-    private let isOpen = LockIsolated(false)
-
-    func open() {
-      isOpen.setValue(true)
-    }
-
-    func wait() async {
-      while !isOpen.value {
-        await Task.yield()
-      }
-    }
-  }
-
   /// Returns once `count` callers have started or joined a fetch of `cache`, and fails the test
   /// when they have not within 10 seconds.
   private static func waitForJoins(_ count: Int, in cache: JWKSCache) async {
-    let deadline = ContinuousClock.now + .seconds(10)
-    while await cache.joinedFetchCount < count, ContinuousClock.now < deadline {
-      await Task.yield()
-    }
-    #expect(await cache.joinedFetchCount >= count, "Not every caller joined the fetch.")
+    #expect(
+      await waitUntil { await cache.joinedFetchCount >= count },
+      "Not every caller joined the fetch.")
   }
 
   @Test
@@ -114,7 +99,7 @@ struct JWKSCacheTests {
   @Test
   func concurrentMissesShareOneFetch() async throws {
     let gate = Gate()
-    let fixture = Fixture(gate: { _ in await gate.wait() })
+    let fixture = Fixture(gate: { _ in await gate.pass() })
 
     try await withThrowingTaskGroup(of: JWK?.self) { group in
       for _ in 0..<20 {
@@ -135,7 +120,7 @@ struct JWKSCacheTests {
     let gate = Gate()
     let fixture = Fixture(gate: { count in
       if count >= 2 {
-        await gate.wait()
+        await gate.pass()
       }
     })
     _ = try await fixture.cache.key(for: "k1")
@@ -221,7 +206,7 @@ struct JWKSCacheTests {
     let fixture = Fixture(
       gate: { count in
         if count == 1 {
-          await gate.wait()
+          await gate.pass()
         }
       },
       failure: { $0 == 1 }
@@ -254,7 +239,7 @@ struct JWKSCacheTests {
   @Test
   func cancelledWaiterLeavesSharedFetchRunning() async throws {
     let gate = Gate()
-    let fixture = Fixture(gate: { _ in await gate.wait() })
+    let fixture = Fixture(gate: { _ in await gate.pass() })
     let cancelledReturned = LockIsolated(false)
 
     let cancelled = Task {
@@ -265,11 +250,9 @@ struct JWKSCacheTests {
     await Self.waitForJoins(2, in: fixture.cache)
 
     cancelled.cancel()
-    let deadline = ContinuousClock.now + .seconds(5)
-    while !cancelledReturned.value, ContinuousClock.now < deadline {
-      await Task.yield()
-    }
-    #expect(cancelledReturned.value, "The cancelled caller waited for the shared fetch.")
+    #expect(
+      await waitUntil(timeout: 5) { cancelledReturned.value },
+      "The cancelled caller waited for the shared fetch.")
 
     gate.open()
     await #expect(throws: CancellationError.self) {

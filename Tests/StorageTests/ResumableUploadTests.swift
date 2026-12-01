@@ -329,12 +329,12 @@ struct ResumableUploadTests {
     ])
     let upload = try makeBucket(script).resumableUpload(path: "video.mp4", fileURL: fileURL)
     try await upload.start()
-    while script.log.value.count < 2 { await Task.yield() }
+    try #require(await waitUntil { script.log.value.count >= 2 })
 
     await upload.pause()
     guard case .paused = await upload.status else { Issue.record("not paused"); return }
     open.yield()
-    while await upload.isRunning { await Task.yield() }
+    try #require(await waitUntil { await !upload.isRunning })
     #expect(script.log.value.count == 2)
     #expect(try store.record(fingerprint: upload.fingerprint)?.lastKnownOffset == 8)
 
@@ -362,7 +362,7 @@ struct ResumableUploadTests {
     ])
     let upload = try makeBucket(script).resumableUpload(path: "video.mp4", fileURL: fileURL)
     try await upload.start()
-    while script.log.value.count < 2 { await Task.yield() }
+    try #require(await waitUntil { script.log.value.count >= 2 })
 
     await upload.cancel()
 
@@ -384,10 +384,10 @@ struct ResumableUploadTests {
     ])
     let upload = try makeBucket(script).resumableUpload(path: "video.mp4", fileURL: fileURL)
     let starting = Task { try await upload.start() }
-    while script.log.value.isEmpty { await Task.yield() }
+    try #require(await waitUntil { !script.log.value.isEmpty })
 
     let cancelling = Task { await upload.cancel() }
-    while await upload.status.name != "cancelled" { await Task.yield() }
+    try #require(await waitUntil { await upload.status.name == "cancelled" })
     open.yield()
     await cancelling.value
 
@@ -413,10 +413,10 @@ struct ResumableUploadTests {
     let upload = try makeBucket(script).resumableUpload(
       path: "video.mp4", data: Data((0..<20).map(UInt8.init)))
     let starting = Task { try await upload.start() }
-    while script.log.value.isEmpty { await Task.yield() }
+    try #require(await waitUntil { !script.log.value.isEmpty })
 
     let cancelling = Task { await upload.cancel() }
-    while await upload.status.name != "cancelled" { await Task.yield() }
+    try #require(await waitUntil { await upload.status.name == "cancelled" })
     open.yield()
     await cancelling.value
     try await starting.value
@@ -450,9 +450,9 @@ struct ResumableUploadTests {
 
     let upload = try storage.from("bucket").resumableUpload(path: "video.mp4", fileURL: fileURL)
     let starting = Task { try await upload.start() }
-    while script.log.value.count < 3 { await Task.yield() }
+    try #require(await waitUntil { script.log.value.count >= 3 })
     let cancelling = Task { await upload.cancel() }
-    while await upload.status.name != "cancelled" { await Task.yield() }
+    try #require(await waitUntil { await upload.status.name == "cancelled" })
     open.yield()
     await cancelling.value
     try await starting.value
@@ -481,11 +481,11 @@ struct ResumableUploadTests {
     let storage = try makeStorage(script)
     let upload = try storage.from("bucket").resumableUpload(path: "video.mp4", fileURL: fileURL)
     let starting = Task { try await upload.start() }
-    while script.log.value.isEmpty { await Task.yield() }
+    try #require(await waitUntil { !script.log.value.isEmpty })
     let cancelling = Task { await upload.cancel() }
-    while await upload.status.name != "cancelled" { await Task.yield() }
+    try #require(await waitUntil { await upload.status.name == "cancelled" })
     openCreate.yield()
-    while script.log.value.count < 2 { await Task.yield() }
+    try #require(await waitUntil { script.log.value.count >= 2 })
 
     let pending = try await storage.resumableUploads.pending()
 
@@ -515,9 +515,9 @@ struct ResumableUploadTests {
     ])
     let upload = try makeBucket(script).resumableUpload(path: "video.mp4", fileURL: fileURL)
     try await upload.start()
-    while script.log.value.count < 2 { await Task.yield() }
+    try #require(await waitUntil { script.log.value.count >= 2 })
     let first = Task { await upload.cancel() }
-    while script.log.value.count < 3 { await Task.yield() }
+    try #require(await waitUntil { script.log.value.count >= 3 })
 
     let secondReturned = LockIsolated(false)
     let second = Task {
@@ -548,13 +548,13 @@ struct ResumableUploadTests {
     ])
     let upload = try makeBucket(script).resumableUpload(path: "video.mp4", fileURL: fileURL)
     try await upload.start()
-    while script.log.value.count < 2 { await Task.yield() }
+    try #require(await waitUntil { script.log.value.count >= 2 })
     await upload.pause()
 
     let resuming = Task { try await upload.resume() }
     for _ in 0..<100 { await Task.yield() }
     let cancelling = Task { await upload.cancel() }
-    while await upload.status.name != "cancelled" { await Task.yield() }
+    try #require(await waitUntil { await upload.status.name == "cancelled" })
     open.yield()
     try await resuming.value
     await cancelling.value
@@ -587,7 +587,7 @@ struct ResumableUploadTests {
     #expect(other !== upload)
 
     let resuming = Task { try await upload.resume() }
-    while script.log.value.count < 4 { await Task.yield() }
+    try #require(await waitUntil { script.log.value.count >= 4 })
     await other.cancel()
 
     guard case .cancelled = await other.status else {
@@ -634,10 +634,10 @@ struct ResumableUploadTests {
     let upload = try makeBucket(script).resumableUpload(path: "video.mp4", fileURL: fileURL)
     await #expect(throws: StorageError.self) { try await upload.start() }
     let resuming = Task { try await upload.resume() }
-    while script.log.value.count < 2 { await Task.yield() }
+    try #require(await waitUntil { script.log.value.count >= 2 })
 
     let cancelling = Task { await upload.cancel() }
-    while await upload.status.name != "cancelled" { await Task.yield() }
+    try #require(await waitUntil { await upload.status.name == "cancelled" })
     open.yield()
     await cancelling.value
     try await resuming.value
@@ -667,7 +667,7 @@ struct ResumableUploadTests {
     let other = try storage.from("bucket").resumableUpload(path: "video.mp4", fileURL: fileURL)
     #expect(other !== failed)
     try await other.start()
-    while script.log.value.count < 3 { await Task.yield() }
+    try #require(await waitUntil { script.log.value.count >= 3 })
 
     try await failed.resume()
 
@@ -739,13 +739,13 @@ struct ResumableUploadTests {
     #expect(pending.allSatisfy { $0 !== upload })
 
     let resuming = Task { try await upload.resume() }
-    while script.log.value.count < 4 { await Task.yield() }
+    try #require(await waitUntil { script.log.value.count >= 4 })
     try await storage.resumableUploads.clear()
 
     #expect(try store.record(fingerprint: upload.fingerprint) != nil)
     open.yield()
     try await resuming.value
-    while await upload.isRunning { await Task.yield() }
+    try #require(await waitUntil { await !upload.isRunning })
     guard case .completed = await upload.status else {
       Issue.record("not completed: \(await upload.status)")
       return
@@ -787,7 +787,7 @@ struct ResumableUploadTests {
     let upload = try makeBucket(script).resumableUpload(path: "video.mp4", fileURL: fileURL)
     try await upload.start()
     let observer = Task { try await upload.result }
-    while script.log.value.count < 2 { await Task.yield() }
+    try #require(await waitUntil { script.log.value.count >= 2 })
 
     observer.cancel()
     await #expect(throws: CancellationError.self) { try await observer.value }
