@@ -17,6 +17,8 @@ struct SignalingTestClockTests {
       return clock.now
     }
     defer { sleeper.cancel() }
+    // The sleep must not be pending yet, or the test would not exercise the grace wait.
+    try #require(clock.pendingSleepCount == 0)
 
     await clock.advance(by: .seconds(10), grace: .seconds(1))
 
