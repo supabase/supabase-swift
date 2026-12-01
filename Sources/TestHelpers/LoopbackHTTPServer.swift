@@ -5,7 +5,7 @@
 //  Created by Guilherme Souza on 30/11/26.
 //
 
-// cspell:ignore setsockopt REUSEADDR socklen sockaddr getsockname pollfd POLLIN revents NOSIGPIPE NOSIGNAL recv RCVTIMEO timeval usec EINTR
+// cspell:ignore setsockopt REUSEADDR socklen sockaddr getsockname pollfd POLLIN revents NOSIGPIPE NOSIGNAL recv RCVTIMEO timeval usec EINTR EAGAIN SNDTIMEO
 
 import ConcurrencyExtras
 package import Foundation
@@ -134,6 +134,10 @@ package final class LoopbackHTTPServer: Sendable {
       var timeout = timeval(tv_sec: 0, tv_usec: 50_000)
       setsockopt(
         connection, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
+      // A client that stops reading cannot block `send` for more than a second either.
+      var sendTimeout = timeval(tv_sec: 1, tv_usec: 0)
+      setsockopt(
+        connection, SOL_SOCKET, SO_SNDTIMEO, &sendTimeout, socklen_t(MemoryLayout<timeval>.size))
       #if canImport(Darwin)
         var noSignal: Int32 = 1
         setsockopt(
@@ -193,6 +197,7 @@ package final class LoopbackHTTPServer: Sendable {
       guard count > 0 else { break }
       remaining -= count
     }
+    guard !isStopped.value else { return nil }
 
     return Request(
       method: String(requestLine[0]), path: String(requestLine[1]), headers: headers)
