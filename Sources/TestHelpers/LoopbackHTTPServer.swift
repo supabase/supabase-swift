@@ -25,8 +25,8 @@ package import Foundation
 ///
 /// It serves one connection at a time and closes each one after the response. Stop it with
 /// ``stop()``; the listening thread and its reads poll, so it exits within about 50 ms, even
-/// while a client is connected. A response that is still being sent can delay the exit by up to
-/// about 1 s, the send timeout.
+/// while a client is connected. A response that is still being sent can delay the exit by one
+/// send timeout, about 1 s, because the send loop checks for a stop between sends.
 package final class LoopbackHTTPServer: Sendable {
   package struct Request: Sendable {
     package let method: String
@@ -146,7 +146,7 @@ package final class LoopbackHTTPServer: Sendable {
       #endif
       guard let request = readRequest(from: connection, isStopped: isStopped) else { continue }
       received.withValue { $0.append(request) }
-      write(handler(request), to: connection)
+      write(handler(request), to: connection, isStopped: isStopped)
     }
   }
 
@@ -204,7 +204,9 @@ package final class LoopbackHTTPServer: Sendable {
       method: String(requestLine[0]), path: String(requestLine[1]), headers: headers)
   }
 
-  private static func write(_ response: Response, to connection: Int32) {
+  private static func write(
+    _ response: Response, to connection: Int32, isStopped: LockIsolated<Bool>
+  ) {
     var head = "HTTP/1.1 \(response.status) Status\r\n"
     var headers = response.headers
     headers["Content-Length"] = String(response.body.count)
@@ -221,7 +223,7 @@ package final class LoopbackHTTPServer: Sendable {
     #endif
     bytes.withUnsafeBytes { raw in
       var offset = 0
-      while offset < raw.count {
+      while offset < raw.count, !isStopped.value {
         let sent = send(connection, raw.baseAddress! + offset, raw.count - offset, flags)
         guard sent > 0 else { return }
         offset += sent
