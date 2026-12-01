@@ -44,9 +44,11 @@ package final class SignalingTestClock: Clock, @unchecked Sendable {
 
   /// Advances `now` by `duration`, firing every sleep that becomes due on the way.
   ///
-  /// - Parameter grace: Real time to wait, before each step, for the subject to schedule a
-  ///   sleep that the step would fire. The wait suspends until `sleep` registers, so the last
-  ///   step costs the full grace of idle real time but no CPU.
+  /// - Parameters:
+  ///   - duration: How far to move `now`.
+  ///   - grace: Real time to wait, before each step, for the subject to schedule a sleep that
+  ///     the step would fire. The wait suspends until `sleep` registers, so the last step costs
+  ///     the full grace of idle real time but no CPU.
   package func advance(by duration: Duration, grace: Duration = .seconds(1)) async {
     let target = now.advanced(by: duration)
     while let next = await nextDeadline(upTo: target, grace: grace) {

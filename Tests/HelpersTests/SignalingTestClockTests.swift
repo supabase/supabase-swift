@@ -9,11 +9,14 @@ struct SignalingTestClockTests {
   func advanceFiresASleepThatRegistersDuringTheGrace() async throws {
     let clock = SignalingTestClock()
     let start = clock.now
+    // An absolute deadline: if the sleeper registers after `advance` returns, the deadline is
+    // already past, so the sleep returns at once and the expectation fails instead of hanging.
     let sleeper = Task {
       try await Task.sleep(for: .milliseconds(100))
-      try await clock.sleep(for: .seconds(5))
+      try await clock.sleep(until: start.advanced(by: .seconds(5)))
       return clock.now
     }
+    defer { sleeper.cancel() }
 
     await clock.advance(by: .seconds(10), grace: .seconds(1))
 
