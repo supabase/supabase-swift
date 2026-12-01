@@ -7,6 +7,7 @@
 
 import ConcurrencyExtras
 import Foundation
+import TestHelpers
 import Testing
 
 @testable import Auth
@@ -94,10 +95,12 @@ import Testing
     }
 
     /// Suspends until the presenter has started the `count`th session.
-    func started(_ count: Int = 1) async -> FakeWebAuthSession {
-      while created.count < count || created[count - 1].startCount == 0 {
-        await Task.yield()
-      }
+    func started(_ count: Int = 1) async throws -> FakeWebAuthSession {
+      try #require(
+        await waitUntil { @MainActor () async -> Bool in
+          self.created.count >= count && self.created[count - 1].startCount > 0
+        },
+        "The presenter did not start session \(count).")
       return created[count - 1]
     }
   }
@@ -135,7 +138,7 @@ import Testing
         try await presenter.authenticate(
           url: Self.authorizeURL, redirectURL: Self.redirectURL)
       }
-      let session = await sessions.started()
+      let session = try await sessions.started()
       #expect(session.cancelCount == 0)
 
       task.cancel()
@@ -171,7 +174,7 @@ import Testing
         try await presenter.authenticate(
           url: Self.authorizeURL, redirectURL: Self.redirectURL)
       }
-      let session = await sessions.started()
+      let session = try await sessions.started()
       task.cancel()
 
       await #expect(throws: CancellationError.self) { try await task.value }
@@ -194,7 +197,7 @@ import Testing
       let second = Task {
         try await presenter.authenticate(url: Self.authorizeURL, redirectURL: Self.redirectURL)
       }
-      await sessions.started(2).complete(with: Self.callbackURL)
+      try await sessions.started(2).complete(with: Self.callbackURL)
       #expect(try await second.value == Self.callbackURL)
     }
 
@@ -208,7 +211,7 @@ import Testing
         try await presenter.authenticate(
           url: Self.authorizeURL, redirectURL: Self.redirectURL)
       }
-      let session = await sessions.started()
+      let session = try await sessions.started()
       session.fail(with: ASWebAuthenticationSessionError(.canceledLogin))
 
       await #expect(throws: CancellationError.self) { try await task.value }
@@ -227,7 +230,7 @@ import Testing
         try await presenter.authenticate(
           url: Self.authorizeURL, redirectURL: Self.redirectURL)
       }
-      let session = await sessions.started()
+      let session = try await sessions.started()
       #expect(session.url == Self.authorizeURL)
       session.complete(with: Self.callbackURL)
 
@@ -244,7 +247,7 @@ import Testing
         try await presenter.authenticate(
           url: Self.authorizeURL, redirectURL: Self.redirectURL)
       }
-      let session = await sessions.started()
+      let session = try await sessions.started()
       session.complete(with: Self.callbackURL)
       _ = try await task.value
 
@@ -344,7 +347,7 @@ import Testing
         try await presenter.authenticate(
           url: Self.authorizeURL, redirectURL: URL(string: "https://example.com/callback"))
       }
-      let session = await sessions.started()
+      let session = try await sessions.started()
       session.complete(with: Self.callbackURL)
       _ = try await task.value
 
@@ -360,7 +363,7 @@ import Testing
       let task = Task {
         try await presenter.authenticate(url: Self.authorizeURL, callbackScheme: "myapp")
       }
-      let session = await sessions.started()
+      let session = try await sessions.started()
       session.complete(with: Self.callbackURL)
       _ = try await task.value
 
@@ -379,7 +382,7 @@ import Testing
       let first = Task {
         try await presenter.authenticate(url: Self.authorizeURL, redirectURL: redirectURL)
       }
-      let session = await sessions.started()
+      let session = try await sessions.started()
 
       let error = await #expect(throws: AuthError.self) {
         try await presenter.authenticate(url: Self.authorizeURL, redirectURL: redirectURL)
@@ -402,7 +405,7 @@ import Testing
       let first = Task {
         try await presenter.authenticate(url: Self.authorizeURL, redirectURL: Self.redirectURL)
       }
-      let session = await sessions.started()
+      let session = try await sessions.started()
       first.cancel()
       await #expect(throws: CancellationError.self) { try await first.value }
 
@@ -416,7 +419,7 @@ import Testing
       let second = Task {
         try await presenter.authenticate(url: Self.authorizeURL, redirectURL: Self.redirectURL)
       }
-      await sessions.started(2).complete(with: Self.callbackURL)
+      try await sessions.started(2).complete(with: Self.callbackURL)
       #expect(try await second.value == Self.callbackURL)
     }
 
@@ -430,13 +433,13 @@ import Testing
       let first = Task {
         try await presenter.authenticate(url: Self.authorizeURL, redirectURL: redirectURL)
       }
-      await sessions.started().fail(with: ASWebAuthenticationSessionError(.canceledLogin))
+      try await sessions.started().fail(with: ASWebAuthenticationSessionError(.canceledLogin))
       await #expect(throws: CancellationError.self) { try await first.value }
 
       let second = Task {
         try await presenter.authenticate(url: Self.authorizeURL, redirectURL: redirectURL)
       }
-      await sessions.started(2).complete(with: Self.callbackURL)
+      try await sessions.started(2).complete(with: Self.callbackURL)
 
       #expect(try await second.value == Self.callbackURL)
     }

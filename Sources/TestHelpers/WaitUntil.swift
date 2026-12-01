@@ -8,6 +8,7 @@
 package import Foundation
 
 /// Polls `condition` until it returns `true` or `timeout` elapses.
+/// A cancelled task stops polling and gets the condition's current value.
 ///
 /// Swift Testing has no direct equivalent of `XCTestExpectation` +
 /// `fulfillment(of:timeout:)` for "wait for an async condition driven by a
@@ -22,6 +23,7 @@ package func waitUntil(
   let deadline = Date().addingTimeInterval(timeout)
   while Date() < deadline {
     if condition() { return true }
+    if Task.isCancelled { break }
     try? await Task.sleep(nanoseconds: pollInterval)
   }
   return condition()
@@ -37,6 +39,7 @@ package func waitUntil(
   let deadline = Date().addingTimeInterval(timeout)
   while Date() < deadline {
     if await condition() { return true }
+    if Task.isCancelled { break }
     try? await Task.sleep(nanoseconds: pollInterval)
   }
   return await condition()

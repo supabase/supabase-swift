@@ -524,7 +524,7 @@ struct ResumableUploadTests {
       await upload.cancel()
       secondReturned.setValue(true)
     }
-    for _ in 0..<100 { await Task.yield() }
+    try await Task.sleep(for: .milliseconds(50))
 
     #expect(!secondReturned.value, "the second cancel() waits while the DELETE is in flight")
     #expect(try store.records().count == 1)
@@ -552,7 +552,7 @@ struct ResumableUploadTests {
     await upload.pause()
 
     let resuming = Task { try await upload.resume() }
-    for _ in 0..<100 { await Task.yield() }
+    try await Task.sleep(for: .milliseconds(50))
     let cancelling = Task { await upload.cancel() }
     try #require(await waitUntil { await upload.status.name == "cancelled" })
     open.yield()

@@ -57,14 +57,14 @@ struct WithTimeoutTests {
     #expect(box.value == 7)
   }
 
-  @Test
+  @Test(.timeLimit(.minutes(1)))
   func cancelsTheBodyWhenTheDeadlinePasses() async {
     // The loop can only end through cancellation, so the flag records that the body saw it,
-    // whether cancellation landed while the body was spinning or before it even started.
+    // whether cancellation landed while the body was polling or before it even started.
     let bodyWasCancelled = LockIsolated(false)
     await #expect(throws: TimeoutError.self) {
       try await withTimeout(.milliseconds(50)) {
-        while !Task.isCancelled { await Task.yield() }
+        while !Task.isCancelled { try? await Task.sleep(nanoseconds: 1_000_000) }
         bodyWasCancelled.setValue(true)
       }
     }

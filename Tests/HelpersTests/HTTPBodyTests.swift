@@ -7,6 +7,7 @@
 
 import ConcurrencyExtras
 import Foundation
+import TestHelpers
 import Testing
 
 @testable import Helpers
@@ -124,9 +125,10 @@ struct HTTPBodyTests {
     let consumer = Task {
       for try await _ in body {}
     }
-    while pulls.value < 3 { await Task.yield() }
+    let pulled = await waitUntil { pulls.value >= 3 }
 
     consumer.cancel()
+    try #require(pulled)
     _ = await consumer.result
     let afterCancel = pulls.value
     try await Task.sleep(for: .milliseconds(50))
