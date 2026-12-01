@@ -14,9 +14,9 @@ struct ClientSpanContextTests {
   }
 
   @Test
-  func traceParentIsSetOnlyInsideItsTask() async {
+  func traceParentIsSetOnlyInsideItsTask() {
     #expect(ClientSpanContext.traceParent == nil)
-    await ClientSpanContext.$traceParent.withValue("00-a-b-01") {
+    ClientSpanContext.$traceParent.withValue("00-a-b-01") {
       #expect(ClientSpanContext.traceParent == "00-a-b-01")
     }
     #expect(ClientSpanContext.traceParent == nil)
