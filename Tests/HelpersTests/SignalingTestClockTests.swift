@@ -24,6 +24,9 @@ struct SignalingTestClockTests {
     defer { sleeper.cancel() }
 
     #expect(try await sleeper.value == start.advanced(by: .seconds(5)))
+    // `advance` parks in a second grace wait only if the grace wait fired the sleep. Had the
+    // final step fired it, `advance` would have returned and never park again.
+    try #require(await waitUntil { clock.isWaitingForSleep })
     advancing.cancel()
     await advancing.value
     #expect(clock.now == start.advanced(by: .seconds(10)))
@@ -33,11 +36,13 @@ struct SignalingTestClockTests {
   func advanceFiresChainedSleepsInOneCall() async throws {
     let clock = SignalingTestClock()
     let start = clock.now
+    // Absolute deadlines, so a late sleep fails the expectation instead of waiting forever.
     let sleeper = Task {
-      try await clock.sleep(for: .seconds(1))
-      try await clock.sleep(for: .seconds(2))
+      try await clock.sleep(until: start.advanced(by: .seconds(1)))
+      try await clock.sleep(until: start.advanced(by: .seconds(3)))
       return clock.now
     }
+    defer { sleeper.cancel() }
 
     await clock.advance(by: .seconds(5), grace: .seconds(1))
 
