@@ -208,15 +208,15 @@ struct AuthMFARecoveryCodesTests {
     let response = try await sut.mfa.recoveryCodes.verify(code: "K4M9-X7QP-2AB8-HT3Z")
     let changes = await events.prefix(2).collect()
 
-    expectNoDifference(response.refreshToken, "GGduTeu95GraIXQ56jppkw")
+    expectNoDifference(response.refreshToken, "session-refresh-token")
     expectNoDifference(
       sut.currentSession?.refreshToken,
-      "GGduTeu95GraIXQ56jppkw"
+      "session-refresh-token"
     )
     expectNoDifference(changes.map(\.event), [.initialSession, .mfaChallengeVerified])
     expectNoDifference(
       changes.map { $0.session?.refreshToken },
-      [Session.valid.refreshToken, "GGduTeu95GraIXQ56jppkw"]
+      [Session.valid.refreshToken, "session-refresh-token"]
     )
   }
 

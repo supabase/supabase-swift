@@ -102,7 +102,7 @@ struct APIClientTests {
 
     let session = try await client.execute(authAPI.refreshSession(refreshToken: "refresh-token"))
 
-    #expect(session.refreshToken == "GGduTeu95GraIXQ56jppkw")
+    #expect(session.refreshToken == "session-refresh-token")
     #expect(attempts.value == 2)
   }
 
