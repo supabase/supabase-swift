@@ -128,7 +128,6 @@ public struct FunctionsClient: Sendable {
           "FunctionsClient configured with a URL that has no scheme or host: \(configuration.url.removingUserInfo)"
       )
     }
-    CleartextURL.check(configuration.url)
     self.configuration = configuration
 
     var logger = configuration.logger.redactingSecrets()

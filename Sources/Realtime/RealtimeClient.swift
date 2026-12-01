@@ -42,8 +42,8 @@ import Logging
 ///
 /// The client sends the `apikey` header's value in the WebSocket URL's query, as `apikey=…`,
 /// because a browser-style WebSocket handshake cannot carry custom headers. Proxies and server
-/// access logs that record full URLs record the key. An `http` URL connects over `ws`, so for any
-/// host other than this device, use `https`: the client reports a cleartext URL once per host.
+/// access logs that record full URLs record the key. An `http` URL connects over `ws`, which
+/// sends the key unencrypted.
 ///
 /// ## Topics
 /// ### Channels
@@ -232,7 +232,6 @@ public actor RealtimeClient {
           "RealtimeClient configured with a URL that has no scheme or host: \(configuration.url.removingUserInfo)"
       )
     }
-    CleartextURL.check(configuration.url)
     if configuration.http.containsAccessTokenMiddleware {
       reportIssue(
         "`RealtimeClient.Configuration.http` holds an `AccessTokenMiddleware`. Realtime takes its "

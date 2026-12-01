@@ -77,7 +77,6 @@ struct StorageAPI: Sendable {
     }
 
     self.configuration = configuration
-    CleartextURL.check(configuration.url)
     self.requests = try StorageRequests(url: configuration.url)
   }
 

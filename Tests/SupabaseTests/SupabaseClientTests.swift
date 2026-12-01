@@ -21,31 +21,6 @@ import Testing
 
 @Suite
 struct SupabaseClientTests {
-  // `reportIssue` reaches `withKnownIssue` only on Darwin.
-  #if canImport(Darwin)
-    @Test
-    func cleartextProjectURLReportsOncePerHost() throws {
-      let url = URL(string: "http://cleartext-client.example.com")!
-      let configuration = SupabaseClient.Configuration(
-        auth: .init(storage: InMemoryAuthStorage(), autoRefresh: .manual))
-
-      // One report for the client and the five clients it creates on the same host.
-      withKnownIssue {
-        _ = try? SupabaseClient(
-          supabaseURL: url, supabaseKey: "PUBLISHABLE_KEY", configuration: configuration)
-      }
-      _ = try SupabaseClient(
-        supabaseURL: url, supabaseKey: "PUBLISHABLE_KEY", configuration: configuration)
-    }
-
-    @Test
-    func loopbackProjectURLReportsNothing() throws {
-      _ = try SupabaseClient(
-        supabaseURL: URL(string: "http://127.0.0.1:54321")!, supabaseKey: "PUBLISHABLE_KEY",
-        configuration: .init(auth: .init(storage: InMemoryAuthStorage(), autoRefresh: .manual)))
-    }
-  #endif
-
   @Test
   func invalidProjectURLErrorOmitsUserInfo() {
     #expect {

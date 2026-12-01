@@ -219,7 +219,6 @@ public struct PostgrestClient: Sendable {
           "PostgrestClient configured with a URL that has no scheme or host: \(configuration.url.removingUserInfo)"
       )
     }
-    CleartextURL.check(configuration.url)
     self.init(checkedConfiguration: configuration)
   }
 

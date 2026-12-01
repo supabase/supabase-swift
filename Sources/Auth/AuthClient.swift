@@ -226,7 +226,6 @@ public final class AuthClient: Sendable {
           "AuthClient configured with a URL that has no scheme or host: \(configuration.url.removingUserInfo)"
       )
     }
-    CleartextURL.check(configuration.url)
     if configuration.http.containsAccessTokenMiddleware {
       reportIssue(
         "`AuthClient.Configuration.http` holds an `AccessTokenMiddleware`. Auth sends its own "

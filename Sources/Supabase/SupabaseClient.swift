@@ -229,7 +229,6 @@ public final class SupabaseClient: Sendable {
           "supabaseURL must be a valid URL with a scheme and a host, got \(supabaseURL.removingUserInfo)."
       )
     }
-    CleartextURL.check(supabaseURL)
 
     self.supabaseURL = supabaseURL
     self.supabaseKey = supabaseKey

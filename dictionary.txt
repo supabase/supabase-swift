@@ -37,7 +37,6 @@ cbor
 chan
 checkmark
 circlepath
-cleartext
 clientsecret
 Cloudflare
 cloudflare
