@@ -275,7 +275,7 @@ struct RetryRequestInterceptorTests {
 
     let task = Task {
       try await interceptor.intercept(makeRequest(), body: nil) { _, _ in
-        while !Task.isCancelled { await Task.yield() }
+        try? await Task.sleep(nanoseconds: 10_000_000_000)
         throw URLError(.cancelled)
       }
     }

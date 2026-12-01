@@ -457,12 +457,7 @@
       ).session
       let accessToken = try #require(session?.accessToken)
 
-      let pushed = try await withTimeout(.seconds(5)) {
-        while !Task.isCancelled, await realtime.accessToken != accessToken {
-          await Task.yield()
-        }
-        return await realtime.accessToken == accessToken
-      }
+      let pushed = await waitUntil(timeout: 5) { await realtime.accessToken == accessToken }
       #expect(pushed)
     }
 
