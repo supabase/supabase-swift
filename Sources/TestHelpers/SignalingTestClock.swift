@@ -34,6 +34,9 @@ package final class SignalingTestClock: Clock, @unchecked Sendable {
 
   package var pendingSleepCount: Int { lock.withLock { pending.count } }
 
+  /// Whether an `advance` is suspended in its grace wait for a sleep to register.
+  package var isWaitingForSleep: Bool { lock.withLock { !waiters.isEmpty } }
+
   package func sleep(until deadline: Instant, tolerance: Duration? = nil) async throws {
     let id = UUID()
     lock.withLock { pending[id] = deadline }
