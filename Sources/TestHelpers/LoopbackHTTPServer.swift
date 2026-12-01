@@ -5,7 +5,7 @@
 //  Created by Guilherme Souza on 30/11/26.
 //
 
-// cspell:ignore setsockopt REUSEADDR socklen sockaddr getsockname pollfd POLLIN revents NOSIGPIPE NOSIGNAL recv RCVTIMEO timeval usec
+// cspell:ignore setsockopt REUSEADDR socklen sockaddr getsockname pollfd POLLIN revents NOSIGPIPE NOSIGNAL recv RCVTIMEO timeval usec EINTR
 
 import ConcurrencyExtras
 package import Foundation
@@ -24,7 +24,8 @@ package import Foundation
 /// on every platform. Each instance listens on its own port, so two instances are two origins.
 ///
 /// It serves one connection at a time and closes each one after the response. Stop it with
-/// ``stop()``; the listening thread polls, so it exits within about 50 ms.
+/// ``stop()``; the listening thread and its reads poll, so it exits within about 50 ms, even
+/// while a client is connected.
 package final class LoopbackHTTPServer: Sendable {
   package struct Request: Sendable {
     package let method: String
@@ -128,9 +129,9 @@ package final class LoopbackHTTPServer: Sendable {
       let connection = accept(socketFD, nil, nil)
       guard connection >= 0 else { continue }
       defer { close(connection) }
-      // A client that connects and stalls would block `recv` forever and keep `stop()` from
-      // taking effect; after a second without data, `recv` fails and the connection is dropped.
-      var timeout = timeval(tv_sec: 1, tv_usec: 0)
+      // Reads wake every 50 ms to check `isStopped`, so a client that stalls or trickles data
+      // cannot keep the thread running after `stop()`.
+      var timeout = timeval(tv_sec: 0, tv_usec: 50_000)
       setsockopt(
         connection, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
       #if canImport(Darwin)
@@ -138,18 +139,33 @@ package final class LoopbackHTTPServer: Sendable {
         setsockopt(
           connection, SOL_SOCKET, SO_NOSIGPIPE, &noSignal, socklen_t(MemoryLayout<Int32>.size))
       #endif
-      guard let request = readRequest(from: connection) else { continue }
+      guard let request = readRequest(from: connection, isStopped: isStopped) else { continue }
       received.withValue { $0.append(request) }
       write(handler(request), to: connection)
     }
   }
 
-  private static func readRequest(from connection: Int32) -> Request? {
+  /// One `recv`, retried after each 50 ms timeout until data, end of stream, or `stop()`.
+  private static func receive(
+    _ connection: Int32, into buffer: inout [UInt8], upTo limit: Int,
+    isStopped: LockIsolated<Bool>
+  ) -> Int {
+    while !isStopped.value {
+      let count = recv(connection, &buffer, limit, 0)
+      if count < 0, errno == EAGAIN || errno == EINTR { continue }
+      return count
+    }
+    return -1
+  }
+
+  private static func readRequest(from connection: Int32, isStopped: LockIsolated<Bool>)
+    -> Request?
+  {
     var data = Data()
     var buffer = [UInt8](repeating: 0, count: 4096)
     let separator = Data("\r\n\r\n".utf8)
     while data.range(of: separator) == nil {
-      let count = recv(connection, &buffer, buffer.count, 0)
+      let count = receive(connection, into: &buffer, upTo: buffer.count, isStopped: isStopped)
       guard count > 0 else { return nil }
       data.append(contentsOf: buffer[0..<count])
     }
@@ -172,7 +188,8 @@ package final class LoopbackHTTPServer: Sendable {
       (headers["content-length"].flatMap(Int.init) ?? 0)
       - (data.count - headEnd.upperBound)
     while remaining > 0 {
-      let count = recv(connection, &buffer, min(buffer.count, remaining), 0)
+      let count = receive(
+        connection, into: &buffer, upTo: min(buffer.count, remaining), isStopped: isStopped)
       guard count > 0 else { break }
       remaining -= count
     }
