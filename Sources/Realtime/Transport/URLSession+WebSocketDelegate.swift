@@ -5,6 +5,7 @@
 
 import ConcurrencyExtras
 import Foundation
+import Helpers
 
 #if canImport(FoundationNetworking)
   import FoundationNetworking
@@ -136,6 +137,18 @@ final class _Delegate: NSObject, URLSessionDelegate, URLSessionDataDelegate, URL
     reason: Data?
   ) {
     onWebSocketTaskClosed?(session, webSocketTask, closeCode.rawValue, reason)
+  }
+
+  /// Applies ``RedirectPolicy`` to the upgrade request. Apple platforms follow a redirect of the
+  /// upgrade and copy `apikey` to the new host; swift-corelibs-foundation does not follow it.
+  func urlSession(
+    _ session: URLSession,
+    task: URLSessionTask,
+    willPerformHTTPRedirection response: HTTPURLResponse,
+    newRequest request: URLRequest,
+    completionHandler: @escaping @Sendable (URLRequest?) -> Void
+  ) {
+    completionHandler(RedirectPolicy.request(following: request, from: response.url))
   }
 
   /// Forwards the auth challenge to `wrappedDelegate`, trying its task-level implementation
