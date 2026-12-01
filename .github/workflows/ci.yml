@@ -384,7 +384,8 @@ jobs:
       - name: "Run Integration Tests"
         run: >-
           swift test ${{ matrix.swift-flags }}
-          --filter IntegrationTests --skip verifyOTPForSecureEmailChange --no-parallel
+          --filter IntegrationTests --skip verifyOTPForSecureEmailChange
+          --skip claimsVerifiesEdDSALocallyAgainstJWKS --no-parallel
       - name: "Stop Supabase"
         working-directory: Tests/IntegrationTests
         if: always()
@@ -405,6 +406,23 @@ jobs:
         run: swift test ${{ matrix.swift-flags }} --filter verifyOTPForSecureEmailChange --no-parallel
       - name: "Stop Supabase (secure email change)"
         working-directory: Tests/IntegrationTests/supabase-secure-email-change
+        if: always()
+        run: supabase stop
+      # claimsVerifiesEdDSALocallyAgainstJWKS needs an Auth server that signs with an Ed25519 key,
+      # while the rest of the suite relies on the CLI's default ES256 key. It runs alone against a
+      # third, minimal project. See Tests/IntegrationTests/supabase-eddsa/supabase/config.toml.
+      - name: "Generate Ed25519 signing key (EdDSA)"
+        run: ./scripts/gen-eddsa-signing-key.sh Tests/IntegrationTests/supabase-eddsa/supabase/signing_keys.json
+      - name: "Start Supabase (EdDSA)"
+        working-directory: Tests/IntegrationTests/supabase-eddsa
+        run: supabase start ${{ matrix.start-flags }}
+      - name: "Export Supabase endpoints (EdDSA)"
+        if: matrix.start-flags
+        run: ./scripts/stack-env.sh Tests/IntegrationTests/supabase-eddsa >> "$GITHUB_ENV"
+      - name: "Run EdDSA Integration Test"
+        run: swift test ${{ matrix.swift-flags }} --filter claimsVerifiesEdDSALocallyAgainstJWKS --no-parallel
+      - name: "Stop Supabase (EdDSA)"
+        working-directory: Tests/IntegrationTests/supabase-eddsa
         if: always()
         run: supabase stop
 

@@ -282,8 +282,8 @@ It needs Supabase CLI v2.119.0 or later (v2.121.0 or later to change ports on a 
   supabase stop --stack test
   ```
 - **Dynamic ports.** The CLI uses a port in `config.toml` exactly as written, so this
-  repository's integration projects (`Tests/IntegrationTests/supabase` and
-  `supabase-secure-email-change`) set none. The native stack picks stable ports from 20000–32767
+  repository's integration projects (`Tests/IntegrationTests/supabase`,
+  `supabase-secure-email-change`, and `supabase-eddsa`) set none. The native stack picks stable ports from 20000–32767
   for each project, so worktrees do not conflict. Do not add a `port` key back. The `Examples`
   apps still have fixed ports (their `Supabase.swift` files use `54321`), so run one of them at a
   time.
@@ -299,7 +299,8 @@ It needs Supabase CLI v2.119.0 or later (v2.121.0 or later to change ports on a 
   ```
 
   `./scripts/test-integration.sh` and CI do this for you. Run it again for
-  `supabase-secure-email-change`, which is a different project with different ports. For a
+  `supabase-secure-email-change` and `supabase-eddsa`, which are different projects with
+  different ports. For a
   project started with `--stack <name>`, pass the name as a second argument:
   `scripts/stack-env.sh Tests/IntegrationTests <name>`. The script is for the experimental stack
   only; skip it on the Docker stack.
@@ -334,7 +335,8 @@ cd Tests/IntegrationTests
 supabase start --runtime native --eager
 cd ../..
 export $(scripts/stack-env.sh Tests/IntegrationTests)
-swift test "${SWIFT_FLAGS[@]}" --filter IntegrationTests --skip verifyOTPForSecureEmailChange --no-parallel
+swift test "${SWIFT_FLAGS[@]}" --filter IntegrationTests --skip verifyOTPForSecureEmailChange \
+  --skip claimsVerifiesEdDSALocallyAgainstJWKS --no-parallel
 cd Tests/IntegrationTests
 supabase stop
 ```
@@ -367,6 +369,29 @@ swift test "${SWIFT_FLAGS[@]}" --filter verifyOTPForSecureEmailChange --no-paral
 cd Tests/IntegrationTests/supabase-secure-email-change
 supabase stop
 ```
+
+`claimsVerifiesEdDSALocallyAgainstJWKS` needs an Auth server that signs access tokens with an
+Ed25519 (EdDSA) key, while every other integration test relies on the CLI's default ES256 key. It
+runs against a third, minimal project. `supabase gen signing-key` makes only ES256 and RS256 keys,
+so `scripts/gen-eddsa-signing-key.sh` writes the key set with openssl before each start. It needs
+an openssl with Ed25519 support. The `/usr/bin/openssl` that macOS ships is an older LibreSSL
+without it, so on macOS install OpenSSL 3 with `brew install openssl@3`. The script finds
+Homebrew's OpenSSL on its own; set `OPENSSL` to use another binary.
+
+```bash
+./scripts/gen-eddsa-signing-key.sh Tests/IntegrationTests/supabase-eddsa/supabase/signing_keys.json
+cd Tests/IntegrationTests/supabase-eddsa
+supabase start --runtime native --eager
+cd ../../..
+export $(scripts/stack-env.sh Tests/IntegrationTests/supabase-eddsa)
+swift test "${SWIFT_FLAGS[@]}" --filter claimsVerifiesEdDSALocallyAgainstJWKS --no-parallel
+cd Tests/IntegrationTests/supabase-eddsa
+supabase stop
+```
+
+The local CLI accepts only HS256, RS256, and ES256 tokens at Auth's own endpoints, so on this
+project Auth rejects its own EdDSA access tokens (for example on `GET /user`). The test checks
+only what the client verifies on the device.
 
 ## CI/CD
 

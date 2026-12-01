@@ -65,6 +65,7 @@ dont
 dragarcia
 dummysignature
 ecdsa
+eddsa
 emailotp
 ERRCODE
 halfvec
