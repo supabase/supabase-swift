@@ -384,7 +384,8 @@ jobs:
       - name: "Run Integration Tests"
         run: >-
           swift test ${{ matrix.swift-flags }}
-          --filter IntegrationTests --skip verifyOTPForSecureEmailChange --no-parallel
+          --filter IntegrationTests --skip verifyOTPForSecureEmailChange
+          --skip claimsVerifiesEdDSALocallyAgainstJWKS --no-parallel
       # The client span suites compile only with the OpenTelemetry trait, so they need a second
       # build. macOS only. The trait unit suites run here too: on Apple platforms OpenTelemetry's
       # default context manager differs from the one the Linux trait job exercises.
@@ -414,6 +415,23 @@ jobs:
         run: swift test ${{ matrix.swift-flags }} --filter verifyOTPForSecureEmailChange --no-parallel
       - name: "Stop Supabase (secure email change)"
         working-directory: Tests/IntegrationTests/supabase-secure-email-change
+        if: always()
+        run: supabase stop
+      # claimsVerifiesEdDSALocallyAgainstJWKS needs an Auth server that signs with an Ed25519 key,
+      # while the rest of the suite relies on the CLI's default ES256 key. It runs alone against a
+      # third, minimal project. See Tests/IntegrationTests/supabase-eddsa/supabase/config.toml.
+      - name: "Generate Ed25519 signing key (EdDSA)"
+        run: ./scripts/gen-eddsa-signing-key.sh Tests/IntegrationTests/supabase-eddsa/supabase/signing_keys.json
+      - name: "Start Supabase (EdDSA)"
+        working-directory: Tests/IntegrationTests/supabase-eddsa
+        run: supabase start ${{ matrix.start-flags }}
+      - name: "Export Supabase endpoints (EdDSA)"
+        if: matrix.start-flags
+        run: ./scripts/stack-env.sh Tests/IntegrationTests/supabase-eddsa >> "$GITHUB_ENV"
+      - name: "Run EdDSA Integration Test"
+        run: swift test ${{ matrix.swift-flags }} --filter claimsVerifiesEdDSALocallyAgainstJWKS --no-parallel
+      - name: "Stop Supabase (EdDSA)"
+        working-directory: Tests/IntegrationTests/supabase-eddsa
         if: always()
         run: supabase stop
 
@@ -454,8 +472,12 @@ jobs:
           "$RUNNER_TEMP/swiftly" init --assume-yes --quiet-shell-followup --skip-install
           . "$HOME/.local/share/swiftly/env.sh"
           # swiftly only lists the system packages the toolchain needs; run what it writes.
+          # Refresh the apt index first: the runner image's index can point at removed packages.
           swiftly install "$SWIFT_VERSION" --use --assume-yes --post-install-file "$RUNNER_TEMP/post-install.sh"
-          if [[ -s "$RUNNER_TEMP/post-install.sh" ]]; then sudo bash "$RUNNER_TEMP/post-install.sh"; fi
+          if [[ -s "$RUNNER_TEMP/post-install.sh" ]]; then
+            sudo apt-get update
+            sudo bash "$RUNNER_TEMP/post-install.sh"
+          fi
           echo "SWIFTLY_HOME_DIR=$SWIFTLY_HOME_DIR" >> "$GITHUB_ENV"
           echo "SWIFTLY_BIN_DIR=$SWIFTLY_BIN_DIR" >> "$GITHUB_ENV"
           echo "$SWIFTLY_BIN_DIR" >> "$GITHUB_PATH"
@@ -630,6 +652,8 @@ jobs:
         run: ./scripts/check-isolation-coverage.sh PostgREST Tests/DefaultIsolationTests/PostgRESTIsolationTests.swift
       - name: Check main-actor call sites cover the Storage API
         run: ./scripts/check-isolation-coverage.sh Storage Tests/DefaultIsolationTests/StorageIsolationTests.swift
+      - name: Check main-actor call sites cover the StorageIceberg API
+        run: ./scripts/check-isolation-coverage.sh StorageIceberg Tests/DefaultIsolationTests/StorageIcebergIsolationTests.swift
 
   lint:
     name: SwiftLint

@@ -366,8 +366,9 @@ supporting_symbols:
   - PostgrestClient.Configuration.headers
   - PostgrestClient.Configuration.encoder
   - PostgrestClient.Configuration.decoder
-  # The admin MFA namespace is shared by auth.admin.list_mfa_factors and
-  # auth.admin.delete_mfa_factor rather than owned by one.
+  # The admin MFA namespace is shared by auth.admin.list_mfa_factors,
+  # auth.admin.update_mfa_factor, and auth.admin.delete_mfa_factor rather than
+  # owned by one.
   - AuthAdminClient.mfa
   - AuthAdminMFA
   # The admin OAuth namespace is shared by every auth.oauth_admin.* capability.
@@ -426,6 +427,43 @@ supporting_symbols:
   - OIDCDiscoveryDocument.responseTypesSupported
   - OIDCDiscoveryDocument.grantTypesSupported
   - OIDCDiscoveryDocument.subjectTypesSupported
+  # The SSO admin namespace and its types are shared by every
+  # auth.sso_admin.* capability rather than owned by one.
+  - AuthAdminClient.sso
+  - AuthAdminSSO
+  - SSOProvider
+  - SSOProvider.init
+  - SSOProvider.id
+  - SSOProvider.resourceID
+  - SSOProvider.isDisabled
+  - SSOProvider.saml
+  - SSOProvider.domains
+  - SSOProvider.createdAt
+  - SSOProvider.updatedAt
+  - SSOProvider.SAMLSettings
+  - SSOProvider.SAMLSettings.init
+  - SSOProvider.SAMLSettings.entityID
+  - SSOProvider.SAMLSettings.metadataXML
+  - SSOProvider.SAMLSettings.metadataURL
+  - SSOProvider.SAMLSettings.attributeMapping
+  - SSOProvider.SAMLSettings.nameIDFormat
+  - SSOProvider.SAMLSettings.usesDedicatedScope
+  - SAMLAttributeMapping
+  - SAMLAttributeMapping.init
+  - SAMLAttributeMapping.keys
+  - SAMLAttribute
+  - SAMLAttribute.init
+  - SAMLAttribute.name
+  - SAMLAttribute.names
+  - SAMLAttribute.default
+  - SAMLAttribute.isArray
+  - SAMLNameIDFormat
+  - SAMLNameIDFormat.init
+  - SAMLNameIDFormat.rawValue
+  - SAMLNameIDFormat.persistent
+  - SAMLNameIDFormat.emailAddress
+  - SAMLNameIDFormat.transient
+  - SAMLNameIDFormat.unspecified
   # The recovery codes namespace is shared by every auth.mfa_recovery_codes.*
   # capability rather than owned by one, and its generate response is returned
   # by both generate and regenerate.
@@ -1284,15 +1322,62 @@ features:
     status: implemented
     symbols:
       - AuthAdminCustomProviders.list
-  auth.admin.update_mfa_factor: not_implemented
+  auth.admin.update_mfa_factor:
+    status: implemented
+    symbols:
+      - AuthAdminMFA.updateFactor
+      - AdminUpdateFactor
+      - AdminUpdateFactor.init
+      - AdminUpdateFactor.friendlyName
+      - AdminUpdateFactor.phone
 
   # ── Auth — Admin SSO Providers ─────────────────────────────────────────────
 
-  auth.sso_admin.create_provider: not_implemented
-  auth.sso_admin.delete_provider: not_implemented
-  auth.sso_admin.get_provider: not_implemented
-  auth.sso_admin.list_providers: not_implemented
-  auth.sso_admin.update_provider: not_implemented
+  auth.sso_admin.create_provider:
+    status: implemented
+    symbols:
+      - AuthAdminSSO.createProvider
+      - CreateSSOProvider
+      - CreateSSOProvider.init
+      - CreateSSOProvider.saml
+      - CreateSSOProvider.type
+      - CreateSSOProvider.metadataURL
+      - CreateSSOProvider.metadataXML
+      - CreateSSOProvider.domains
+      - CreateSSOProvider.attributeMapping
+      - CreateSSOProvider.nameIDFormat
+      - CreateSSOProvider.resourceID
+      - CreateSSOProvider.isDisabled
+      - CreateSSOProvider.usesDedicatedScope
+      - SSOProviderType
+      - SSOProviderType.rawValue
+      - SSOProviderType.init
+      - SSOProviderType.saml
+  auth.sso_admin.delete_provider:
+    status: implemented
+    symbols:
+      - AuthAdminSSO.deleteProvider
+  auth.sso_admin.get_provider:
+    status: implemented
+    symbols:
+      - AuthAdminSSO.provider
+  auth.sso_admin.list_providers:
+    status: implemented
+    symbols:
+      - AuthAdminSSO.listProviders
+  auth.sso_admin.update_provider:
+    status: implemented
+    symbols:
+      - AuthAdminSSO.updateProvider
+      - UpdateSSOProvider
+      - UpdateSSOProvider.init
+      - UpdateSSOProvider.metadataURL
+      - UpdateSSOProvider.metadataXML
+      - UpdateSSOProvider.domains
+      - UpdateSSOProvider.attributeMapping
+      - UpdateSSOProvider.nameIDFormat
+      - UpdateSSOProvider.resourceID
+      - UpdateSSOProvider.isDisabled
 
   # AuthPasskeys and AuthAdminPasskeys are @_spi(Experimental). The compliance
   # scanner reads SPI symbols too, so these lists are checked like public API.
@@ -1571,8 +1656,8 @@ features:
     no_public_symbols: true
     note: "Every module sends X-Client-Info as name/version; platform; platform-version; runtime=swift; runtime-version, built by Helpers.clientInfo. PostgREST adds a features parameter for the typed API. No public API."
   client.observability.diagnostic_logging:
-    status: partially_implemented
-    note: "Each client takes a swift-log Logger at construction. The default logger is not silent: it emits warning and above in debug builds, and is silent only in release builds."
+    status: implemented
+    note: "Each client takes a swift-log Logger at construction. Without one the SDK is silent in every build configuration (a SwiftLogNoOpLogHandler at .critical, so disabled calls build no message). Each HTTP request logs one .debug line: method, URL without query, status or failure summary, and duration. No line holds a credential, token, header value, query string, or request, response, or Realtime payload; a redacting handler wraps every SDK logger as a backstop."
     symbols:
       - SupabaseClient.Configuration.Global.logger
 
@@ -1609,7 +1694,9 @@ features:
     symbols:
       - PostgrestClient.rpc
       - SupabaseClient.rpc
-  database.query.openapi_spec: not_implemented
+  database.query.openapi_spec:
+    status: not_applicable
+    note: "Schema introspection is a tooling concern; Swift apps use build-time typegen. Send GET / with Accept: application/openapi+json if needed."
 
   database.generated_types.typed_queries:
     status: implemented
@@ -2181,7 +2268,18 @@ features:
     status: implemented
     symbols:
       - RealtimeChannel.httpSend
-  realtime.channel.broadcast_persist: not_implemented
+  realtime.channel.broadcast_persist:
+    status: implemented
+    symbols:
+      - BroadcastPersistence
+      - BroadcastPersistence.ttl
+      - RealtimeChannel.broadcast
+      - RealtimeChannel.httpSend
+    supporting_symbols:
+      - BroadcastPersistence.init
+      - RealtimeError.Code.persistenceUnauthorized
+      - RealtimeError.Code.persistenceFailed
+      - RealtimeError.Code.persistenceInvalidTTL
 
   realtime.subscriptions.broadcast:
     status: implemented
@@ -3151,8 +3249,9 @@ features:
   # ── Storage — Analytics Buckets ────────────────────────────────────────────
 
   # StorageAnalyticsClient is @_spi(Experimental) (analytics buckets are a public
-  # alpha of Supabase Storage). The Iceberg REST catalog (namespaces, tables) is
-  # not wrapped: there is no Swift Iceberg client to hand it to.
+  # alpha of Supabase Storage). The Iceberg REST catalog (namespaces, tables) is in
+  # the opt-in StorageIceberg module, also @_spi(Experimental), and is reached with
+  # StorageAnalyticsClient.catalog(bucket:).
   storage.analytics.create_analytics_bucket:
     status: implemented
     symbols:
@@ -3174,21 +3273,266 @@ features:
     status: implemented
     symbols:
       - StorageAnalyticsClient.deleteBucket
-  storage.analytics.create_namespace: not_implemented
-  storage.analytics.list_namespaces: not_implemented
-  storage.analytics.delete_namespace: not_implemented
-  storage.analytics.create_table: not_implemented
-  storage.analytics.list_tables: not_implemented
-  storage.analytics.load_table: not_implemented
-  storage.analytics.update_table: not_implemented
-  storage.analytics.rename_table: not_implemented
-  storage.analytics.delete_table: not_implemented
-  storage.analytics.access_catalog: not_implemented
-  storage.analytics.load_namespace_metadata: not_implemented
-  storage.analytics.namespace_exists: not_implemented
-  storage.analytics.register_table: not_implemented
-  storage.analytics.table_exists: not_implemented
-  storage.analytics.update_namespace_properties: not_implemented
+  storage.analytics.access_catalog:
+    status: implemented
+    symbols:
+      - StorageAnalyticsClient.catalog
+    supporting_symbols:
+      - IcebergCatalog
+      - IcebergCatalog.bucket
+  storage.analytics.create_namespace:
+    status: implemented
+    symbols:
+      - IcebergCatalog.createNamespace
+    supporting_symbols:
+      - IcebergNamespace
+      - IcebergNamespace.init
+      - IcebergNamespace.name
+      - IcebergNamespace.properties
+  storage.analytics.list_namespaces:
+    status: implemented
+    symbols:
+      - IcebergCatalog.listNamespaces
+  storage.analytics.load_namespace_metadata:
+    status: implemented
+    symbols:
+      - IcebergCatalog.namespaceProperties
+  storage.analytics.namespace_exists:
+    status: implemented
+    symbols:
+      - IcebergCatalog.namespaceExists
+  storage.analytics.delete_namespace:
+    status: implemented
+    symbols:
+      - IcebergCatalog.deleteNamespace
+  storage.analytics.create_table:
+    status: implemented
+    symbols:
+      - IcebergCatalog.createTable
+    supporting_symbols:
+      - IcebergTableCreation
+      - IcebergTableCreation.init
+      - IcebergTableCreation.name
+      - IcebergTableCreation.schema
+      - IcebergTableCreation.partitionSpec
+      - IcebergTableCreation.writeOrder
+      - IcebergTableCreation.properties
+      - IcebergTableCreation.location
+      - IcebergSchema
+      - IcebergSchema.init
+      - IcebergSchema.encode
+      - IcebergSchema.schemaID
+      - IcebergSchema.fields
+      - IcebergSchema.identifierFieldIDs
+      - IcebergField
+      - IcebergField.init
+      - IcebergField.id
+      - IcebergField.name
+      - IcebergField.type
+      - IcebergField.isRequired
+      - IcebergField.doc
+      - IcebergType
+      - IcebergType.init
+      - IcebergType.encode
+      - IcebergType.primitive
+      - IcebergType.struct
+      - IcebergType.list
+      - IcebergType.map
+      - IcebergType.unknown
+      - IcebergType.boolean
+      - IcebergType.int
+      - IcebergType.long
+      - IcebergType.float
+      - IcebergType.double
+      - IcebergType.date
+      - IcebergType.time
+      - IcebergType.timestamp
+      - IcebergType.timestamptz
+      - IcebergType.string
+      - IcebergType.uuid
+      - IcebergType.binary
+      - IcebergType.decimal
+      - IcebergType.fixed
+      - IcebergPrimitiveType
+      - IcebergPrimitiveType.init
+      - IcebergPrimitiveType.rawValue
+      - IcebergPrimitiveType.boolean
+      - IcebergPrimitiveType.int
+      - IcebergPrimitiveType.long
+      - IcebergPrimitiveType.float
+      - IcebergPrimitiveType.double
+      - IcebergPrimitiveType.date
+      - IcebergPrimitiveType.time
+      - IcebergPrimitiveType.timestamp
+      - IcebergPrimitiveType.timestamptz
+      - IcebergPrimitiveType.timestampNs
+      - IcebergPrimitiveType.timestamptzNs
+      - IcebergPrimitiveType.string
+      - IcebergPrimitiveType.uuid
+      - IcebergPrimitiveType.binary
+      - IcebergPrimitiveType.decimal
+      - IcebergPrimitiveType.fixed
+      - IcebergListType
+      - IcebergListType.init
+      - IcebergListType.encode
+      - IcebergListType.elementID
+      - IcebergListType.element
+      - IcebergListType.isElementRequired
+      - IcebergMapType
+      - IcebergMapType.init
+      - IcebergMapType.encode
+      - IcebergMapType.keyID
+      - IcebergMapType.key
+      - IcebergMapType.valueID
+      - IcebergMapType.value
+      - IcebergMapType.isValueRequired
+      - IcebergPartitionSpec
+      - IcebergPartitionSpec.init
+      - IcebergPartitionSpec.specID
+      - IcebergPartitionSpec.fields
+      - IcebergPartitionField
+      - IcebergPartitionField.init
+      - IcebergPartitionField.fieldID
+      - IcebergPartitionField.sourceID
+      - IcebergPartitionField.name
+      - IcebergPartitionField.transform
+      - IcebergTransform
+      - IcebergTransform.init
+      - IcebergTransform.rawValue
+      - IcebergTransform.identity
+      - IcebergTransform.year
+      - IcebergTransform.month
+      - IcebergTransform.day
+      - IcebergTransform.hour
+      - IcebergTransform.void
+      - IcebergTransform.bucket
+      - IcebergTransform.truncate
+      - IcebergSortOrder
+      - IcebergSortOrder.init
+      - IcebergSortOrder.orderID
+      - IcebergSortOrder.fields
+      - IcebergSortField
+      - IcebergSortField.init
+      - IcebergSortField.sourceID
+      - IcebergSortField.transform
+      - IcebergSortField.direction
+      - IcebergSortField.nullOrder
+      - IcebergSortDirection
+      - IcebergSortDirection.init
+      - IcebergSortDirection.rawValue
+      - IcebergSortDirection.ascending
+      - IcebergSortDirection.descending
+      - IcebergNullOrder
+      - IcebergNullOrder.init
+      - IcebergNullOrder.rawValue
+      - IcebergNullOrder.nullsFirst
+      - IcebergNullOrder.nullsLast
+  storage.analytics.list_tables:
+    status: implemented
+    symbols:
+      - IcebergCatalog.listTables
+    supporting_symbols:
+      - IcebergTableIdentifier
+      - IcebergTableIdentifier.init
+      - IcebergTableIdentifier.namespace
+      - IcebergTableIdentifier.name
+  storage.analytics.load_table:
+    status: implemented
+    symbols:
+      - IcebergCatalog.table
+    supporting_symbols:
+      - IcebergLoadedTable
+      - IcebergLoadedTable.init
+      - IcebergLoadedTable.metadataLocation
+      - IcebergLoadedTable.metadata
+      - IcebergLoadedTable.config
+      - IcebergTableMetadata
+      - IcebergTableMetadata.init
+      - IcebergTableMetadata.formatVersion
+      - IcebergTableMetadata.tableUUID
+      - IcebergTableMetadata.location
+      - IcebergTableMetadata.lastUpdated
+      - IcebergTableMetadata.properties
+      - IcebergTableMetadata.schemas
+      - IcebergTableMetadata.currentSchemaID
+      - IcebergTableMetadata.currentSchema
+      - IcebergTableMetadata.partitionSpecs
+      - IcebergTableMetadata.defaultSpecID
+      - IcebergTableMetadata.sortOrders
+      - IcebergTableMetadata.defaultSortOrderID
+      - IcebergTableMetadata.currentSnapshotID
+      - IcebergTableMetadata.raw
+  storage.analytics.table_exists:
+    status: implemented
+    symbols:
+      - IcebergCatalog.tableExists
+  storage.analytics.update_table:
+    status: implemented
+    symbols:
+      - IcebergCatalog.updateTable
+    supporting_symbols:
+      - IcebergTableUpdate
+      - IcebergTableUpdate.action
+      - IcebergTableUpdate.fields
+      - IcebergTableUpdate.encode
+      - IcebergTableUpdate.custom
+      - IcebergTableUpdate.assignUUID
+      - IcebergTableUpdate.upgradeFormatVersion
+      - IcebergTableUpdate.addSchema
+      - IcebergTableUpdate.setCurrentSchema
+      - IcebergTableUpdate.addPartitionSpec
+      - IcebergTableUpdate.setDefaultPartitionSpec
+      - IcebergTableUpdate.addSortOrder
+      - IcebergTableUpdate.setDefaultSortOrder
+      - IcebergTableUpdate.setLocation
+      - IcebergTableUpdate.setProperties
+      - IcebergTableUpdate.removeProperties
+      - IcebergTableUpdate.Action
+      - IcebergTableUpdate.Action.init
+      - IcebergTableUpdate.Action.rawValue
+      - IcebergTableUpdate.Action.assignUUID
+      - IcebergTableUpdate.Action.upgradeFormatVersion
+      - IcebergTableUpdate.Action.addSchema
+      - IcebergTableUpdate.Action.setCurrentSchema
+      - IcebergTableUpdate.Action.addPartitionSpec
+      - IcebergTableUpdate.Action.setDefaultPartitionSpec
+      - IcebergTableUpdate.Action.addSortOrder
+      - IcebergTableUpdate.Action.setDefaultSortOrder
+      - IcebergTableUpdate.Action.setLocation
+      - IcebergTableUpdate.Action.setProperties
+      - IcebergTableUpdate.Action.removeProperties
+      - IcebergTableRequirement
+      - IcebergTableRequirement.kind
+      - IcebergTableRequirement.fields
+      - IcebergTableRequirement.encode
+      - IcebergTableRequirement.custom
+      - IcebergTableRequirement.assertCreate
+      - IcebergTableRequirement.assertTableUUID
+      - IcebergTableRequirement.assertRefSnapshotID
+      - IcebergTableRequirement.assertCurrentSchemaID
+      - IcebergTableRequirement.assertLastAssignedFieldID
+      - IcebergTableRequirement.assertLastAssignedPartitionID
+      - IcebergTableRequirement.assertDefaultSpecID
+      - IcebergTableRequirement.assertDefaultSortOrderID
+      - IcebergTableRequirement.Kind
+      - IcebergTableRequirement.Kind.init
+      - IcebergTableRequirement.Kind.rawValue
+      - IcebergTableRequirement.Kind.assertCreate
+      - IcebergTableRequirement.Kind.assertTableUUID
+      - IcebergTableRequirement.Kind.assertRefSnapshotID
+      - IcebergTableRequirement.Kind.assertCurrentSchemaID
+      - IcebergTableRequirement.Kind.assertLastAssignedFieldID
+      - IcebergTableRequirement.Kind.assertLastAssignedPartitionID
+      - IcebergTableRequirement.Kind.assertDefaultSpecID
+      - IcebergTableRequirement.Kind.assertDefaultSortOrderID
+      - IcebergCommittedTable
+      - IcebergCommittedTable.init
+      - IcebergCommittedTable.metadataLocation
+      - IcebergCommittedTable.metadata
+  storage.analytics.delete_table:
+    status: implemented
+    symbols:
+      - IcebergCatalog.deleteTable
 
   # ── Storage — Errors ───────────────────────────────────────────────────────
 

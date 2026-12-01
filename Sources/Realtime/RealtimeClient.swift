@@ -453,8 +453,11 @@ public actor RealtimeClient {
   ///
   /// Cancels pending tasks, fails every push still waiting for a reply with
   /// ``RealtimeError/Kind-swift.struct/notConnected``, and emits ``RealtimeClientStatus/disconnected(_:)``.
-  /// Subscribed channels become ``RealtimeChannelStatus/unsubscribed`` and stay registered; the
-  /// next ``connect()`` does not join them again, so call ``RealtimeChannel/subscribe()`` on each.
+  /// Subscribed channels stay registered and report ``RealtimeChannelStatus/subscribing(attempt:)``;
+  /// the next ``connect()`` joins them again, and ``RealtimeChannel/events()`` then yields
+  /// ``RealtimeChannelEvent/resubscribed``. A ``RealtimeChannel/subscribe()`` still waiting for a
+  /// first join throws, and its channel becomes ``RealtimeChannelStatus/unsubscribed``. To stop a
+  /// channel for good, call ``RealtimeChannel/unsubscribe()`` or ``removeChannel(_:)``.
   ///
   /// The frames already queued, such as broadcasts that returned before this call, are still
   /// written before the socket closes. The method returns once the socket is closed; a second call
@@ -753,8 +756,12 @@ public actor RealtimeClient {
   /// Builds the REST broadcast URL for a single event: `.../api/broadcast/{topic}/events/{event}`.
   ///
   /// Topic and event are percent-encoded as individual path segments (so values containing
-  /// `/` don't introduce extra path components), and a private channel adds `?private=true`.
-  nonisolated func broadcastURL(topic: String, event: String, isPrivate: Bool) -> URL {
+  /// `/` don't introduce extra path components), and a private channel adds `private=true`.
+  /// `persist` adds `persist=true` or `persist[ttl]=<seconds>`. Query items of the configured
+  /// URL are kept.
+  nonisolated func broadcastURL(
+    topic: String, event: String, isPrivate: Bool, persist: BroadcastPersistence?
+  ) -> URL {
     let url = configuration.url
     guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
       return url
@@ -770,8 +777,11 @@ public actor RealtimeClient {
     path += "/api/broadcast/\(encodedTopic)/events/\(encodedEvent)"
     components.percentEncodedPath = path
 
-    if isPrivate {
-      components.queryItems = [URLQueryItem(name: "private", value: "true")]
+    let queryItems = [
+      isPrivate ? URLQueryItem(name: "private", value: "true") : nil, persist?.queryItem,
+    ].compactMap(\.self)
+    if !queryItems.isEmpty {
+      components.queryItems = (components.queryItems ?? []) + queryItems
     }
 
     return components.url ?? url

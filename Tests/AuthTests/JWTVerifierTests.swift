@@ -33,6 +33,28 @@ struct ES256TestSigner {
   }
 }
 
+struct Ed25519TestSigner {
+  let privateKey = Curve25519.Signing.PrivateKey()
+
+  var jwk: JWK {
+    JWK(
+      kty: "OKP",
+      keyOps: ["verify"],
+      alg: "EdDSA",
+      kid: "eddsa-test-kid",
+      crv: "Ed25519",
+      x: Base64URL.encode(privateKey.publicKey.rawRepresentation)
+    )
+  }
+
+  func sign(header: String, payload: String) throws -> String {
+    let headerB64 = Base64URL.encode(Data(header.utf8))
+    let payloadB64 = Base64URL.encode(Data(payload.utf8))
+    let signature = try privateKey.signature(for: Data("\(headerB64).\(payloadB64)".utf8))
+    return "\(headerB64).\(payloadB64).\(Base64URL.encode(signature))"
+  }
+}
+
 @Suite
 struct JWTVerifierTests {
   private let header = #"{"alg":"ES256","kid":"es256-test-kid","typ":"JWT"}"#
@@ -146,6 +168,19 @@ struct JWTVerifierTests {
 
     #expect(jwk.rsaPublicKey == nil)
     #expect(JWTVerifier.verify(decoded, with: jwk) == false)
+  }
+
+  @Test
+  func rs256AllZeroModulusFailsClosed() {
+    let jwk = JWK(
+      kty: "RSA",
+      alg: "RS256",
+      kid: "kid",
+      n: Base64URL.encode(Data(repeating: 0x00, count: 256)),
+      e: "AQAB"
+    )
+
+    #expect(jwk.rsaPublicKey == nil)
   }
 
   @Test
@@ -358,5 +393,106 @@ struct JWTVerifierTests {
     )
 
     #expect(jwk.p256PublicKey == nil)
+  }
+
+  private let eddsaHeader = #"{"alg":"EdDSA","kid":"eddsa-test-kid","typ":"JWT"}"#
+
+  private func eddsaJWK(from base: JWK, alg: String?, crv: String?) -> JWK {
+    JWK(kty: base.kty, keyOps: base.keyOps, alg: alg, kid: base.kid, crv: crv, x: base.x)
+  }
+
+  @Test
+  func eddsaValidSignatureVerifies() throws {
+    let signer = Ed25519TestSigner()
+    let decoded = try #require(JWT.decode(try signer.sign(header: eddsaHeader, payload: payload)))
+
+    #expect(JWTVerifier.algorithm(for: signer.jwk) == .eddsa)
+    #expect(JWTVerifier.verify(decoded, with: signer.jwk) == true)
+  }
+
+  @Test
+  func eddsaTamperedPayloadFails() throws {
+    let signer = Ed25519TestSigner()
+    let parts = try signer.sign(header: eddsaHeader, payload: payload).split(separator: ".")
+    let tamperedPayload = Base64URL.encode(Data(#"{"sub":"attacker","role":"service_role"}"#.utf8))
+    let decoded = try #require(JWT.decode("\(parts[0]).\(tamperedPayload).\(parts[2])"))
+
+    #expect(JWTVerifier.verify(decoded, with: signer.jwk) == false)
+  }
+
+  @Test
+  func eddsaSignatureFromAnotherKeyFails() throws {
+    let jwt = try Ed25519TestSigner().sign(header: eddsaHeader, payload: payload)
+    let decoded = try #require(JWT.decode(jwt))
+
+    #expect(JWTVerifier.verify(decoded, with: Ed25519TestSigner().jwk) == false)
+  }
+
+  @Test
+  func eddsaWrongLengthSignatureFails() throws {
+    let signer = Ed25519TestSigner()
+    let parts = try signer.sign(header: eddsaHeader, payload: payload).split(separator: ".")
+    let shortSignature = Base64URL.encode(Data([0x00, 0x01, 0x02, 0x03]))
+    let decoded = try #require(JWT.decode("\(parts[0]).\(parts[1]).\(shortSignature)"))
+
+    #expect(JWTVerifier.verify(decoded, with: signer.jwk) == false)
+  }
+
+  @Test(arguments: ["EdDSA", "Ed25519", nil] as [String?])
+  func eddsaBindsEd25519KeyByAlgOrInference(alg: String?) throws {
+    let signer = Ed25519TestSigner()
+    let jwk = eddsaJWK(from: signer.jwk, alg: alg, crv: "Ed25519")
+    let decoded = try #require(JWT.decode(try signer.sign(header: eddsaHeader, payload: payload)))
+
+    #expect(JWTVerifier.algorithm(for: jwk) == .eddsa)
+    #expect(JWTVerifier.verify(decoded, with: jwk) == true)
+  }
+
+  @Test(
+    arguments: [
+      (alg: "EdDSA", crv: "Ed448"),
+      (alg: "Ed448", crv: "Ed448"),
+      (alg: nil, crv: "Ed448"),
+      (alg: "Ed448", crv: "Ed25519"),
+      (alg: "Ed25519", crv: "Ed448"),
+      (alg: "EdDSA", crv: nil),
+      (alg: "EdDSA", crv: "X25519"),
+    ] as [(alg: String?, crv: String?)])
+  func eddsaUnboundKeyTakesFallback(alg: String?, crv: String?) throws {
+    let signer = Ed25519TestSigner()
+    let jwk = eddsaJWK(from: signer.jwk, alg: alg, crv: crv)
+    let decoded = try #require(JWT.decode(try signer.sign(header: eddsaHeader, payload: payload)))
+
+    #expect(JWTVerifier.algorithm(for: jwk) == nil)
+    #expect(JWTVerifier.verify(decoded, with: jwk) == nil)
+  }
+
+  @Test(
+    arguments: [
+      (kty: "RSA", alg: "ES256", crv: nil),
+      (kty: "EC", alg: "RS256", crv: "P-256"),
+      (kty: "EC", alg: "ES256", crv: "P-384"),
+    ] as [(kty: String, alg: String, crv: String?)])
+  func algThatDisagreesWithKeyTypeIsNotBound(kty: String, alg: String, crv: String?) {
+    let jwk = JWK(kty: kty, alg: alg, kid: "kid", crv: crv)
+
+    #expect(JWTVerifier.algorithm(for: jwk) == nil)
+  }
+
+  @Test
+  func eddsaAlgOnNonOKPKeyIsNotBound() {
+    let jwk = JWK(kty: "EC", alg: "EdDSA", kid: "kid", crv: "Ed25519", x: "AQAB")
+
+    #expect(JWTVerifier.algorithm(for: jwk) == nil)
+  }
+
+  @Test(arguments: [nil, "!!!", Base64URL.encode(Data(repeating: 0x01, count: 31))] as [String?])
+  func eddsaMissingOrInvalidPublicKeyFailsClosed(x: String?) throws {
+    let signer = Ed25519TestSigner()
+    let jwk = JWK(kty: "OKP", alg: "EdDSA", kid: "eddsa-test-kid", crv: "Ed25519", x: x)
+    let decoded = try #require(JWT.decode(try signer.sign(header: eddsaHeader, payload: payload)))
+
+    #expect(jwk.ed25519PublicKey == nil)
+    #expect(JWTVerifier.verify(decoded, with: jwk) == false)
   }
 }

@@ -1110,6 +1110,49 @@ struct AuthClientIntegrationTests {
     expectNoDifference(result.role, "authenticated")
   }
 
+  /// Runs alone against `supabase-eddsa`, whose Auth server signs with an Ed25519 key. See
+  /// Tests/IntegrationTests/supabase-eddsa/supabase/config.toml.
+  @Test
+  func claimsVerifiesEdDSALocallyAgainstJWKS() async throws {
+    let email = mockEmail()
+    let session = try #require(
+      try await authClient.signUp(email: email, password: mockPassword()).session
+    )
+
+    let decoded = try #require(JWT.decode(session.accessToken))
+    expectNoDifference(decoded.header["alg"] as? String, "EdDSA")
+    let kid = try #require(decoded.header["kid"] as? String)
+    expectNoDifference(decoded.signature.count, 64)
+
+    let url = URL(string: "\(DotEnv.supabaseURL)/auth/v1/.well-known/jwks.json")!
+    let (data, _) = try await URLSession.shared.data(from: url)
+    let jwk = try #require(try JSONDecoder().decode(JWKS.self, from: data).key(for: kid))
+    expectNoDifference(jwk.kty, "OKP")
+    expectNoDifference(jwk.crv, "Ed25519")
+    expectNoDifference(JWTVerifier.algorithm(for: jwk), .eddsa)
+    expectNoDifference(JWTVerifier.verify(decoded, with: jwk), true)
+
+    let result = try await authClient.claims()
+
+    expectNoDifference(result.header.alg, "EdDSA")
+    expectNoDifference(result.subject, session.user.id.uuidString.lowercased())
+    expectNoDifference(result.email, email)
+
+    // Only local verification throws "Invalid JWT signature": the server fallback would answer
+    // with its own error. So this proves the token never took the fallback route.
+    let parts = session.accessToken.split(separator: ".")
+    var payload = try #require(JWT.decodePayload(session.accessToken))
+    payload["role"] = "service_role"
+    let tamperedPayload = Base64URL.encode(
+      try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys])
+    )
+    let error = await #expect(throws: AuthError.self) {
+      _ = try await authClient.claims(jwt: "\(parts[0]).\(tamperedPayload).\(parts[2])")
+    }
+    #expect(error?.kind == .jwtVerificationFailed)
+    #expect(error?.message == "Invalid JWT signature")
+  }
+
   @Test
   func claimsRejectsTamperedPayload() async throws {
     let session = try #require(

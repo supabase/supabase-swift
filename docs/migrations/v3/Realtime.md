@@ -44,10 +44,12 @@ Changes that still compile but behave differently. Check each one by hand.
   While the client is connecting or reconnecting after a drop, `subscribe()` still waits for it.
 - **`disconnect()` stops a `subscribe()` in flight.** The call throws `RealtimeError` with
   `kind == .notConnected` instead of connecting again. Call `connect()`, then subscribe again.
-- **`disconnect()` unsubscribes subscribed channels.** v2 left them `.subscribed`, so a later
-  `subscribe()` did nothing and the channel got no events. Now they become `.unsubscribed` and
-  stay registered. The next `connect()` does not rejoin them: call `subscribe()` on each channel
-  after `connect()`. The join emits `.resubscribed` on `events()`. Search for `connect()` calls
+- **The next `connect()` rejoins the channels that `disconnect()` stopped.** v2 left them
+  `.subscribed`, so a later `subscribe()` did nothing and the channel got no events. Now they
+  report `.subscribing` and stay registered, and the next `connect()` joins them again, as
+  supabase-js and Flutter do. The join emits `.resubscribed` on `events()`. A `subscribe()` call
+  after `connect()` is not needed, but it still works: it waits for that join. To keep a channel
+  from joining again, call `unsubscribe()` or `removeChannel(_:)`. Search for `connect()` calls
   that follow a `disconnect()`.
 - **A socket drop does not stop `subscribe()`.** A subscribed channel reports `.subscribing`
   until it joins again, with no `.unsubscribed` step, and a `subscribe()` in flight waits for the
@@ -64,8 +66,9 @@ Changes that still compile but behave differently. Check each one by hand.
   status becomes `.unsubscribed`.
 - **Cancelling `subscribe()` stops only that call.** While another `subscribe()` call waits for
   the same channel, the join goes on for it. When the last waiting call is cancelled before the
-  join is confirmed, the channel rolls back to `.unsubscribed`, and leaves the topic if a join
-  went out. v2 stopped the join for every caller when the first one was cancelled. A call from a
+  join is confirmed, a first join rolls back to `.unsubscribed`, and leaves the topic if a join
+  went out. A rejoin that the SDK started, for example after a drop or a `disconnect()`, goes on.
+  v2 stopped the join for every caller when the first one was cancelled. A call from a
   task that is already cancelled throws `CancellationError` and sends nothing. Search for
   `subscribe()` calls in tasks that you cancel.
 - **`unsubscribe()` keeps the channel.** The channel stays in `channels` with its streams open,
@@ -75,7 +78,11 @@ Changes that still compile but behave differently. Check each one by hand.
 - **A removed channel is spent.** After `removeChannel(_:)`, `subscribe()`, `broadcast`,
   `track`, `untrack` and `httpSend` throw `RealtimeError` with `kind == .channelRemoved`, and a
   `subscribe()` in flight throws it too. A channel the server closes with `phx_close` is spent
-  the same way; a `subscribe()` in flight then throws `.channelClosedByServer`. `unsubscribe()`
+  the same way; a `subscribe()` in flight then throws `.channelClosedByServer`. When the server
+  shuts the channel down for a reason, such as the project's messages-per-second limit,
+  `statusChanges()` emits `.failed` with `kind == .channelClosed` and the server's reason in
+  `message` as its last status, and a waiting `subscribe()` or push throws that error. v2 went
+  to `.unsubscribed` with no reason. Once spent, `unsubscribe()`
   returns at once. `await channel.status` reads `.unsubscribed` and `await channel.presenceState`
   is empty. A new stream, including `statusChanges()` and
   `presenceStates()`, ends at once without a replay. Get a new channel from
@@ -109,8 +116,8 @@ Changes that still compile but behave differently. Check each one by hand.
   `.connecting` for the whole reconnect. Code that waits for `.connecting` after a drop must
   also accept `.reconnecting`.
 - **A `subscribe()` that gives up leaves the channel `.failed`.** v2 moved it back to
-  `.unsubscribed`. A server close during the join also ends in `.failed`. A cancelled
-  `subscribe()` or `disconnect()` still ends in `.unsubscribed`.
+  `.unsubscribed`. A server close during the join also ends in `.failed`. A first join that its
+  caller cancels, or that `disconnect()` stops, still ends in `.unsubscribed`.
 - **`SupabaseClient` uses the global logger and HTTP settings for Realtime.**
   `SupabaseClient.Configuration.Realtime` has no `logger` or `http`. Realtime uses
   `Configuration.Global.logger` and `Configuration.Global.http`. See
@@ -188,9 +195,9 @@ Changes that still compile but behave differently. Check each one by hand.
 | `broadcast.acknowledgeBroadcasts`, `.receiveOwnBroadcasts`, `.replicationReady` | `broadcast.acknowledgesMessages`, `.receivesOwnMessages`, `.waitsForReplication` |
 | `ReplayOption(since: Int, limit:)` (milliseconds) | `RealtimeChannelConfiguration.Broadcast.Replay(since: Date, limit:)` |
 | `presence.key` (`""` for none) | `presence.key: String?` (`nil` for none) |
-| `broadcast(event:message:)` (`async`) | `broadcast(event:payload:encoder:) async throws`; waits for the server reply when `broadcast.acknowledgesMessages` is on |
+| `broadcast(event:message:)` (`async`) | `broadcast(event:payload:persist:encoder:) async throws`; waits for the server reply when `broadcast.acknowledgesMessages` is on |
 | `broadcast(event:data:)` (`async`) | `async throws` |
-| `httpSend(event:message:timeout:)` | `httpSend(event:payload:encoder:timeout:)` |
+| `httpSend(event:message:timeout:)` | `httpSend(event:payload:persist:timeout:encoder:)` |
 | `RealtimePostgresFilterValue.rawValue` | `realtimeFilterValue` |
 | `track(_:)`, `track(state: JSONObject)`, `untrack()` | `track(_:encoder:)` (a `JSONObject` is `Encodable`), `untrack()`; both `async throws` and always wait for the server reply |
 | `RealtimeMessageV2`, `PushStatus` | removed; the client builds and reads the protocol messages, and a push throws `RealtimeError` (see [Pushes throw](#pushes-throw-instead-of-returning-a-status)) |
@@ -339,7 +346,10 @@ for await event in await channel.events() where event == .postgresChangesReady {
 `events()` also emits `.resubscribed` when a channel joins again after a reconnect or to add a
 Postgres changes binding. Events sent while it was away are missed, so reload any state built
 from them. With `broadcast.waitsForReplication` on, it emits `.replicationReady` or
-`.replicationFailed(_:)` in place of the `system` message with `"extension": "system"`.
+`.replicationFailed(_:)` in place of the `system` message with `"extension": "system"`. That
+error announces a shutdown, so any shutdown before `.replicationReady` emits
+`.replicationFailed(_:)` with its reason. Read the reason of a later shutdown from the last
+status of `statusChanges()`, `.failed`, not from `events()`.
 
 ## Streams replace callbacks
 
@@ -406,7 +416,7 @@ for await change in await channel.postgresChanges(of: Todo.self, table: "todos")
 
 ## Pushes throw instead of returning a status
 
-`broadcast(event:payload:encoder:)`, `broadcast(event:data:)`, `track(_:encoder:)` and `untrack()` are
+`broadcast(event:payload:persist:encoder:)`, `broadcast(event:data:persist:)`, `track(_:encoder:)` and `untrack()` are
 `async throws`. The broadcasts return once the frame is queued for the socket; `disconnect()`
 still writes the frames queued before it, up to the client's `requestTimeout`. When
 `broadcast.acknowledgesMessages` is on, the broadcasts wait for the server reply first. `track` and
@@ -420,7 +430,8 @@ still writes the frames queued before it, up to the client's `requestTimeout`. W
   `code` set when the reason starts with a code.
 - The channel left or the socket closed while waiting: `kind == .notSubscribed` or
   `.notConnected`.
-- The server closed the channel while waiting: `kind == .channelClosedByServer`.
+- The server closed the channel while waiting: `kind == .channelClosedByServer`, or
+  `.channelClosed` with the server's reason when it shut the channel down.
 
 Wrap the call in a `Task` to send without waiting. Cancelling that task stops the wait and
 throws `CancellationError`; the frame itself is not recalled.

@@ -197,6 +197,144 @@ struct RealtimeCoreLeaveTests {
     #expect(harness.core.channels[.room] == nil)
   }
 
+  /// The server shuts a channel down with a `system` error, then `phx_close`, as on the tenant's
+  /// events-per-second limit. The channel fails with the server's reason, and so do its pushes.
+  @Test
+  func serverShutdownOfSubscribedChannelFailsWithTheReason() {
+    var harness = Self.subscribed()
+    let w = harness.waiter()
+    _ = harness.send(.push(channel: .room, event: "x", payload: [:], waiter: w))
+    let shutdown = RealtimeError.channelClosed(reason: "Too many messages per second")
+
+    // Not a replication failure: the channel did not ask for replication.
+    #expect(harness.send(.frame(Self.shutdown("Too many messages per second", joinRef: "1"))) == [])
+    #expect(
+      harness.send(.frame(Self.close(joinRef: "1"))) == [
+        .resume(w, .failure(shutdown)),
+        .cancel(.pushTimeout(channel: .room, ref: "2")),
+        .publishChannelStatus(.room, .failed(shutdown)),
+        .finishChannel(.room),
+      ])
+    #expect(harness.core.channels[.room] == nil)
+  }
+
+  /// A rejoin starts clean: the reason the old join got does not fail the new one.
+  @Test
+  func rejoinClearsTheShutdownReason() {
+    var harness = Self.subscribed()
+    _ = harness.send(.frame(Self.shutdown("Too many messages per second", joinRef: "1")))
+    _ = harness.send(.frame(Self.error(joinRef: "1")))
+    _ = harness.send(.timerFired(.rejoin(channel: .room)))
+    guard case .joining(let ref, _)? = harness.core.channels[.room]?.phase else {
+      Issue.record("Expected a rejoin")
+      return
+    }
+    _ = harness.send(.frame(Self.reply(ref: ref)))
+
+    #expect(harness.core.channels[.room]?.shutdownError == nil)
+    #expect(
+      harness.send(.frame(Self.close(joinRef: ref))) == [
+        .publishChannelStatus(.room, .unsubscribed),
+        .finishChannel(.room),
+      ])
+  }
+
+  /// A `system` error without `join_ref` names no join when the channel has none.
+  @Test
+  func shutdownReasonWithoutJoinRefIsIgnoredWithoutAJoin() {
+    var harness = Self.subscribed()
+    _ = harness.send(.frame(Self.error(joinRef: "1")))
+    #expect(harness.core.channels[.room]?.currentJoinRef == nil)
+
+    _ = harness.send(.frame(Self.shutdown("Too many messages per second", joinRef: nil)))
+
+    #expect(harness.core.channels[.room]?.shutdownError == nil)
+  }
+
+  /// `phx_error` without `join_ref` on a channel that left has no join to end.
+  @Test
+  func channelErrorOnUnsubscribedChannelChangesNothing() {
+    var harness = Self.subscribed()
+    _ = harness.send(.unsubscribe(channel: .room, waiter: harness.waiter()))
+    _ = harness.send(.timerFired(.leaveTimeout(channel: .room, ref: "2")))
+
+    #expect(harness.send(.frame(Self.error(joinRef: nil))) == [])
+    #expect(harness.core.channels[.room]?.phase == .unsubscribed)
+  }
+
+  @Test
+  func serverShutdownReasonKeepsItsCode() {
+    let error = RealtimeError.channelClosed(reason: "TenantNotFound: Tenant not found")
+
+    #expect(error.kind == .channelClosed)
+    #expect(error.message == "TenantNotFound: Tenant not found")
+    #expect(error.code == .tenantNotFound)
+  }
+
+  @Test
+  func serverShutdownDuringJoinFailsTheSubscribeWithTheReason() {
+    var harness = CoreHarness.connected()
+    let w = harness.waiter()
+    _ = harness.send(Self.subscribe(w))
+    let shutdown = RealtimeError.channelClosed(reason: "Node request timeout")
+
+    _ = harness.send(.frame(Self.shutdown("Node request timeout", joinRef: "1")))
+    #expect(
+      harness.send(.frame(Self.close(joinRef: "1"))) == [
+        .resume(w, .failure(shutdown)),
+        .publishChannelStatus(.room, .failed(shutdown)),
+        .cancel(.joinTimeout(channel: .room, ref: "1")),
+        .finishChannel(.room),
+      ])
+  }
+
+  /// A `system` error for an older join says nothing about the current one.
+  @Test
+  func staleShutdownReasonIsIgnored() {
+    var harness = Self.subscribed()
+
+    _ = harness.send(.frame(Self.shutdown("Too many messages per second", joinRef: "9")))
+    #expect(
+      harness.send(.frame(Self.close(joinRef: "1"))) == [
+        .publishChannelStatus(.room, .unsubscribed),
+        .finishChannel(.room),
+      ])
+  }
+
+  /// The answer to `phx_leave` ends the leave, even after a `system` error.
+  @Test
+  func shutdownReasonDuringLeaveStillUnsubscribes() {
+    var harness = Self.subscribed()
+    let w = harness.waiter()
+    _ = harness.send(.unsubscribe(channel: .room, waiter: w))
+
+    _ = harness.send(.frame(Self.shutdown("Too many messages per second", joinRef: "1")))
+    #expect(
+      harness.send(.frame(Self.close(joinRef: "1"))) == [
+        .resume(w, .success),
+        .publishChannelStatus(.room, .unsubscribed),
+        .cancel(.leaveTimeout(channel: .room, ref: "2")),
+      ])
+  }
+
+  /// Without a reason, a push on a subscribed channel fails with an error that does not claim
+  /// the channel was subscribing.
+  @Test
+  func serverCloseWithoutReasonFailsPushesWithChannelClosedByServer() {
+    var harness = Self.subscribed()
+    let w = harness.waiter()
+    _ = harness.send(.push(channel: .room, event: "x", payload: [:], waiter: w))
+
+    #expect(
+      harness.send(.frame(Self.close(joinRef: "1"))) == [
+        .resume(w, .failure(.channelClosedByServer)),
+        .cancel(.pushTimeout(channel: .room, ref: "2")),
+        .publishChannelStatus(.room, .unsubscribed),
+        .finishChannel(.room),
+      ])
+    #expect(!RealtimeError.channelClosedByServer.message.contains("subscribing"))
+  }
+
   /// `phx_error` on a subscribed channel fails its pushes, waits, and joins again, as
   /// supabase-js does. The confirmed rejoin emits `resubscribed`.
   @Test
@@ -514,14 +652,103 @@ struct RealtimeCoreLeaveTests {
     #expect(harness.core.channels[.room]?.phase == .unsubscribed)
   }
 
+  /// The server drops the join with the socket, so a subscribed channel waits for the next
+  /// `connect()` and joins again on its own, as supabase-js and Flutter do.
   @Test
-  func userDisconnectUnsubscribesSubscribedChannels() {
+  func userDisconnectKeepsASubscribedChannelForTheNextConnect() throws {
     var harness = Self.subscribed()
+    let socket = try #require(harness.socket)
+
+    #expect(
+      harness.send(.disconnectRequested(code: nil, reason: nil)) == [
+        .publishClientStatus(.disconnected(nil)),
+        .cancelAllTasks,
+        .closeSocket(socket, code: nil, reason: "Client disconnect"),
+        .cancel(.heartbeat),
+        .publishChannelStatus(.room, .subscribing(attempt: 1)),
+      ])
+    #expect(harness.core.channels[.room]?.phase == .waitingForSocket(attempt: 1))
+
+    _ = harness.send(.connect(waiter: nil))
+    let opened = harness.send(.socketOpened(FakeWebSocket.fakes().0))
+    #expect(opened.contains(.send(try Self.join(ref: "1"))))
+    #expect(
+      harness.send(.frame(Self.reply(ref: "1"))) == [
+        .publishChannelStatus(.room, .subscribed),
+        .deliver(.room, .event(.resubscribed)),
+        .cancel(.joinTimeout(channel: .room, ref: "1")),
+      ])
+  }
+
+  /// A channel the SDK rejoins after a drop also waits for the next `connect()`. Only the
+  /// `subscribe()` caller that waited for the rejoin fails.
+  @Test
+  func userDisconnectKeepsARejoiningChannelForTheNextConnect() {
+    var harness = Self.subscribed()
+    _ = harness.send(.socketClosed(code: 1001, reason: nil))
+    let w = harness.waiter()
+    _ = harness.send(Self.subscribe(w))
 
     let effects = harness.send(.disconnectRequested(code: nil, reason: nil))
 
-    #expect(effects.last == .publishChannelStatus(.room, .unsubscribed))
-    #expect(harness.core.channels[.room]?.phase == .unsubscribed)
+    #expect(effects.contains(.resume(w, .failure(.disconnectedWhileSubscribing))))
+    #expect(harness.core.channels[.room]?.phase == .waitingForSocket(attempt: 1))
+    #expect(harness.core.channels[.room]?.subscribeWaiters.isEmpty == true)
+  }
+
+  /// `subscribe()` on a channel that waits for the next `connect()` connects, as it does for an
+  /// unsubscribed channel.
+  @Test
+  func subscribeAfterUserDisconnectConnects() throws {
+    var harness = Self.subscribed()
+    _ = harness.send(.disconnectRequested(code: nil, reason: nil))
+    let w = harness.waiter()
+
+    #expect(
+      harness.send(Self.subscribe(w)) == [
+        .publishClientStatus(.connecting(attempt: 1)), .openSocket,
+      ])
+
+    let opened = harness.send(.socketOpened(FakeWebSocket.fakes().0))
+    #expect(opened.contains(.send(try Self.join(ref: "1"))))
+    let joined = harness.send(.frame(Self.reply(ref: "1")))
+    #expect(joined.contains(.resume(w, .success)))
+  }
+
+  /// Without `connectsOnSubscribe`, `subscribe()` throws at once, and the channel still joins
+  /// on the next `connect()`.
+  @Test
+  func subscribeAfterUserDisconnectWithoutConnectsOnSubscribeFailsTheCallerOnly() {
+    var options = RealtimeCore.Options.test
+    options.connectsOnSubscribe = false
+    var harness = CoreHarness.connected(options: options)
+    _ = harness.send(Self.subscribe(harness.waiter(), channel: harness.channel()))
+    _ = harness.send(.frame(Self.reply(ref: "1")))
+    _ = harness.send(.disconnectRequested(code: nil, reason: nil))
+    let w = harness.waiter()
+
+    #expect(
+      harness.send(Self.subscribe(w)) == [.resume(w, .failure(.notConnectedToSubscribe))])
+    #expect(harness.core.channels[.room]?.phase == .waitingForSocket(attempt: 1))
+  }
+
+  /// `unsubscribe()` after `disconnect()` stops the rejoin: no `phx_leave` goes out, because
+  /// the server holds no join.
+  @Test
+  func unsubscribeAfterUserDisconnectStopsTheRejoin() {
+    var harness = Self.subscribed()
+    _ = harness.send(.disconnectRequested(code: nil, reason: nil))
+    let w = harness.waiter()
+
+    #expect(
+      harness.send(.unsubscribe(channel: .room, waiter: w)) == [
+        .publishChannelStatus(.room, .unsubscribed),
+        .resume(w, .success),
+      ])
+
+    _ = harness.send(.connect(waiter: nil))
+    let opened = harness.send(.socketOpened(FakeWebSocket.fakes().0))
+    #expect(!opened.contains { if case .send = $0 { true } else { false } })
   }
 
   @Test
@@ -842,6 +1069,15 @@ struct RealtimeCoreLeaveTests {
   static func close(joinRef: Ref?) -> RealtimeMessage {
     RealtimeMessage(
       joinRef: joinRef, ref: nil, topic: "realtime:\(topic)", event: "phx_close", payload: [:])
+  }
+
+  /// The `system` error the server pushes right before it stops the channel.
+  static func shutdown(_ reason: String, joinRef: Ref?) -> RealtimeMessage {
+    RealtimeMessage(
+      joinRef: joinRef, ref: nil, topic: "realtime:\(topic)", event: "system",
+      payload: [
+        "status": "error", "extension": "system", "message": .string(reason), "channel": "room",
+      ])
   }
 
   static func error(joinRef: Ref?) -> RealtimeMessage {

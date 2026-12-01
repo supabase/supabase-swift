@@ -278,6 +278,54 @@ extension AuthClientTests {
   }
 
   @Test
+  func claims_withEdDSASignedJWTAndJWKS_shouldVerifyLocally() async throws {
+    let signer = Ed25519TestSigner()
+    let jwt = try signer.sign(
+      header: #"{"alg":"EdDSA","kid":"eddsa-test-kid","typ":"JWT"}"#,
+      payload: #"{"sub":"1234567890","exp":9999999999,"role":"authenticated"}"#
+    )
+
+    transport.stub(.get, "user", status: .unauthorized)
+
+    let sut = makeSUT()
+
+    let result = try await sut.claims(
+      jwt: jwt,
+      options: ClaimsOptions(jwks: JWKS(keys: [signer.jwk]))
+    )
+
+    #expect(result.subject == "1234567890")
+    #expect(result.header.alg == "EdDSA")
+    #expect(result.signature.count == 64)
+  }
+
+  @Test
+  func claims_withTamperedEdDSASignedJWT_shouldThrowWithoutFallback() async throws {
+    let signer = Ed25519TestSigner()
+    let jwt = try signer.sign(
+      header: #"{"alg":"EdDSA","kid":"eddsa-test-kid","typ":"JWT"}"#,
+      payload: #"{"sub":"1234567890","exp":9999999999,"role":"authenticated"}"#
+    )
+    let parts = jwt.split(separator: ".")
+    let tamperedPayload = Base64URL.encode(
+      Data(#"{"sub":"1234567890","exp":9999999999,"role":"service_role"}"#.utf8)
+    )
+
+    try transport.stubUser()
+
+    let sut = makeSUT()
+
+    let error = await #expect(throws: AuthError.self) {
+      _ = try await sut.claims(
+        jwt: "\(parts[0]).\(tamperedPayload).\(parts[2])",
+        options: ClaimsOptions(jwks: JWKS(keys: [signer.jwk]))
+      )
+    }
+    #expect(error?.kind == .jwtVerificationFailed)
+    #expect(error?.message == "Invalid JWT signature")
+  }
+
+  @Test
   func claims_withJWKMissingAlg_shouldVerifyLocally() async throws {
     let signer = ES256TestSigner()
     let jwt = try signer.sign(

@@ -53,6 +53,7 @@ import IssueReporting
 /// - ``mfa``
 /// - ``oauth``
 /// - ``customProviders``
+/// - ``sso``
 public struct AuthAdminClient: Sendable {
   /// The settings an ``AuthAdminClient`` is created with.
   public struct Configuration: Sendable {
@@ -70,7 +71,7 @@ public struct AuthAdminClient: Sendable {
     /// The transport and middleware chain every request goes through.
     public var http: HTTPClientConfiguration
 
-    /// The logger to use. Defaults to a build-config-aware logger. The client redacts secrets
+    /// The logger to use. Defaults to a silent logger that emits nothing. The client redacts secrets
     /// and tags it with the `system` metadata key set to `auth`.
     public var logger: Logging.Logger
 
@@ -90,7 +91,7 @@ public struct AuthAdminClient: Sendable {
     ///   - secretKey: The project's secret key.
     ///   - headers: Headers sent with every request.
     ///   - http: The transport and middleware chain every request goes through.
-    ///   - logger: The logger to use. Defaults to a build-config-aware logger.
+    ///   - logger: The logger to use. Defaults to a silent logger.
     ///   - retryEnabled: Whether to retry transient errors on `GET` requests.
     public init(
       url: URL,
@@ -166,6 +167,11 @@ public struct AuthAdminClient: Sendable {
   /// Admin operations on custom OAuth 2.0 and OIDC providers.
   public var customProviders: AuthAdminCustomProviders {
     AuthAdminCustomProviders(admin: self)
+  }
+
+  /// Admin operations on single sign-on (SAML) identity providers.
+  public var sso: AuthAdminSSO {
+    AuthAdminSSO(admin: self)
   }
 
   /// Gets a user.

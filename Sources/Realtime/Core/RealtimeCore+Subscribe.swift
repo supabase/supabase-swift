@@ -45,6 +45,16 @@ extension RealtimeCore {
       channels.setRecord(record, for: channel)
       return effects + sendJoin(channel, attempt: 1)
 
+    case .waitingForSocket where isStopped:
+      // After `disconnect()` or a 4000–4999 close, no socket comes until a `connect()`.
+      guard options.connectsOnSubscribe else {
+        channels.setRecord(record, for: channel)
+        return effects + [.resume(waiter, .failure(.notConnectedToSubscribe))]
+      }
+      record.subscribeWaiters.append(waiter)
+      channels.setRecord(record, for: channel)
+      return effects + transitionConnection(.connect(waiter: nil))
+
     case .waitingForSocket, .refreshingToken, .joining, .waitingToRetry, .leaving:
       // The attempt in flight, or the join after the leave, answers this caller too.
       record.subscribeWaiters.append(waiter)
@@ -79,6 +89,8 @@ extension RealtimeCore {
     record.hasTrackedSinceJoin = false
     record.pendingTracks = []
     record.sentAccessToken = tokens.token
+    record.awaitsReplication = config.broadcast.replicationReady
+    record.shutdownError = nil
     // A new join waits for its own first presence state.
     record.presence.waitForNextState()
     channels.setRecord(record, for: channel)
@@ -179,8 +191,7 @@ extension RealtimeCore {
       effects = joinAccepted(message, ref: ref, attempt: attempt, on: channel)
     } else if message.status == .error {
       let reason = message.replyReason(default: "The server rejected the join.")
-      logger.debug(
-        "Server refused the join for channel '\(topic(of: channel))' (ref: \(ref)): \(reason)")
+      logger.debug("Server refused the join for channel '\(topic(of: channel))' (ref: \(ref))")
       effects = joinAttemptFailed(channel, attempt: attempt, error: .joinError(reason: reason))
     } else {
       return []
@@ -223,10 +234,16 @@ extension RealtimeCore {
   }
 
   /// Applies a `system` message: the server's report on the join's Postgres changes or on
-  /// replication. An `ok` confirms a join whose reply has not come yet. An error leaves the
-  /// channel as it is: the server may set up the Postgres changes on a later try. The message
-  /// goes to the channel its `join_ref` names, or to the live channel of its topic when it has
-  /// none.
+  /// replication. An `ok` confirms a join whose reply has not come yet. A Postgres changes error
+  /// leaves the channel as it is: the server may set up the Postgres changes on a later try.
+  ///
+  /// The server sends a `system` extension error right before it stops the channel, for example
+  /// on the tenant's events-per-second limit (`shutdown_response/2` in Realtime's
+  /// `realtime_channel.ex`). The channel keeps the reason for the `phx_close` that follows. It is
+  /// a replication failure only while a join that asked for the replication report waits for it.
+  ///
+  /// The message goes to the channel its `join_ref` names, or to the live channel of its topic
+  /// when it has none.
   mutating func receiveSystem(_ message: RealtimeMessage) -> [Effect] {
     guard let channel = routedChannel(message, joinRef: message.joinRef),
       let record = channels[channel]
@@ -235,9 +252,14 @@ extension RealtimeCore {
     let isPostgresChanges = `extension` == ChannelEvent.postgresChanges
     let isReplication = `extension` == ChannelEvent.system
     let isForCurrentJoin = message.joinRef == nil || message.joinRef == record.currentJoinRef
+    let reason = message.payload["message"]?.stringValue ?? "\(message.payload)"
 
     switch message.status {
     case .ok where isForCurrentJoin:
+      // Before the confirmation: it may start a join for new bindings, which waits anew.
+      if isReplication {
+        channels.update(channel) { $0.awaitsReplication = false }
+      }
       var effects = confirmJoinBySystem(channel)
       if isPostgresChanges {
         effects.append(.deliver(channel, .event(.postgresChangesReady)))
@@ -246,16 +268,20 @@ extension RealtimeCore {
       }
       return effects
 
-    case .error:
+    case .error where isPostgresChanges:
       // The join stands, so broadcast and presence keep working.
-      let reason = message.payload["message"]?.stringValue ?? "\(message.payload)"
-      logger.error("Channel '\(topic(of: channel))' reported an error: \(reason)")
-      if isPostgresChanges {
-        return [.deliver(channel, .event(.postgresChangesFailed(reason)))]
-      } else if isReplication {
-        return [.deliver(channel, .event(.replicationFailed(reason)))]
+      logger.error("Channel '\(topic(of: channel))' reported an error")
+      return [.deliver(channel, .event(.postgresChangesFailed(reason)))]
+
+    case .error where isReplication && isForCurrentJoin && record.currentJoinRef != nil:
+      // A message without `join_ref` counts only while the channel has a join.
+      logger.error("Server is shutting down channel '\(topic(of: channel))'")
+      channels.update(channel) {
+        $0.shutdownError = .channelClosed(reason: reason)
+        $0.awaitsReplication = false
       }
-      return []
+      return record.awaitsReplication
+        ? [.deliver(channel, .event(.replicationFailed(reason)))] : []
 
     default:
       return []
@@ -337,7 +363,9 @@ extension RealtimeCore {
       logger.debug("Token expired for channel '\(topic(of: channel))', rejoining with a fresh one")
       return rejoinWithFreshToken(channel, attempt: attempt + 1)
     case .fail, .refreshToken:
-      logger.error("Failed to subscribe to channel '\(topic(of: channel))': \(error.message)")
+      logger.error(
+        "Failed to subscribe to channel '\(topic(of: channel))': \(LogRedaction.summary(of: error))"
+      )
       return failSubscribe(channel, with: error)
     case .backOff:
       return waitToRejoin(
@@ -376,7 +404,8 @@ extension RealtimeCore {
   mutating func setPhase(_ phase: ChannelRecord.Phase, for channel: ChannelID) -> [Effect] {
     guard let previous = channels[channel]?.phase else { return [] }
     channels.update(channel) { $0.phase = phase }
-    logger.debug("Channel '\(topic(of: channel))': \(previous) → \(phase)")
+    logger.debug(
+      "Channel '\(topic(of: channel))': \(caseName(of: previous)) → \(caseName(of: phase))")
     guard !phase.status.isSame(as: previous.status) else { return [] }
     return [.publishChannelStatus(channel, phase.status)]
   }

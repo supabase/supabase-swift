@@ -45,6 +45,12 @@ struct ChannelRecord {
   var isRemoving = false
   /// The pushes that wait for a reply, by ref.
   var pendingPushes: [Ref: WaiterID] = [:]
+  /// Whether the current join asked the server to report its replication connection, and no
+  /// report came yet.
+  var awaitsReplication = false
+  /// The error for the server's `system` error on the current join. The server sends one right
+  /// before it stops the channel, so the `phx_close` that follows fails the channel with it.
+  var shutdownError: RealtimeError?
 
   init(topic: String, configuration: RealtimeChannelConfiguration) {
     self.topic = topic
@@ -82,6 +88,24 @@ struct ChannelRecord {
       timedOutJoinRef
     case .unsubscribed, .waitingForSocket, .refreshingToken, .leaving, .failed:
       nil
+    }
+  }
+
+  /// The attempt with which the channel waits for the next socket after `disconnect()`, or `nil`
+  /// when its join ends there. A subscribed channel and a rejoin the SDK started go on; a first
+  /// join, a leave, and a removed channel end.
+  var nextSocketAttemptAfterDisconnect: Int? {
+    guard !isRemoving else { return nil }
+    switch phase {
+    case .subscribed:
+      return 1
+    case .waitingForSocket(let attempt), .refreshingToken(let attempt),
+      .joining(_, let attempt):
+      return isAutomaticRejoin ? attempt : nil
+    case .waitingToRetry(let attempt, _, _):
+      return isAutomaticRejoin ? attempt + 1 : nil
+    case .unsubscribed, .leaving, .failed:
+      return nil
     }
   }
 

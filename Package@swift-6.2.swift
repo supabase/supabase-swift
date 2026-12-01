@@ -29,6 +29,7 @@ let package = Package(
     .library(name: "PostgrestMacros", targets: ["PostgrestMacros"]),
     .library(name: "Realtime", targets: ["Realtime"]),
     .library(name: "Storage", targets: ["Storage"]),
+    .library(name: "StorageIceberg", targets: ["StorageIceberg"]),
     .library(name: "Supabase", targets: ["Supabase"]),
   ],
   traits: [
@@ -133,6 +134,7 @@ let package = Package(
         .product(name: "P256K", package: "swift-secp256k1"),
         "Helpers",
         "PostgrestMacros",
+        "StorageIceberg",
         "Supabase",
         "TestHelpers",
       ],
@@ -274,6 +276,24 @@ let package = Package(
       ]
     ),
     .target(
+      name: "StorageIceberg",
+      dependencies: [
+        .product(name: "HTTPTypes", package: "swift-http-types"),
+        "Helpers",
+        "Storage",
+      ]
+    ),
+    .testTarget(
+      name: "StorageIcebergTests",
+      dependencies: [
+        .product(name: "ConcurrencyExtras", package: "swift-concurrency-extras"),
+        "Storage",
+        "StorageIceberg",
+        "TestHelpers",
+      ],
+      resources: [.process("Fixtures")]
+    ),
+    .target(
       name: "Supabase",
       dependencies: [
         .product(name: "ConcurrencyExtras", package: "swift-concurrency-extras"),
@@ -313,7 +333,7 @@ let package = Package(
     ),
     .testTarget(
       name: "DefaultIsolationTests",
-      dependencies: ["PostgrestMacros", "Supabase"]
+      dependencies: ["PostgrestMacros", "StorageIceberg", "Supabase"]
     ),
     // Compiles the Swift snippets of README.md; see scripts/check-doc-snippets.sh.
     .testTarget(

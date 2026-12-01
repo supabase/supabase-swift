@@ -13,6 +13,13 @@ This is the official Supabase SDK for Swift, mirroring the design of supabase-js
   - `PostgrestMacrosPlugin/`: The compiler plugin that implements the macros
   - `Realtime/`: Realtime subscriptions
   - `Storage/`: File storage client
+  - `StorageIceberg/`: The Iceberg REST catalog of Storage analytics buckets (namespaces and
+    tables). An opt-in, experimental product: `Supabase` does not re-export it. It depends on
+    `Storage` because it adds `catalog(bucket:)` to `StorageAnalyticsClient` and sends every
+    request through `sendCatalogRequest`, a `package` method of that client. So the catalog
+    uses the URL, keys, headers, retries, and transport of the Storage client. For the same
+    reason it has no error type of its own: it throws `StorageError`, an exception to "one error
+    per module" in CODE_STYLE.md
   - `Supabase/`: Main client that integrates all modules
   - `Helpers/`: Shared utilities, including the HTTP layer
   - `TestHelpers/`: Test utilities
@@ -91,9 +98,10 @@ Every module that retries also retries the transient `URLError`s in `RetryReques
 
 ### Logging
 
-- Every SDK logger comes from `supabaseDefaultLogger(label: "io.supabase.<module>")`, and the configuration init sets the `system` metadata. The logger is non-optional.
-- A redacting handler in Helpers wraps every SDK logger when the client is created. It removes JWTs, URL query strings and fragments, and secret JSON keys (tokens, passwords, signed URLs). This is the target; SDK-2876 tracks it. Today only Auth redacts, and only in `Configuration.init`, so a logger set on the configuration after init is not wrapped.
-- HTTP traffic logs at `.trace`. At `.error`, log an SDK-written summary, never a raw `URLError` or a message that can carry a token.
+- Every SDK logger comes from `supabaseDefaultLogger(label: "io.supabase.<module>")`, and the configuration init sets the `system` metadata. The logger is non-optional. The default is silent in every build configuration: a `SwiftLogNoOpLogHandler` at `.critical`, so a disabled call costs no string interpolation. A caller who wants logs passes a logger.
+- A redacting handler in Helpers wraps every SDK logger when the client is created. It removes JWTs, URL query strings and fragments, and secret JSON keys (tokens, passwords, signed URLs). It is a backstop: a log line never interpolates a credential, a header value, a query string, or a request, response, or Realtime message payload in the first place.
+- `LoggerInterceptor` logs one `.debug` line per HTTP request: method, URL without query, status or failure summary, and duration. It never reads a body.
+- Routine per-request lines are `.debug`. Use `.warning` or `.error` only when nothing else reports the problem, such as a failure in background work with no caller to throw to. For an error line, log an SDK-written summary (`LogRedaction.summary(of:)`), never a raw `URLError` or a message that can carry a token.
 
 ### Configuration
 

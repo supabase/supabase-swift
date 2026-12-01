@@ -58,7 +58,7 @@ public struct RealtimeChannelConfiguration: Sendable, Hashable {
     /// Whether the server sends this client's own broadcasts back to it. Defaults to `false`.
     public var receivesOwnMessages = false
 
-    /// Whether ``RealtimeChannel/broadcast(event:payload:encoder:)`` waits for the server to
+    /// Whether ``RealtimeChannel/broadcast(event:payload:persist:encoder:)`` waits for the server to
     /// acknowledge each message. Defaults to `false`.
     ///
     /// On a private channel the server refuses a broadcast that row level security denies. With
@@ -74,7 +74,8 @@ public struct RealtimeChannelConfiguration: Sendable, Hashable {
     ///
     /// Listen for it with ``RealtimeChannel/events()``: it emits
     /// ``RealtimeChannelEvent/replicationReady``, or ``RealtimeChannelEvent/replicationFailed(_:)``
-    /// when the connection is not ready in time. Defaults to `false`.
+    /// when the connection is not ready in time or the server shuts the channel down first.
+    /// Defaults to `false`.
     public var waitsForReplication = false
 
     /// Creates broadcast options with every option off.

@@ -867,7 +867,7 @@ public final class AuthClient: Sendable {
       do {
         return try await dependencies.flowStore.pendingFlows()
       } catch {
-        logger.error("Failure reading the pending flows: \(error.localizedDescription)")
+        logger.error("Failure reading the pending flows: \(LogRedaction.summary(of: error))")
         return []
       }
     } != nil
@@ -1120,7 +1120,7 @@ public final class AuthClient: Sendable {
     do {
       try await dependencies.flowStore.remove(id: id)
     } catch {
-      logger.error("Failure removing a finished flow: \(error.localizedDescription)")
+      logger.error("Failure removing a finished flow: \(LogRedaction.summary(of: error))")
     }
   }
 
@@ -1308,7 +1308,8 @@ public final class AuthClient: Sendable {
     do {
       try await dependencies.flowStore.removeAll()
     } catch {
-      configuration.logger.error("Failure removing pending flows: \(error.localizedDescription)")
+      configuration.logger.error(
+        "Failure removing pending flows: \(LogRedaction.summary(of: error))")
     }
   }
 
@@ -1875,8 +1876,8 @@ public final class AuthClient: Sendable {
 
   /// Verifies a JSON Web Token and returns its claims.
   ///
-  /// A token signed with an asymmetric key, such as ES256 or RS256, that names its key in the
-  /// `kid` header is verified on the device against the project's JSON Web Key Set at
+  /// A token signed with an asymmetric key (ES256, RS256, or EdDSA with Ed25519) that names its
+  /// key in the `kid` header is verified on the device against the project's JSON Web Key Set at
   /// `/.well-known/jwks.json`. Each client caches the key set for 10 minutes, so most calls send
   /// no request. Prefer this method over ``user(jwt:)``, which sends a request for each token.
   ///

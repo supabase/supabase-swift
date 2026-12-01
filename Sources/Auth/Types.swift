@@ -3208,7 +3208,7 @@ public struct OAuthGrant: Decodable, Hashable, Sendable {
 
 /// JSON Web Key (JWK) representation.
 public struct JWK: Decodable, Hashable, Sendable {
-  /// Key type (e.g., `"RSA"`, `"EC"`, `"oct"`).
+  /// Key type (e.g., `"RSA"`, `"EC"`, `"OKP"`, `"oct"`).
   public var kty: String
 
   /// Key operations (e.g., `["sign", "verify"]`).
@@ -3226,10 +3226,10 @@ public struct JWK: Decodable, Hashable, Sendable {
   /// RSA exponent (base64url-encoded).
   public var e: String?
 
-  /// EC curve name (e.g., `"P-256"`).
+  /// EC or OKP curve name (e.g., `"P-256"`, `"Ed25519"`).
   public var crv: String?
 
-  /// EC x coordinate (base64url-encoded).
+  /// EC x coordinate, or OKP public key (base64url-encoded).
   public var x: String?
 
   /// EC y coordinate (base64url-encoded).
