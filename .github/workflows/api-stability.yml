@@ -29,10 +29,12 @@ jobs:
         id: api-check
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
+          BASE_REF: ${{ github.base_ref }}
+          CLONE_URL: ${{ github.event.repository.clone_url }}
         run: |
           # Set baseline to the base branch of the PR
-          export BASELINE_TREEISH=${{ github.base_ref }}
-          export BASELINE_REPO_URL="${{ github.event.repository.clone_url }}"
+          export BASELINE_TREEISH="$BASE_REF"
+          export BASELINE_REPO_URL="$CLONE_URL"
 
           echo "Checking for breaking API changes against $BASELINE_TREEISH"
 
@@ -71,9 +73,9 @@ jobs:
             fi
 
             # Check commit messages for '!' or 'BREAKING CHANGE:'
-            git fetch origin ${{ github.base_ref }}
-            COMMIT_SUBJECTS=$(git log --format=%s origin/${{ github.base_ref }}..HEAD)
-            COMMIT_BODIES=$(git log --format=%b origin/${{ github.base_ref }}..HEAD)
+            git fetch origin "$BASE_REF"
+            COMMIT_SUBJECTS=$(git log --format=%s "origin/$BASE_REF..HEAD")
+            COMMIT_BODIES=$(git log --format=%b "origin/$BASE_REF..HEAD")
 
             if echo "$COMMIT_SUBJECTS" | grep -qE '^[a-z]+(\([^)]+\))?!:'; then
               echo "✅ Breaking change acknowledged in commit message with '!'"

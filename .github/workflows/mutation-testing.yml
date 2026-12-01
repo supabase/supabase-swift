@@ -38,9 +38,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Select Xcode 27.0
         run: sudo xcode-select -s /Applications/Xcode_27.0.app
+      # A third-party tap: pin it to a reviewed commit, so the formula and its checksum cannot
+      # change under the job. HOMEBREW_NO_AUTO_UPDATE keeps `brew install` from moving it.
       - name: Install swift-mutation-testing
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          TAP_COMMIT: 39e244c01737cbd89c2267ac104ad5f1d9f1398e
         run: |
           brew tap ericodx/homebrew-tools
+          git -C "$(brew --repository ericodx/homebrew-tools)" checkout --quiet "$TAP_COMMIT"
           brew trust --formula ericodx/tools/swift-mutation-testing
           brew install swift-mutation-testing
           swift-mutation-testing --version
@@ -68,6 +74,7 @@ jobs:
       - name: Send Slack alert
         env:
           GITHUB_REPO: ${{ github.repository }}
+          SLACK_WEBHOOK: ${{ secrets.SLACK_CLIENT_LIBS_WEBHOOK }}
         run: |
           payload=$(cat <<EOF
           {
@@ -103,4 +110,4 @@ jobs:
           EOF
           )
 
-          curl --proto '=https' -sf -X POST -H 'Content-type: application/json' --data "$payload" "${{ secrets.SLACK_CLIENT_LIBS_WEBHOOK }}"
+          curl --proto '=https' -sf -X POST -H 'Content-type: application/json' --data "$payload" "$SLACK_WEBHOOK"
