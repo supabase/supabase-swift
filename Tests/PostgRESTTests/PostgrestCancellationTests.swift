@@ -66,8 +66,9 @@ struct PostgrestCancellationTests {
     let task = Task {
       try await client.from(Todo.self).select().execute()
     }
-    try #require(await waitUntil { hanging.started.value })
+    let started = await waitUntil { hanging.started.value }
     task.cancel()
+    try #require(started)
 
     await #expect(throws: CancellationError.self) { try await task.value }
     #expect(hanging.sawCancellation.value)
@@ -81,8 +82,9 @@ struct PostgrestCancellationTests {
     let task = Task {
       try await client.from("todos").select().execute()
     }
-    try #require(await waitUntil { hanging.started.value })
+    let started = await waitUntil { hanging.started.value }
     task.cancel()
+    try #require(started)
 
     await #expect(throws: CancellationError.self) { try await task.value }
     #expect(hanging.sawCancellation.value)
@@ -99,8 +101,9 @@ struct PostgrestCancellationTests {
     let task = Task {
       try await client.from(Todo.self).select().execute()
     }
-    try #require(await waitUntil { reading.value })
+    let started = await waitUntil { reading.value }
     task.cancel()
+    try #require(started)
 
     await #expect(throws: CancellationError.self) { try await task.value }
   }
@@ -132,8 +135,9 @@ struct PostgrestCancellationTests {
     let task = Task {
       try await client.from(Todo.self).select().execute()
     }
-    try #require(await waitUntil { clock.sleeping.value })
+    let started = await waitUntil { clock.sleeping.value }
     task.cancel()
+    try #require(started)
 
     await #expect(throws: CancellationError.self) { try await task.value }
     #expect(attempts.value == 1)
