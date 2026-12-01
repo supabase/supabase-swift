@@ -64,7 +64,7 @@ package final class SignalingTestClock: Clock, @unchecked Sendable {
       }
       if let next { return next }
       let remaining = ContinuousClock.now.duration(to: giveUp)
-      guard remaining > .zero else { return nil }
+      guard remaining > .zero, !Task.isCancelled else { return nil }
       await waitForWakeUp(after: seen, timeout: remaining)
     }
   }
