@@ -5,6 +5,8 @@
 //  Created by Guilherme Souza on 30/11/26.
 //
 
+// cspell:ignore setsockopt REUSEADDR socklen sockaddr getsockname pollfd POLLIN revents NOSIGPIPE NOSIGNAL recv RCVTIMEO timeval usec
+
 import ConcurrencyExtras
 package import Foundation
 
@@ -126,6 +128,11 @@ package final class LoopbackHTTPServer: Sendable {
       let connection = accept(socketFD, nil, nil)
       guard connection >= 0 else { continue }
       defer { close(connection) }
+      // A client that connects and stalls would block `recv` forever and keep `stop()` from
+      // taking effect; after a second without data, `recv` fails and the connection is dropped.
+      var timeout = timeval(tv_sec: 1, tv_usec: 0)
+      setsockopt(
+        connection, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
       #if canImport(Darwin)
         var noSignal: Int32 = 1
         setsockopt(

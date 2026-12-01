@@ -37,6 +37,8 @@ import HTTPTypesFoundation
 ///   On Linux this needs a session without a delegate: the default `URLSession.shared` and a
 ///   session from ``init(configuration:)`` qualify, but a session you pass to
 ///   ``init(session:)`` with your own delegate keeps the platform's behavior, which forwards both.
+///   Headers in the session configuration's `httpAdditionalHeaders` are added by `URLSession`
+///   itself, after the redirect is decided, so keep credentials out of them.
 /// - Response bodies stream on Apple platforms: the head is returned as soon as it arrives and
 ///   each chunk is one `didReceive(data:)` delivery from `URLSession`, so chunk boundaries follow
 ///   the network, not the payload. swift-corelibs-foundation never calls a per-task delegate, so
