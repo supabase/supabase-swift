@@ -7,6 +7,7 @@
 
 import ConcurrencyExtras
 import Foundation
+import HTTPTypes
 import Helpers
 import TestHelpers
 import Testing
@@ -442,6 +443,36 @@ struct WebSocketTests {
       }
     }
 
+  #endif
+
+  // swift-corelibs-foundation does not follow a redirect of the upgrade, and the libcurl in the
+  // Linux CI images has no WebSocket support, so only Apple platforms reach the servers.
+  #if !canImport(FoundationNetworking)
+    @Test
+    func crossOriginRedirectOfTheUpgradeDropsTheCredentialHeaders() async throws {
+      let other = try LoopbackHTTPServer { _ in .init(status: 400) }
+      defer { other.stop() }
+      let otherURL = other.baseURL
+      let project = try LoopbackHTTPServer { _ in
+        .init(status: 302, headers: ["Location": "\(otherURL)/realtime/v1/websocket"])
+      }
+      defer { project.stop() }
+
+      let url = URL(string: "ws://127.0.0.1:\(project.port)/realtime/v1/websocket")!
+      await #expect(throws: (any Error).self) {
+        _ = try await URLSessionWebSocketTransport().connect(
+          to: url,
+          headerFields: [
+            HTTPField.Name("apikey")!: "sb_publishable_key", .authorization: "Bearer token",
+          ]
+        )
+      }
+
+      #expect(project.requests.first?.headers["apikey"] == "sb_publishable_key")
+      let landed = try #require(other.requests.first)
+      #expect(landed.headers["apikey"] == nil)
+      #expect(landed.headers["authorization"] == nil)
+    }
   #endif
 
   @Test

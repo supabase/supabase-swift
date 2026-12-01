@@ -32,6 +32,13 @@ import HTTPTypesFoundation
 ///   to the caller as-is. If `URLSession` asks for the body again for any other reason (an
 ///   authentication retry), the request fails with ``HTTPBodyAlreadyConsumedError``. On Linux the
 ///   spooled copy can be resent, so redirects are followed for every body kind.
+/// - A redirect to another origin (scheme, host or port) is followed without the `apikey` and
+///   `Authorization` headers, so the project's key and the user's token do not reach that host.
+///   On Linux this needs a session without a delegate: the default `URLSession.shared` and a
+///   session from ``init(configuration:)`` qualify, but a session you pass to
+///   ``init(session:)`` with your own delegate keeps the platform's behavior, which forwards both.
+///   Headers in the session configuration's `httpAdditionalHeaders` are added by `URLSession`
+///   itself, after the redirect is decided, so keep credentials out of them.
 /// - Response bodies stream on Apple platforms: the head is returned as soon as it arrives and
 ///   each chunk is one `didReceive(data:)` delivery from `URLSession`, so chunk boundaries follow
 ///   the network, not the payload. swift-corelibs-foundation never calls a per-task delegate, so
@@ -57,9 +64,19 @@ import HTTPTypesFoundation
 public struct URLSessionTransport: ClientTransport {
   package let session: URLSession
 
+  #if canImport(FoundationNetworking)
+    /// The session requests go through. swift-corelibs-foundation asks only the session's
+    /// delegate about a redirect, so a session without one is rebuilt from its configuration with
+    /// a delegate that applies ``RedirectPolicy``.
+    private let requestSession: OwnedSession
+  #endif
+
   /// Creates a transport over an existing session. Defaults to `URLSession.shared`.
   public init(session: URLSession = .shared) {
     self.session = session
+    #if canImport(FoundationNetworking)
+      requestSession = OwnedSession(redirectSafeCopyOf: session)
+    #endif
   }
 
   /// Creates a transport with its own session built from `configuration`.
@@ -114,6 +131,7 @@ public struct URLSessionTransport: ClientTransport {
         fileURL = url
       }
       let progress = body?.onUploadProgress.map(UploadProgressDelegate.init)
+      let session = requestSession.session
       let (data, response) =
         if let fileURL {
           try await session.upload(for: urlRequest, fromFile: fileURL, delegate: progress)
@@ -203,6 +221,52 @@ public struct URLSessionTransport: ClientTransport {
 }
 
 #if canImport(FoundationNetworking)
+  /// The session a transport sends through on swift-corelibs-foundation, invalidated when the
+  /// last copy of the transport goes away. A session holds its delegate until it is invalidated.
+  final class OwnedSession: Sendable {
+    let session: URLSession
+    private let isOwned: Bool
+
+    /// Wraps `session` as is when it has a delegate already: replacing that delegate would drop
+    /// the caller's behavior, so such a session does not get ``RedirectPolicy``. A session without
+    /// one is rebuilt from its configuration with ``RedirectPolicyDelegate``.
+    init(redirectSafeCopyOf session: URLSession) {
+      if session.delegate != nil {
+        self.session = session
+        isOwned = false
+      } else if session === URLSession.shared {
+        self.session = Self.shared
+        isOwned = false
+      } else {
+        self.session = URLSession(
+          configuration: session.configuration, delegate: RedirectPolicyDelegate(),
+          delegateQueue: nil)
+        isOwned = true
+      }
+    }
+
+    deinit {
+      if isOwned { session.finishTasksAndInvalidate() }
+    }
+
+    /// Stands in for `URLSession.shared`, which every transport created with the default
+    /// argument shares.
+    private static let shared = URLSession(
+      configuration: URLSession.shared.configuration, delegate: RedirectPolicyDelegate(),
+      delegateQueue: nil)
+  }
+
+  /// Applies ``RedirectPolicy`` to each redirect a session follows.
+  final class RedirectPolicyDelegate: NSObject, URLSessionTaskDelegate, Sendable {
+    func urlSession(
+      _ session: URLSession, task: URLSessionTask,
+      willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
+      completionHandler: @escaping @Sendable (URLRequest?) -> Void
+    ) {
+      completionHandler(RedirectPolicy.request(following: request, from: response.url))
+    }
+  }
+
   /// Forwards `URLSession`'s sent-byte counts to ``HTTPBody/onUploadProgress``.
   final class UploadProgressDelegate: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
     private let onProgress: @Sendable (_ bytesSoFar: Int64) -> Void
@@ -279,7 +343,9 @@ public struct URLSessionTransport: ClientTransport {
       // GET). A one-shot body cannot be sent again, so the redirect response is returned as-is
       // rather than failing the request halfway through — the same rule Go's net/http applies.
       let resendsBody = response.statusCode == 307 || response.statusCode == 308
-      completionHandler(resendsBody && requestBody?.iterationBehavior == .single ? nil : request)
+      completionHandler(
+        resendsBody && requestBody?.iterationBehavior == .single
+          ? nil : RedirectPolicy.request(following: request, from: response.url))
     }
 
     func urlSession(
