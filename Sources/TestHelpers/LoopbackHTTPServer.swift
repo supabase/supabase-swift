@@ -25,7 +25,8 @@ package import Foundation
 ///
 /// It serves one connection at a time and closes each one after the response. Stop it with
 /// ``stop()``; the listening thread and its reads poll, so it exits within about 50 ms, even
-/// while a client is connected.
+/// while a client is connected. A response that is still being sent can delay the exit by up to
+/// about 1 s, the send timeout.
 package final class LoopbackHTTPServer: Sendable {
   package struct Request: Sendable {
     package let method: String
