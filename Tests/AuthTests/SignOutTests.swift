@@ -7,7 +7,6 @@ import ConcurrencyExtras
 import CustomDump
 import Foundation
 import HTTPTypes
-import Helpers
 import TestHelpers
 import Testing
 
@@ -161,9 +160,7 @@ import Testing
     try await sut.seedSession(.valid)
 
     let refresh = Task { [sut] in try await sut.refreshSession() }
-    try await withTimeout(.seconds(5)) {
-      while !refreshStarted.value { await Task.yield() }
-    }
+    try #require(await waitUntil(timeout: 5) { refreshStarted.value })
 
     try await sut.signOut(scope: .local)
     releaseContinuation.yield()
@@ -291,11 +288,10 @@ import Testing
 
     let refresh = Task { [sut] in try await sut.refreshSession() }
     let signOut = Task { [sut] in try await sut.signOut(scope: .global) }
-    try await withTimeout(.seconds(5)) {
-      while await store.refreshCallerCount(for: Session.expired.refreshToken) < 2 {
-        await Task.yield()
-      }
-    }
+    try #require(
+      await waitUntil(timeout: 5) {
+        await store.refreshCallerCount(for: Session.expired.refreshToken) >= 2
+      })
     releaseContinuation.yield()
     _ = await refresh.result
 
@@ -316,9 +312,7 @@ import Testing
     try await sut.seedSession(.expired)
 
     let signOut = Task { [sut] in try await sut.signOut(scope: .global) }
-    try await withTimeout(.seconds(5)) {
-      while !refreshStarted.value { await Task.yield() }
-    }
+    try #require(await waitUntil(timeout: 5) { refreshStarted.value })
     try await sut.dependencies.sessionStore.commit(.signedOut(.sessionRevoked, event: .signedOut))
     releaseContinuation.yield()
 
@@ -339,9 +333,7 @@ import Testing
     try await sut.seedSession(.expired)
 
     let signOut = Task { [sut] in try await sut.signOut(scope: .global) }
-    try await withTimeout(.seconds(5)) {
-      while !refreshStarted.value { await Task.yield() }
-    }
+    try #require(await waitUntil(timeout: 5) { refreshStarted.value })
     try await sut.dependencies.sessionStore.commit(.signedIn(.refreshed, event: .signedIn))
     releaseContinuation.yield()
 
