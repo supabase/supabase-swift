@@ -5,6 +5,7 @@
 
 package import Clocks
 import Foundation
+import Helpers
 
 /// A `TestClock` whose `advance` waits for the sleep it is meant to fire.
 ///
@@ -23,9 +24,8 @@ package final class SignalingTestClock: Clock, @unchecked Sendable {
   private let inner = TestClock<Duration>()
   private let lock = NSLock()
   private var pending: [UUID: Instant] = [:]
-  private var registrations = 0
-  private var waiters: [UUID: CheckedContinuation<Void, Never>] = [:]
-  private var timedOut: Set<UUID> = []
+  private var wakeUps = 0
+  private var waiters: [CheckedContinuation<Void, Never>] = []
 
   package init() {}
 
@@ -36,13 +36,8 @@ package final class SignalingTestClock: Clock, @unchecked Sendable {
 
   package func sleep(until deadline: Instant, tolerance: Duration? = nil) async throws {
     let id = UUID()
-    let woken = lock.withLock {
-      pending[id] = deadline
-      registrations += 1
-      defer { waiters.removeAll() }
-      return Array(waiters.values)
-    }
-    woken.forEach { $0.resume() }
+    lock.withLock { pending[id] = deadline }
+    wakeWaiters()
     defer { lock.withLock { pending[id] = nil } }
     try await inner.sleep(until: deadline, tolerance: tolerance)
   }
@@ -65,42 +60,42 @@ package final class SignalingTestClock: Clock, @unchecked Sendable {
     let giveUp = ContinuousClock.now.advanced(by: grace)
     while true {
       let (next, seen) = lock.withLock {
-        (pending.values.filter { $0 <= target }.min(), registrations)
+        (pending.values.filter { $0 <= target }.min(), wakeUps)
       }
       if let next { return next }
       let remaining = ContinuousClock.now.duration(to: giveUp)
       guard remaining > .zero else { return nil }
-      await waitForRegistration(after: seen, timeout: remaining)
+      await waitForWakeUp(after: seen, timeout: remaining)
     }
   }
 
-  /// Suspends until a sleep registers after the `seen`-th one, or until `timeout` of real time
+  /// Suspends until the next wake-up after the `seen`-th one, or until `timeout` of real time
   /// passes. It suspends rather than polls, so a waiting test leaves the cooperative pool to the
-  /// subject that has to register the sleep.
-  private func waitForRegistration(after seen: Int, timeout: Duration) async {
-    let id = UUID()
-    await withTaskGroup(of: Void.self) { group in
-      group.addTask {
+  /// subject that has to register the sleep. A wake-up may be spurious; `nextDeadline` re-checks.
+  private func waitForWakeUp(after seen: Int, timeout: Duration) async {
+    _ = try? await withTimeout(timeout) {
+      await withTaskCancellationHandler {
         await withCheckedContinuation { continuation in
-          let isDone = self.lock.withLock {
-            guard self.registrations == seen, !self.timedOut.contains(id) else { return true }
-            self.waiters[id] = continuation
+          let isStale = lock.withLock {
+            guard wakeUps == seen else { return true }
+            waiters.append(continuation)
             return false
           }
-          if isDone { continuation.resume() }
+          if isStale { continuation.resume() }
         }
+      } onCancel: {
+        wakeWaiters()
       }
-      group.addTask {
-        try? await Task.sleep(for: timeout)
-        let continuation = self.lock.withLock {
-          self.timedOut.insert(id)
-          return self.waiters.removeValue(forKey: id)
-        }
-        continuation?.resume()
-      }
-      await group.next()
-      group.cancelAll()
     }
-    lock.withLock { _ = timedOut.remove(id) }
+  }
+
+  /// Resumes every waiter. A waiter that has not parked yet sees `wakeUps` moved and returns.
+  private func wakeWaiters() {
+    let woken = lock.withLock {
+      wakeUps += 1
+      defer { waiters = [] }
+      return waiters
+    }
+    woken.forEach { $0.resume() }
   }
 }
