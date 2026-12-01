@@ -9,7 +9,9 @@ struct SignalingTestClockTests {
   func advanceFiresASleepThatRegistersDuringTheGrace() async throws {
     let clock = SignalingTestClock()
     let start = clock.now
-    let advancing = Task { await clock.advance(by: .seconds(10), grace: .seconds(2)) }
+    // A grace far longer than the test needs, so the sleep can only fire through the grace wait.
+    // The test cancels `advance` once the sleep fires, which ends the trailing grace wait.
+    let advancing = Task { await clock.advance(by: .seconds(10), grace: .seconds(30)) }
     defer { advancing.cancel() }
     try #require(await waitUntil { clock.isWaitingForSleep })
 
@@ -20,9 +22,10 @@ struct SignalingTestClockTests {
       return clock.now
     }
     defer { sleeper.cancel() }
-    await advancing.value
 
     #expect(try await sleeper.value == start.advanced(by: .seconds(5)))
+    advancing.cancel()
+    await advancing.value
     #expect(clock.now == start.advanced(by: .seconds(10)))
   }
 
