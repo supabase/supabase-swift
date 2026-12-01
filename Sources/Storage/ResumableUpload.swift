@@ -301,10 +301,12 @@ public actor ResumableUpload {
   /// Refuses to send an upload made for a user other than the one signed in now, since the
   /// requests would carry that user's token.
   private nonisolated func checkOwner() throws {
-    guard api.configuration.resumableOwner() == owner else {
-      throw StorageError(
-        kind: .invalidRequest, message: "The upload was made for another user.")
-    }
+    if let error = ownerMismatch() { throw error }
+  }
+
+  private nonisolated func ownerMismatch() -> StorageError? {
+    guard api.configuration.resumableOwner() != owner else { return nil }
+    return StorageError(kind: .invalidRequest, message: "The upload was made for another user.")
   }
 
   /// Pauses every upload in flight in this process for a signed-in user of `api`'s project and
@@ -438,6 +440,12 @@ public actor ResumableUpload {
     var waited = Duration.zero
     var stalls = 0
     upload: while !pauseRequested, let record {
+      // The signed-in user can change while the loop runs, or after a check that ran before an
+      // `await`. Every request goes out with the token of the user signed in at that moment.
+      if let error = ownerMismatch() {
+        fail(error, keepRecord: true)
+        break upload
+      }
       do {
         switch next {
         case .resync(let conflict):

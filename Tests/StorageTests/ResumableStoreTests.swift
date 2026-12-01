@@ -447,7 +447,8 @@ struct ResumableStoreTests {
         #expect(
           try file.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == true)
       #endif
-      #if os(iOS) || os(tvOS) || os(watchOS) || os(visionOS)
+      // The simulator does not apply data protection.
+      #if (os(iOS) || os(tvOS) || os(watchOS) || os(visionOS)) && !targetEnvironment(simulator)
         let protection = try FileManager.default.attributesOfItem(atPath: file.path)[.protectionKey]
         #expect(protection as? FileProtectionType == .completeUntilFirstUserAuthentication)
       #endif

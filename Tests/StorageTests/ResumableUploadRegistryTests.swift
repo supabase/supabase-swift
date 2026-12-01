@@ -174,6 +174,22 @@ struct ResumableUploadRegistryTests {
     #expect(requests.value.isEmpty)
   }
 
+  /// The user changes while `start()` creates the upload, as at a sign-out then, so no chunk goes
+  /// out with the next user's token. The record stays for its own user.
+  @Test
+  func anUploadStopsBeforeTheFirstChunkWhenTheUserChanges() async throws {
+    respond(.created, headers: [.location: "/storage/v1/upload/resumable/x", .uploadOffset: "0"])
+    let upload = try storage(owner: { [requests] in requests.value.isEmpty ? "alice" : "bob" })
+      .from("bucket").resumableUpload(path: "video.mp4", fileURL: fileURL)
+
+    try await upload.start()
+    let error = await #expect(throws: StorageError.self) { try await upload.result }
+
+    #expect(error?.kind == .invalidRequest)
+    #expect(requests.value.map { $0.prefix(4) } == ["POST"])
+    #expect(try store.records().count == 1)
+  }
+
   @Test
   func pendingReturnsAHandlePerRecordOldestFirst() async throws {
     let a = try saveRecord(fingerprint: .repeating("a"))

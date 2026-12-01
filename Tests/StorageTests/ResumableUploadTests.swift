@@ -268,20 +268,14 @@ struct ResumableUploadTests {
     #expect(patches.count == ResumableUpload.stallBudget + 1)
   }
 
-  /// Four stalls, progress, then four more: eight in all, more than the budget, but progress
-  /// refills it, so the upload completes. Each resync moves the offset, since one that finds it
-  /// unchanged fails at once.
+  /// Four chunks that leave the offset where it was, progress, then four more: eight stalls in
+  /// all, more than the budget, but progress refills it, so the upload completes.
   @Test
   func progressRefillsTheBudget() async throws {
     #expect(ResumableUpload.stallBudget < 8)
-    let before: [Script.Step] = [
-      Self.status(409), Self.head(offset: 4), Self.status(409), Self.head(offset: 0),
-    ]
-    let after: [Script.Step] = [
-      Self.status(409), Self.head(offset: 12), Self.status(409), Self.head(offset: 8),
-    ]
     let script = Script(
-      [Self.created(offset: 0)] + before + before + [Self.appended(offset: 8)] + after + after
+      [Self.created(offset: 0)] + Array(repeating: Self.appended(offset: 0), count: 4)
+        + [Self.appended(offset: 8)] + Array(repeating: Self.appended(offset: 8), count: 4)
         + [Self.appended(offset: 16), Self.appended(offset: 20, complete: true)])
     let upload = try makeBucket(script).resumableUpload(path: "video.mp4", fileURL: fileURL)
 
