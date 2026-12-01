@@ -23,6 +23,9 @@ package final class SignalingTestClock: Clock, @unchecked Sendable {
   private let inner = TestClock<Duration>()
   private let lock = NSLock()
   private var pending: [UUID: Instant] = [:]
+  private var registrations = 0
+  private var waiters: [UUID: CheckedContinuation<Void, Never>] = [:]
+  private var timedOut: Set<UUID> = []
 
   package init() {}
 
@@ -33,7 +36,13 @@ package final class SignalingTestClock: Clock, @unchecked Sendable {
 
   package func sleep(until deadline: Instant, tolerance: Duration? = nil) async throws {
     let id = UUID()
-    lock.withLock { pending[id] = deadline }
+    let woken = lock.withLock {
+      pending[id] = deadline
+      registrations += 1
+      defer { waiters.removeAll() }
+      return Array(waiters.values)
+    }
+    woken.forEach { $0.resume() }
     defer { lock.withLock { pending[id] = nil } }
     try await inner.sleep(until: deadline, tolerance: tolerance)
   }
@@ -41,9 +50,8 @@ package final class SignalingTestClock: Clock, @unchecked Sendable {
   /// Advances `now` by `duration`, firing every sleep that becomes due on the way.
   ///
   /// - Parameter grace: Real time to wait, before each step, for the subject to schedule a
-  ///   sleep that the step would fire.
-  // ponytail: real-time grace, not a registration signal; make `sleep` signal registration and
-  // have tests advance per expected sleep if this is ever too slow or still races under load.
+  ///   sleep that the step would fire. The wait suspends until `sleep` registers, so the last
+  ///   step costs the full grace of idle real time but no CPU.
   package func advance(by duration: Duration, grace: Duration = .seconds(1)) async {
     let target = now.advanced(by: duration)
     while let next = await nextDeadline(upTo: target, grace: grace) {
@@ -55,12 +63,44 @@ package final class SignalingTestClock: Clock, @unchecked Sendable {
 
   private func nextDeadline(upTo target: Instant, grace: Duration) async -> Instant? {
     let giveUp = ContinuousClock.now.advanced(by: grace)
-    repeat {
-      if let next = lock.withLock({ pending.values.filter { $0 <= target }.min() }) {
-        return next
+    while true {
+      let (next, seen) = lock.withLock {
+        (pending.values.filter { $0 <= target }.min(), registrations)
       }
-      await Task.yield()
-    } while ContinuousClock.now < giveUp
-    return nil
+      if let next { return next }
+      let remaining = ContinuousClock.now.duration(to: giveUp)
+      guard remaining > .zero else { return nil }
+      await waitForRegistration(after: seen, timeout: remaining)
+    }
+  }
+
+  /// Suspends until a sleep registers after the `seen`-th one, or until `timeout` of real time
+  /// passes. It suspends rather than polls, so a waiting test leaves the cooperative pool to the
+  /// subject that has to register the sleep.
+  private func waitForRegistration(after seen: Int, timeout: Duration) async {
+    let id = UUID()
+    await withTaskGroup(of: Void.self) { group in
+      group.addTask {
+        await withCheckedContinuation { continuation in
+          let isDone = self.lock.withLock {
+            guard self.registrations == seen, !self.timedOut.contains(id) else { return true }
+            self.waiters[id] = continuation
+            return false
+          }
+          if isDone { continuation.resume() }
+        }
+      }
+      group.addTask {
+        try? await Task.sleep(for: timeout)
+        let continuation = self.lock.withLock {
+          self.timedOut.insert(id)
+          return self.waiters.removeValue(forKey: id)
+        }
+        continuation?.resume()
+      }
+      await group.next()
+      group.cancelAll()
+    }
+    lock.withLock { _ = timedOut.remove(id) }
   }
 }
