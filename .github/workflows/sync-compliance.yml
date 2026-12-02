@@ -12,5 +12,5 @@ jobs:
       pull-requests: write
     uses: supabase/sdk/.github/workflows/sync-sdk-compliance.yml@94614aedc4a208c3489b5d3cec13f636540bd497 # capability-matrix/v2.6.0
     secrets:
-      client-id: ${{ secrets.APP_ID }}
-      private-key: ${{ secrets.PRIVATE_KEY }}
+      client-id: ${{ secrets.COMPLIANCE_SYNC_APP_ID }}
+      private-key: ${{ secrets.COMPLIANCE_SYNC_PRIVATE_KEY }}
