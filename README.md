@@ -236,11 +236,19 @@ supabase-swift version your project uses:
 ```bash
 VERSION=3.0.0-alpha.3 # your supabase-swift version
 ASSET=supabase-typegen-macos-universal.tar.gz # or supabase-typegen-linux-x86_64.tar.gz
+URL="https://github.com/supabase/supabase-swift/releases/download/v$VERSION"
+TMP=$(mktemp -d)
+curl -fsSL -o "$TMP/$ASSET" "$URL/$ASSET" -o "$TMP/SHA256SUMS" "$URL/SHA256SUMS"
 mkdir -p ~/.local/bin
-curl -fsSL "https://github.com/supabase/supabase-swift/releases/download/v$VERSION/$ASSET" | tar -xz -C ~/.local/bin
+(cd "$TMP" && shasum -a 256 --ignore-missing -c SHA256SUMS) &&
+  tar -xzf "$TMP/$ASSET" -C ~/.local/bin
 supabase-typegen --version
 ```
 <!-- x-release-please-end -->
+
+`shasum` checks the archive against the release's `SHA256SUMS` before `tar` extracts it. With the
+GitHub CLI you can also check the build provenance:
+`gh attestation verify "$TMP/$ASSET" --repo supabase/supabase-swift`.
 
 Put `~/.local/bin` on your `PATH` if it is not there yet. Then generate the file:
 
