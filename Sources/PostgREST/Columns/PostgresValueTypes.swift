@@ -179,7 +179,7 @@ extension _PostgresDateWritable where Self == Date {
   /// The device's current date and time, the same as `Date.now`.
   ///
   /// It keeps `Draft(startsAt: .now)` meaning the client's clock. For the server's clock, use
-  /// ``_PostgresDateWrite/serverTime``.
+  /// `.serverTime`.
   public static var now: Date { Date() }
 }
 
