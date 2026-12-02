@@ -140,8 +140,8 @@ mkdir -p ~/.local/bin
 # gh attestation verify "$TMP/$ASSET" --repo supabase/supabase-swift &&
 (cd "$TMP" && if command -v sha256sum >/dev/null; then sha256sum --ignore-missing -c SHA256SUMS
   else shasum -a 256 --ignore-missing -c SHA256SUMS; fi) &&
-  tar -xzf "$TMP/$ASSET" -C ~/.local/bin
-supabase-typegen --version
+  tar -xzf "$TMP/$ASSET" -C ~/.local/bin &&
+  ~/.local/bin/supabase-typegen --version
 ```
 <!-- x-release-please-end -->
 
