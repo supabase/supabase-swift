@@ -1,7 +1,10 @@
 name: CodeQL
 
-# Static analysis of the Swift sources and of the workflows themselves. Findings go to the
-# repository's code scanning alerts.
+# Static analysis of the workflows. Findings go to the repository's code scanning alerts.
+#
+# Swift is not analyzed: CodeQL's Swift extractor does not support Xcode 27, and Package.swift
+# declares swift-tools-version 6.4, which needs it. Add a `swift` job once CodeQL supports
+# Swift 6.4.
 on:
   push:
     branches:
@@ -11,9 +14,6 @@ on:
     branches:
       - "**"
     paths:
-      - "Sources/**"
-      - "Package.swift"
-      - "Package.resolved"
       - ".github/workflows/**"
   schedule:
     - cron: "17 4 * * 1"
@@ -27,40 +27,22 @@ permissions: {}
 
 jobs:
   analyze:
-    name: Analyze (${{ matrix.language }})
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
+    name: Analyze (actions)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
       security-events: write
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - language: actions
-            runner: ubuntu-latest
-            build-mode: none
-          # The Swift extractor traces a build, so it needs a macOS runner and a clean build.
-          - language: swift
-            runner: blacksmith-6vcpu-macos-latest
-            build-mode: manual
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # Package.swift declares swift-tools-version 6.4, so the build needs the Swift 6.4 toolchain.
-      - name: Select Xcode 27.0
-        if: matrix.language == 'swift'
-        run: sudo xcode-select -s /Applications/Xcode_27.0.app
       - name: Initialize CodeQL
         uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
-          languages: ${{ matrix.language }}
-          build-mode: ${{ matrix.build-mode }}
-      - name: Build
-        if: matrix.build-mode == 'manual'
-        run: swift build --build-path .build-codeql
+          languages: actions
+          build-mode: none
       - name: Analyze
         uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
-          category: "/language:${{ matrix.language }}"
+          category: "/language:actions"
