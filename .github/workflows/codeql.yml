@@ -44,8 +44,9 @@ jobs:
           # The Swift extractor traces a build, and it supports Swift up to 6.3: Xcode 26 on
           # macOS 26 or earlier. Xcode 26.4 builds the package through Package@swift-6.2.swift.
           # Xcode 26.0 cannot: swift-log needs a newer compiler.
+          # Pinned to macOS 26, so the job keeps working when `macos-latest` moves to macOS 27.
           - language: swift
-            runner: blacksmith-6vcpu-macos-latest
+            runner: blacksmith-6vcpu-macos-26
             build-mode: manual
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
