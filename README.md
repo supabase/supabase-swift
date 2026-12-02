@@ -240,13 +240,15 @@ URL="https://github.com/supabase/supabase-swift/releases/download/v$VERSION"
 TMP=$(mktemp -d)
 curl -fsSL -o "$TMP/$ASSET" "$URL/$ASSET" -o "$TMP/SHA256SUMS" "$URL/SHA256SUMS"
 mkdir -p ~/.local/bin
-(cd "$TMP" && shasum -a 256 --ignore-missing -c SHA256SUMS) &&
+SHA256="sha256sum"; command -v sha256sum >/dev/null || SHA256="shasum -a 256"
+(cd "$TMP" && $SHA256 --ignore-missing -c SHA256SUMS) &&
   tar -xzf "$TMP/$ASSET" -C ~/.local/bin
 supabase-typegen --version
 ```
 <!-- x-release-please-end -->
 
-`shasum` checks the archive against the release's `SHA256SUMS` before `tar` extracts it. With the
+The checksum tool (`sha256sum`, or `shasum` on macOS) checks the archive against the release's
+`SHA256SUMS` before `tar` extracts it. With the
 GitHub CLI you can also check the build provenance:
 `gh attestation verify "$TMP/$ASSET" --repo supabase/supabase-swift`.
 

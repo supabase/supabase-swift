@@ -103,9 +103,15 @@ that touches `tools/supabase-typegen` or that workflow runs the same build witho
 the binaries and keeps them as workflow artifacts, and changes no release.
 
 The workflow never replaces a published asset: the upload fails when the release already has an
-asset of that name. To attach the binaries to an existing release again, delete its typegen assets
-first (`gh release delete-asset`), then run the workflow by hand with the tag (only a tag that
-contains `tools/supabase-typegen` builds).
+asset of that name. To attach the binaries to an existing release again, delete all three assets
+first, then run the workflow by hand with the tag (only a tag that contains `tools/supabase-typegen`
+builds):
+
+```bash
+for asset in supabase-typegen-macos-universal.tar.gz supabase-typegen-linux-x86_64.tar.gz SHA256SUMS; do
+  gh release delete-asset "$TAG" "$asset" --yes
+done
+```
 
 `supabase-typegen --version` prints the release. The value lives in
 `tools/supabase-typegen/Sources/SupabaseTypegen/Version.swift`, which release-please bumps with
@@ -130,13 +136,15 @@ URL="https://github.com/supabase/supabase-swift/releases/download/v$VERSION"
 TMP=$(mktemp -d)
 curl -fsSL -o "$TMP/$ASSET" "$URL/$ASSET" -o "$TMP/SHA256SUMS" "$URL/SHA256SUMS"
 mkdir -p ~/.local/bin
-(cd "$TMP" && shasum -a 256 --ignore-missing -c SHA256SUMS) &&
+SHA256="sha256sum"; command -v sha256sum >/dev/null || SHA256="shasum -a 256"
+(cd "$TMP" && $SHA256 --ignore-missing -c SHA256SUMS) &&
   tar -xzf "$TMP/$ASSET" -C ~/.local/bin
 supabase-typegen --version
 ```
 <!-- x-release-please-end -->
 
-`shasum` checks the archive against the release's `SHA256SUMS` before `tar` extracts it. With the
+The checksum tool (`sha256sum`, or `shasum` on macOS) checks the archive against the release's
+`SHA256SUMS` before `tar` extracts it. With the
 GitHub CLI you can also check the build provenance:
 `gh attestation verify "$TMP/$ASSET" --repo supabase/supabase-swift`.
 
