@@ -41,19 +41,19 @@ jobs:
           - language: actions
             runner: ubuntu-latest
             build-mode: none
-          # The Swift extractor traces a build, and it does not support Xcode 27 or macOS 27.
-          # Xcode 26.0 builds the package through Package@swift-6.2.swift, as the legacy CI job
-          # does.
+          # The Swift extractor traces a build, and it supports Swift up to 6.3: Xcode 26 on
+          # macOS 26 or earlier. Xcode 26.4 builds the package through Package@swift-6.2.swift.
+          # Xcode 26.0 cannot: swift-log needs a newer compiler.
           - language: swift
-            runner: blacksmith-6vcpu-macos-15
+            runner: blacksmith-6vcpu-macos-latest
             build-mode: manual
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Select Xcode 26.0
+      - name: Select Xcode 26.4
         if: matrix.language == 'swift'
-        run: sudo xcode-select -s /Applications/Xcode_26.0.app
+        run: sudo xcode-select -s /Applications/Xcode_26.4.app
       - name: Initialize CodeQL
         uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
