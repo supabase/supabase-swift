@@ -136,8 +136,8 @@ URL="https://github.com/supabase/supabase-swift/releases/download/v$VERSION"
 TMP=$(mktemp -d)
 curl -fsSL -o "$TMP/$ASSET" "$URL/$ASSET" -o "$TMP/SHA256SUMS" "$URL/SHA256SUMS"
 mkdir -p ~/.local/bin
-SHA256="sha256sum"; command -v sha256sum >/dev/null || SHA256="shasum -a 256"
-(cd "$TMP" && $SHA256 --ignore-missing -c SHA256SUMS) &&
+(cd "$TMP" && if command -v sha256sum >/dev/null; then sha256sum --ignore-missing -c SHA256SUMS
+  else shasum -a 256 --ignore-missing -c SHA256SUMS; fi) &&
   tar -xzf "$TMP/$ASSET" -C ~/.local/bin
 supabase-typegen --version
 ```
