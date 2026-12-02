@@ -68,7 +68,7 @@ struct TableMacroTests {
           var id: Int?
           var task: String
           var isDone: Bool?
-          var dueDate: Date?
+          var dueDate: _PostgresDateWrite?
 
           nonisolated enum CodingKeys: String, CodingKey {
             case id = "id"
@@ -77,11 +77,83 @@ struct TableMacroTests {
             case dueDate = "due_at"
           }
 
-          init(id: Int? = nil, task: String, isDone: Bool? = nil, dueDate: Date? = nil) {
+          init(id: Int? = nil, task: String, isDone: Bool? = nil, dueDate: (any _PostgresDateWritable)? = nil) {
             self.id = id
             self.task = task
             self.isDone = isDone
-            self.dueDate = dueDate
+            self.dueDate = dueDate?._postgresDateWrite
+          }
+        }
+      }
+      """
+    }
+  }
+
+  @Test
+  func aDateFieldOfTheDraftAcceptsServerTime() {
+    assertMacro {
+      """
+      @Table("events")
+      struct Event {
+        var startsAt: Date
+        var endsAt: Foundation.Date?
+        @Default var createdAt: Date
+        var tags: [Date]
+      }
+      """
+    } expansion: {
+      """
+      struct Event {
+        var startsAt: Date
+        var endsAt: Foundation.Date?
+        @Default var createdAt: Date
+        var tags: [Date]
+      }
+
+      nonisolated extension Event {
+        static let relationName = "events"
+
+        typealias Schema = PostgREST._PublicSchema
+
+        static let selectString = "*"
+
+        nonisolated struct Columns: Sendable {
+          let startsAt = _PostgrestColumn<Event, Date>("starts_at")
+          let endsAt = _PostgrestNullableColumn<Event, Foundation.Date>("ends_at")
+          let createdAt = _PostgrestColumn<Event, Date>("created_at")
+          let tags = _PostgrestColumn<Event, [Date]>("tags")
+
+          init() {
+          }
+        }
+
+        static let columns = Columns()
+
+        nonisolated enum CodingKeys: String, CodingKey {
+          case startsAt = "starts_at"
+          case endsAt = "ends_at"
+          case createdAt = "created_at"
+          case tags = "tags"
+        }
+
+        nonisolated struct Draft: Encodable, Sendable {
+          var startsAt: _PostgresDateWrite
+          var endsAt: _PostgresDateWrite?
+          var createdAt: _PostgresDateWrite?
+          var tags: [Date]
+
+          nonisolated enum CodingKeys: String, CodingKey {
+            case startsAt = "starts_at"
+            case endsAt = "ends_at"
+            case createdAt = "created_at"
+            case tags = "tags"
+          }
+
+          init(startsAt: any _PostgresDateWritable, endsAt: (any _PostgresDateWritable)? = nil, createdAt: (any _PostgresDateWritable)? = nil, tags: [Date]) {
+            self.startsAt = startsAt._postgresDateWrite
+            self.endsAt = endsAt?._postgresDateWrite
+            self.createdAt = createdAt?._postgresDateWrite
+            self.tags = tags
           }
         }
       }
@@ -679,7 +751,7 @@ struct TableMacroTests {
         nonisolated struct Draft: Encodable, Sendable {
           var userID: UUID
           var roleID: UUID
-          var grantedAt: Date
+          var grantedAt: _PostgresDateWrite
 
           nonisolated enum CodingKeys: String, CodingKey {
             case userID = "user_id"
@@ -687,10 +759,10 @@ struct TableMacroTests {
             case grantedAt = "granted_at"
           }
 
-          init(userID: UUID, roleID: UUID, grantedAt: Date) {
+          init(userID: UUID, roleID: UUID, grantedAt: any _PostgresDateWritable) {
             self.userID = userID
             self.roleID = roleID
-            self.grantedAt = grantedAt
+            self.grantedAt = grantedAt._postgresDateWrite
           }
         }
       }
@@ -872,16 +944,16 @@ struct TableMacroTests {
 
         nonisolated struct Draft: Encodable, Sendable {
           var id: Int
-          var dueDate: Date?
+          var dueDate: _PostgresDateWrite?
 
           nonisolated enum CodingKeys: String, CodingKey {
             case id = "id"
             case dueDate = "due_at"
           }
 
-          init(id: Int, dueDate: Date? = nil) {
+          init(id: Int, dueDate: (any _PostgresDateWritable)? = nil) {
             self.id = id
-            self.dueDate = dueDate
+            self.dueDate = dueDate?._postgresDateWrite
           }
         }
       }

@@ -5,7 +5,7 @@
 //  Created by Guilherme Souza on 25/08/26.
 //
 
-import Foundation
+public import Foundation
 
 /// The columns an update writes, and what it writes to each.
 ///
@@ -79,6 +79,48 @@ public struct _PostgrestUpdate<R: _PostgrestWritableRelation>: Encodable, Sendab
   public subscript<V: Encodable & Sendable>(
     dynamicMember keyPath: KeyPath<R.Columns, _PostgrestNullableColumn<R, V>>
   ) -> V? {
+    @available(
+      *, unavailable,
+      message: "An update names the columns it writes; it does not read them back."
+    )
+    get { fatalError("_PostgrestUpdate is write-only") }
+    set {
+      values[R.columns[keyPath: keyPath].postgrestExpression] = PostgrestUpdateValue(newValue)
+    }
+  }
+
+  /// Assigns ``_PostgresDateWrite/serverTime`` to a `date`, `timestamp`, or `timestamptz` column.
+  ///
+  /// ```swift
+  /// $0.updatedAt = .serverTime   // {"updated_at": "now"}
+  /// ```
+  ///
+  /// A `Date` still goes to the overload that takes the column's own type.
+  ///
+  /// - Parameter keyPath: A key path to one of the relation's `Date` columns.
+  public subscript(
+    dynamicMember keyPath: KeyPath<R.Columns, _PostgrestColumn<R, Date>>
+  ) -> _PostgresDateWrite {
+    @available(
+      *, unavailable,
+      message: "An update names the columns it writes; it does not read them back."
+    )
+    get { fatalError("_PostgrestUpdate is write-only") }
+    set {
+      values[R.columns[keyPath: keyPath].postgrestExpression] = PostgrestUpdateValue(newValue)
+    }
+  }
+
+  /// Assigns ``_PostgresDateWrite/serverTime`` to a nullable `date`, `timestamp`, or
+  /// `timestamptz` column.
+  ///
+  /// The assigned type is not optional, so `nil` and a `Date?` still go to the overload that
+  /// takes the column's own type.
+  ///
+  /// - Parameter keyPath: A key path to one of the relation's nullable `Date` columns.
+  public subscript(
+    dynamicMember keyPath: KeyPath<R.Columns, _PostgrestNullableColumn<R, Date>>
+  ) -> _PostgresDateWrite {
     @available(
       *, unavailable,
       message: "An update names the columns it writes; it does not read them back."

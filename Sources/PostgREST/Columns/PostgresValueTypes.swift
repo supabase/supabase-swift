@@ -117,6 +117,77 @@ public struct _PostgresTime: RawRepresentable, Hashable, Sendable, Codable,
   }
 }
 
+extension _PostgresTime {
+  /// The database server's current time, for an insert or an update.
+  ///
+  /// It sends the text `now`, which Postgres reads as the start of the current transaction, so
+  /// every column and row one request sets this way gets the same value. Use it only to write:
+  /// it is not a time of day, and a row read back never holds it.
+  public static let serverTime = _PostgresTime(rawValue: "now")
+}
+
+/// A value an insert or an update can write to a `date`, `timestamp`, or `timestamptz` column:
+/// a `Date`, or ``_PostgresDateWrite/serverTime``.
+///
+/// Generated code takes this as `any _PostgresDateWritable`, so a draft accepts either one:
+///
+/// ```swift
+/// Event.Draft(title: "Launch", startsAt: someDate)
+/// Event.Draft(title: "Launch", startsAt: .serverTime)
+/// ```
+public protocol _PostgresDateWritable {
+  /// This value in the form a write sends.
+  var _postgresDateWrite: _PostgresDateWrite { get }
+}
+
+extension _PostgresDateWritable where Self == _PostgresDateWrite {
+  /// The database server's current time, for an insert or an update.
+  ///
+  /// It sends the text `now` in place of a client-side date, so the server's clock sets the value,
+  /// not the device's. Postgres reads `now` as the start of the current transaction, so every
+  /// column and row one request sets this way gets the same value. A `date` column gets the
+  /// current date.
+  public static var serverTime: _PostgresDateWrite { _PostgresDateWrite(storage: .serverTime) }
+}
+
+/// What an insert or an update writes to a `date`, `timestamp`, or `timestamptz` column: a
+/// `Date`, encoded with the encoder's date strategy, or the text `now`.
+public struct _PostgresDateWrite: _PostgresDateWritable, Hashable, Sendable, Encodable {
+  enum Storage: Hashable, Sendable {
+    case date(Date)
+    case serverTime
+  }
+
+  let storage: Storage
+
+  /// Returns this value unchanged.
+  public var _postgresDateWrite: _PostgresDateWrite { self }
+
+  /// Encodes a date through the encoder, so its date strategy applies, or `now` as a JSON string.
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.singleValueContainer()
+    switch storage {
+    case .date(let date):
+      try container.encode(date)
+    case .serverTime:
+      try container.encode("now")
+    }
+  }
+}
+
+extension _PostgresDateWritable where Self == Date {
+  /// The device's current date and time, the same as `Date.now`.
+  ///
+  /// It keeps `Draft(startsAt: .now)` meaning the client's clock. For the server's clock, use
+  /// ``_PostgresDateWrite/serverTime``.
+  public static var now: Date { Date() }
+}
+
+extension Date: _PostgresDateWritable {
+  /// This date in the form a write sends.
+  public var _postgresDateWrite: _PostgresDateWrite { _PostgresDateWrite(storage: .date(self)) }
+}
+
 /// A Postgres `bytea`, read and written in the `\x…` hex form PostgREST uses, not base64.
 public struct _PostgresBytes: Hashable, Sendable, Codable, PostgrestFilterValue {
   /// The bytes.
