@@ -95,26 +95,16 @@ struct StorageRequests: Sendable {
     }
   }
 
-  /// `id` as one path segment. An empty, `.` or `..` ID would widen the route, for example
-  /// `cdn/` purges the whole project, so it is refused.
-  private func bucketSegment(_ id: String) throws -> String {
-    guard !id.isEmpty, id != ".", id != ".." else {
-      throw StorageError(
-        kind: .invalidRequest, message: "A bucket ID must not be empty, '.' or '..'.")
-    }
-    return ObjectKey.encode(id)
-  }
-
-  private func objectPath(_ bucket: String, _ key: ObjectKey) throws -> String {
-    "\(try bucketSegment(bucket))/\(key.encoded)"
+  private func objectPath(_ bucket: String, _ key: ObjectKey) -> String {
+    "\(ObjectKey.encode(bucket))/\(key.encoded)"
   }
 
   func listBuckets(_ options: BucketListOptions) -> StorageRequest {
     StorageRequest(head: HTTPRequest(method: .get, url: url("bucket", query: options.queryItems)))
   }
 
-  func bucket(_ id: String) throws -> StorageRequest {
-    StorageRequest(head: HTTPRequest(method: .get, url: url("bucket/\(try bucketSegment(id))")))
+  func bucket(_ id: String) -> StorageRequest {
+    StorageRequest(head: HTTPRequest(method: .get, url: url("bucket/\(ObjectKey.encode(id))")))
   }
 
   func createBucket(_ parameters: some Encodable) throws -> StorageRequest {
@@ -123,43 +113,38 @@ struct StorageRequests: Sendable {
 
   func updateBucket(_ id: String, _ parameters: some Encodable) throws -> StorageRequest {
     StorageRequest(
-      head: HTTPRequest(method: .put, url: url("bucket/\(try bucketSegment(id))")),
+      head: HTTPRequest(method: .put, url: url("bucket/\(ObjectKey.encode(id))")),
       body: try json(parameters))
   }
 
-  func emptyBucket(_ id: String) throws -> StorageRequest {
+  func emptyBucket(_ id: String) -> StorageRequest {
     StorageRequest(
-      head: HTTPRequest(method: .post, url: url("bucket/\(try bucketSegment(id))/empty")))
+      head: HTTPRequest(method: .post, url: url("bucket/\(ObjectKey.encode(id))/empty")))
   }
 
-  func deleteBucket(_ id: String) throws -> StorageRequest {
-    StorageRequest(head: HTTPRequest(method: .delete, url: url("bucket/\(try bucketSegment(id))")))
+  func deleteBucket(_ id: String) -> StorageRequest {
+    StorageRequest(head: HTTPRequest(method: .delete, url: url("bucket/\(ObjectKey.encode(id))")))
   }
 
-  func lifecycle(_ id: String, method: HTTPRequest.Method, body: HTTPBody? = nil) throws
-    -> StorageRequest
+  func lifecycle(_ id: String, method: HTTPRequest.Method, body: HTTPBody? = nil) -> StorageRequest
   {
     StorageRequest(
-      head: HTTPRequest(method: method, url: url("bucket/\(try bucketSegment(id))/lifecycle")),
+      head: HTTPRequest(method: method, url: url("bucket/\(ObjectKey.encode(id))/lifecycle")),
       body: body)
   }
 
   func setLifecycle(_ id: String, _ configuration: LifecycleConfiguration) throws -> StorageRequest
   {
-    try lifecycle(id, method: .put, body: try json(configuration))
+    lifecycle(id, method: .put, body: try json(configuration))
   }
 
   /// `DELETE cdn/` purges the whole tenant, `cdn/{bucket}` one bucket, `cdn/{bucket}/{key}` one
   /// object.
   func purgeCache(bucket: String?, key: ObjectKey? = nil, transformationsOnly: Bool)
-    throws -> StorageRequest
+    -> StorageRequest
   {
     let path =
-      if let bucket {
-        if let key { try objectPath(bucket, key) } else { try bucketSegment(bucket) }
-      } else {
-        ""
-      }
+      bucket.map { bucket in key.map { objectPath(bucket, $0) } ?? ObjectKey.encode(bucket) } ?? ""
     return StorageRequest(
       head: HTTPRequest(
         method: .delete,
@@ -185,9 +170,9 @@ struct StorageRequests: Sendable {
       body: try json(AnalyticsBucketBody(name: name)))
   }
 
-  func deleteAnalyticsBucket(_ name: String) throws -> StorageRequest {
+  func deleteAnalyticsBucket(_ name: String) -> StorageRequest {
     StorageRequest(
-      head: HTTPRequest(method: .delete, url: url("iceberg/bucket/\(try bucketSegment(name))")))
+      head: HTTPRequest(method: .delete, url: url("iceberg/bucket/\(ObjectKey.encode(name))")))
   }
 
   /// `POST` creates, `PUT` replaces. The file travels as the raw body, the same shape
@@ -206,7 +191,7 @@ struct StorageRequests: Sendable {
     }
     return StorageRequest(
       head: HTTPRequest(
-        method: method, url: url("object/\(try objectPath(bucket, key))"), headerFields: headers),
+        method: method, url: url("object/\(objectPath(bucket, key))"), headerFields: headers),
       body: body)
   }
 
@@ -219,7 +204,7 @@ struct StorageRequests: Sendable {
       head: HTTPRequest(
         method: .put,
         url: url(
-          "object/upload/sign/\(try objectPath(bucket, key))",
+          "object/upload/sign/\(objectPath(bucket, key))",
           query: [URLQueryItem(name: "token", value: token)]),
         headerFields: headers),
       body: body)
@@ -359,15 +344,14 @@ struct StorageRequests: Sendable {
       .joined(separator: ",")
   }
 
-  func createSignedUploadURL(bucket: String, key: ObjectKey, upsert: Bool) throws -> StorageRequest
-  {
+  func createSignedUploadURL(bucket: String, key: ObjectKey, upsert: Bool) -> StorageRequest {
     var headers = HTTPFields()
     if upsert {
       headers[.xUpsert] = "true"
     }
     return StorageRequest(
       head: HTTPRequest(
-        method: .post, url: url("object/upload/sign/\(try objectPath(bucket, key))"),
+        method: .post, url: url("object/upload/sign/\(objectPath(bucket, key))"),
         headerFields: headers))
   }
 
@@ -452,7 +436,7 @@ struct StorageRequests: Sendable {
     bucket: String, key: ObjectKey, expiresIn: Int, transform: ImageTransform?, versionID: String?
   ) throws -> StorageRequest {
     StorageRequest(
-      head: HTTPRequest(method: .post, url: url("object/sign/\(try objectPath(bucket, key))")),
+      head: HTTPRequest(method: .post, url: url("object/sign/\(objectPath(bucket, key))")),
       body: try json(
         SignBody(
           expiresIn: expiresIn, transform: transform?.isEmpty == false ? transform?.body : nil,
@@ -466,7 +450,7 @@ struct StorageRequests: Sendable {
 
   func sign(bucket: String, keys: [ObjectKey], expiresIn: Int) throws -> StorageRequest {
     StorageRequest(
-      head: HTTPRequest(method: .post, url: url("object/sign/\(try bucketSegment(bucket))")),
+      head: HTTPRequest(method: .post, url: url("object/sign/\(ObjectKey.encode(bucket))")),
       body: try json(SignManyBody(expiresIn: expiresIn, paths: keys.map(\.path))))
   }
 
@@ -486,7 +470,7 @@ struct StorageRequests: Sendable {
 
   func remove(bucket: String, keys: [ObjectKey]) throws -> StorageRequest {
     StorageRequest(
-      head: HTTPRequest(method: .delete, url: url("object/\(try bucketSegment(bucket))")),
+      head: HTTPRequest(method: .delete, url: url("object/\(ObjectKey.encode(bucket))")),
       body: try json(RemoveBody(prefixes: keys.map(\.path))))
   }
 
@@ -494,7 +478,7 @@ struct StorageRequests: Sendable {
     -> StorageRequest
   {
     StorageRequest(
-      head: HTTPRequest(method: .delete, url: url("object/\(try bucketSegment(bucket))")),
+      head: HTTPRequest(method: .delete, url: url("object/\(ObjectKey.encode(bucket))")),
       body: try json(
         RemoveBody(
           prefixes: versions.map { VersionPrefix(path: $0.key.path, versionID: $0.versionID) })))
@@ -532,7 +516,7 @@ struct StorageRequests: Sendable {
       noncurrentVersions: options.versions?.rawValue,
       deleteMarkers: options.deleteMarkers?.rawValue)
     return StorageRequest(
-      head: HTTPRequest(method: .post, url: url("object/list/\(try bucketSegment(bucket))")),
+      head: HTTPRequest(method: .post, url: url("object/list/\(ObjectKey.encode(bucket))")),
       body: try json(body), replayable: true)
   }
 
@@ -571,12 +555,12 @@ struct StorageRequests: Sendable {
       noncurrentVersions: options.versions?.rawValue,
       deleteMarkers: options.deleteMarkers?.rawValue)
     return StorageRequest(
-      head: HTTPRequest(method: .post, url: url("object/list-v2/\(try bucketSegment(bucket))")),
+      head: HTTPRequest(method: .post, url: url("object/list-v2/\(ObjectKey.encode(bucket))")),
       body: try json(body), replayable: true)
   }
 
   /// A transform routes to `render/image/authenticated`; the plain object route otherwise.
-  func download(bucket: String, key: ObjectKey, options: DownloadOptions) throws -> StorageRequest {
+  func download(bucket: String, key: ObjectKey, options: DownloadOptions) -> StorageRequest {
     let transform = options.transform?.queryItems ?? []
     let route = transform.isEmpty ? "object" : "render/image/authenticated"
     var query = transform
@@ -592,16 +576,16 @@ struct StorageRequests: Sendable {
     }
     return StorageRequest(
       head: HTTPRequest(
-        method: .get, url: url("\(route)/\(try objectPath(bucket, key))", query: query),
+        method: .get, url: url("\(route)/\(objectPath(bucket, key))", query: query),
         headerFields: headers.merging(with: options.headers)))
   }
 
-  func info(bucket: String, key: ObjectKey, versionID: String?) throws -> StorageRequest {
+  func info(bucket: String, key: ObjectKey, versionID: String?) -> StorageRequest {
     StorageRequest(
       head: HTTPRequest(
         method: .get,
         url: url(
-          "object/info/\(try objectPath(bucket, key))",
+          "object/info/\(objectPath(bucket, key))",
           query: versionID.map { [URLQueryItem(name: "versionId", value: $0)] } ?? [])))
   }
 
@@ -610,8 +594,7 @@ struct StorageRequests: Sendable {
     -> URL
   {
     let route = transform.isEmpty ? "object" : "render/image"
-    return url(
-      "\(route)/public/\(ObjectKey.encode(bucket))/\(key.encoded)", query: query + transform)
+    return url("\(route)/public/\(objectPath(bucket, key))", query: query + transform)
   }
 }
 
