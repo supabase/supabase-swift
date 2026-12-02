@@ -25,7 +25,15 @@ struct ResumableUploadRegistryTests {
   }
 
   private var storage: StorageClient {
-    get throws {
+    get throws { try storage(owner: nil) }
+  }
+
+  private func storage(owner: String?) throws -> StorageClient {
+    try storage(owner: { owner })
+  }
+
+  private func storage(owner: @escaping @Sendable () -> String?) throws -> StorageClient {
+    do {
       var configuration = StorageClient.Configuration(
         url: URL(string: "http://localhost:54321/storage/v1")!,
         headers: [:],
@@ -42,6 +50,7 @@ struct ResumableUploadRegistryTests {
           }))
       configuration.resumable = ResumableUploadConfiguration(
         chunkSize: 8, directory: root.appendingPathComponent("store"))
+      configuration.resumableOwner = owner
       return try StorageClient(configuration: configuration)
     }
   }
@@ -52,7 +61,7 @@ struct ResumableUploadRegistryTests {
 
   private func saveRecord(
     fingerprint: Fingerprint, offset: Int64 = 8,
-    uploadURL: URL? = nil
+    uploadURL: URL? = nil, owner: String? = nil
   ) throws -> ResumableUploadRecord {
     let source = try store.prepare(data: Data(repeating: 1, count: 20), fingerprint: fingerprint)
     let record = ResumableUploadRecord(
@@ -62,7 +71,8 @@ struct ResumableUploadRegistryTests {
         ?? URL(
           string: "http://localhost:54321/storage/v1/upload/resumable/\(fingerprint.rawValue)")!,
       createdAt: Date(), expiresAt: .distantFuture, lastKnownOffset: offset, chunkSize: 8,
-      upsert: true, contentType: "video/mp4", cacheControl: "max-age=1", metadata: nil)
+      upsert: true, contentType: "video/mp4", cacheControl: "max-age=1", metadata: nil,
+      owner: owner)
     try store.save(record)
     return record
   }
@@ -72,6 +82,112 @@ struct ResumableUploadRegistryTests {
     responses.withValue {
       $0.append((HTTPResponse(status: status, headerFields: headers), Data(body.utf8)))
     }
+  }
+
+  @Test
+  func pendingListsOnlyTheRecordsOfTheSignedInUser() async throws {
+    _ = try saveRecord(fingerprint: .repeating("a"), owner: "alice")
+    _ = try saveRecord(fingerprint: .repeating("b"), owner: "bob")
+    _ = try saveRecord(fingerprint: .repeating("c"))
+
+    #expect(
+      try await storage(owner: "alice").resumableUploads.pending().map(\.fingerprint) == [
+        .repeating("a")
+      ])
+    #expect(
+      try await storage(owner: "bob").resumableUploads.pending().map(\.fingerprint) == [
+        .repeating("b")
+      ])
+    #expect(try await storage.resumableUploads.pending().map(\.fingerprint) == [.repeating("c")])
+  }
+
+  @Test
+  func aRecordOfAnotherProjectIsNotListedForTheSameUser() async throws {
+    _ = try saveRecord(
+      fingerprint: .repeating("a"),
+      uploadURL: URL(string: "http://other.test/storage/v1/upload/resumable/a")!, owner: "alice")
+
+    #expect(try await storage(owner: "alice").resumableUploads.pending().isEmpty)
+  }
+
+  @Test
+  func theSameFileGetsAnotherUploadForAnotherUser() throws {
+    let alice = try storage(owner: "alice").from("bucket")
+      .resumableUpload(path: "video.mp4", fileURL: fileURL)
+    let bob = try storage(owner: "bob").from("bucket")
+      .resumableUpload(path: "video.mp4", fileURL: fileURL)
+
+    #expect(alice !== bob)
+    #expect(alice.fingerprint != bob.fingerprint)
+  }
+
+  /// A record without an owner goes too: it can predate the owner field. A record of another
+  /// project that shares the directory stays.
+  @Test
+  func signOutRemovesTheRecordsOfThisProject() async throws {
+    _ = try saveRecord(fingerprint: .repeating("a"), owner: "alice")
+    _ = try saveRecord(fingerprint: .repeating("b"), owner: "bob")
+    _ = try saveRecord(fingerprint: .repeating("c"))
+    _ = try saveRecord(
+      fingerprint: .repeating("d"),
+      uploadURL: URL(string: "http://other.test/storage/v1/upload/resumable/d")!, owner: "alice")
+
+    try await storage.resumableUploads.removeRecordsAtSignOut()
+
+    #expect(try store.records().map(\.fingerprint) == [.repeating("d")])
+    #expect(try await storage(owner: "alice").resumableUploads.resumeAll().isEmpty)
+    #expect(
+      !FileManager.default.fileExists(
+        atPath: store.fileURL(for: .sandboxCopy, fingerprint: .repeating("a")).path))
+  }
+
+  /// An upload in flight stops at sign-out, so it does not go on with the next user's token. It
+  /// keeps its record for its own user.
+  @Test
+  func signOutPausesAnUploadInFlightAndKeepsItsRecord() async throws {
+    respond(.created, headers: [.location: "/storage/v1/upload/resumable/x", .uploadOffset: "0"])
+    let upload = try storage(owner: "alice").from("bucket")
+      .resumableUpload(path: "video.mp4", fileURL: fileURL)
+    try await upload.start()
+
+    try await storage.resumableUploads.removeRecordsAtSignOut()
+
+    guard case .paused = await upload.status else {
+      Issue.record("Expected .paused, got \(await upload.status)")
+      return
+    }
+    #expect(try store.records().count == 1)
+    respond(.noContent)
+    await upload.cancel()
+  }
+
+  @Test
+  func anUploadOfAnotherUserDoesNotStart() async throws {
+    let current = LockIsolated<String?>("alice")
+    let upload = try storage(owner: { current.value }).from("bucket")
+      .resumableUpload(path: "video.mp4", fileURL: fileURL)
+    current.setValue("bob")
+
+    let error = await #expect(throws: StorageError.self) { try await upload.start() }
+
+    #expect(error?.kind == .invalidRequest)
+    #expect(requests.value.isEmpty)
+  }
+
+  /// The user changes while `start()` creates the upload, as at a sign-out then, so no chunk goes
+  /// out with the next user's token. The record stays for its own user.
+  @Test
+  func anUploadStopsBeforeTheFirstChunkWhenTheUserChanges() async throws {
+    respond(.created, headers: [.location: "/storage/v1/upload/resumable/x", .uploadOffset: "0"])
+    let upload = try storage(owner: { [requests] in requests.value.isEmpty ? "alice" : "bob" })
+      .from("bucket").resumableUpload(path: "video.mp4", fileURL: fileURL)
+
+    try await upload.start()
+    let error = await #expect(throws: StorageError.self) { try await upload.result }
+
+    #expect(error?.kind == .invalidRequest)
+    #expect(requests.value.map { $0.prefix(4) } == ["POST"])
+    #expect(try store.records().count == 1)
   }
 
   @Test
