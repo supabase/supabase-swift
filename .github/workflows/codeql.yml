@@ -1,10 +1,7 @@
 name: CodeQL
 
-# Static analysis of the workflows. Findings go to the repository's code scanning alerts.
-#
-# Swift is not analyzed: CodeQL's Swift extractor does not support Xcode 27, and Package.swift
-# declares swift-tools-version 6.4, which needs it. Add a `swift` job once CodeQL supports
-# Swift 6.4.
+# Static analysis of the Swift sources and of the workflows themselves. Findings go to the
+# repository's code scanning alerts.
 on:
   push:
     branches:
@@ -14,6 +11,10 @@ on:
     branches:
       - "**"
     paths:
+      - "Sources/**"
+      - "Package.swift"
+      - "Package@swift-*.swift"
+      - "Package.resolved"
       - ".github/workflows/**"
   schedule:
     - cron: "17 4 * * 1"
@@ -27,22 +28,41 @@ permissions: {}
 
 jobs:
   analyze:
-    name: Analyze (actions)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    name: Analyze (${{ matrix.language }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
     permissions:
       contents: read
       security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: actions
+            runner: ubuntu-latest
+            build-mode: none
+          # The Swift extractor traces a build, and it does not support Xcode 27 or macOS 27.
+          # Xcode 26.0 builds the package through Package@swift-6.2.swift, as the legacy CI job
+          # does.
+          - language: swift
+            runner: blacksmith-6vcpu-macos-15
+            build-mode: manual
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Select Xcode 26.0
+        if: matrix.language == 'swift'
+        run: sudo xcode-select -s /Applications/Xcode_26.0.app
       - name: Initialize CodeQL
         uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
-          languages: actions
-          build-mode: none
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+      - name: Build
+        if: matrix.build-mode == 'manual'
+        run: swift build --build-path .build-codeql
       - name: Analyze
         uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
-          category: "/language:actions"
+          category: "/language:${{ matrix.language }}"
