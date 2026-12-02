@@ -79,6 +79,14 @@ column on standard error. It has no filters: Postgres has no equality for a comp
 A Postgres `date` becomes `Date`, read and written as midnight UTC. A caller who builds "today" at
 local midnight east of UTC writes the previous day; build the value in a UTC calendar.
 
+To let the database server's clock set a `date`, `timestamp`, `timestamptz`, `time` or `timetz`
+column, write `.serverTime` in a `Draft` or an update: `Event.Draft(startsAt: .serverTime)`,
+`$0.updatedAt = .serverTime`. It sends `now`, which Postgres reads as the start of the transaction,
+so every row of one request gets the same value. The `@Table` macro stores a `Date` field of
+`Draft` as `_PostgresDateWrite` to make room for it, and the row type keeps `Date`. The `Draft`
+init still takes a `Date`, and `.now` is still the device's clock, but a `Draft` field is no
+longer a `Date`: to bind a form control to it, bind a `Date` and build the `Draft` from it.
+
 Computed fields and relationships come from `functions`: one `nonisolated extension <Type>.Columns`
 per relation (so an app built with `.defaultIsolation(MainActor.self)` can read them from the
 nonisolated `@SelectionOf` expansion), for each function with one input argument of the

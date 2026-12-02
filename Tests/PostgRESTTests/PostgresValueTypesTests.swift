@@ -114,6 +114,52 @@ struct PostgresValueTypesTests {
   }
 
   @Test
+  func serverTimeOfATimeColumnIsNow() throws {
+    let time: _PostgresTime = .serverTime
+    #expect(String(decoding: try JSONEncoder().encode(time), as: UTF8.self) == #""now""#)
+  }
+
+  @Test
+  func aDateWriteOfADateUsesTheEncodersDateStrategy() throws {
+    let date = Date(timeIntervalSince1970: 0)
+    let write = date._postgresDateWrite
+    let encoded = try JSONEncoder.supabase().encode([write])
+    #expect(String(decoding: encoded, as: UTF8.self) == #"["\#(date.iso8601String)"]"#)
+  }
+
+  @Test
+  func aDateWriteOfServerTimeIsNowWhateverTheDateStrategy() throws {
+    let write: _PostgresDateWrite = .serverTime
+    let encoder = JSONEncoder()
+    encoder.dateEncodingStrategy = .secondsSince1970
+    #expect(String(decoding: try encoder.encode([write]), as: UTF8.self) == #"["now"]"#)
+    #expect(
+      String(decoding: try JSONEncoder.supabase().encode([write]), as: UTF8.self) == #"["now"]"#)
+  }
+
+  @Test
+  func nowInADateWriteIsTheClientClock() throws {
+    func write(_ value: any _PostgresDateWritable) -> _PostgresDateWrite {
+      value._postgresDateWrite
+    }
+    let before = Date()
+    let written = write(.now)
+    guard case .date(let date) = written.storage else {
+      Issue.record("`.now` must be a client date, not server time")
+      return
+    }
+    #expect(date >= before)
+    #expect(date.timeIntervalSince(before) < 60)
+  }
+
+  @Test
+  func serverTimeIsNotEqualToAnyDate() {
+    let write: _PostgresDateWrite = .serverTime
+    #expect(write != Date(timeIntervalSince1970: 0)._postgresDateWrite)
+    #expect(write == .serverTime)
+  }
+
+  @Test
   func anUnmappedValueRoundTripsItsJSON() throws {
     let json = Data(#"{"amount":1,"currency":"USD"}"#.utf8)
     let value = try JSONDecoder().decode(_PostgresUnmapped.self, from: json)

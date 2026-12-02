@@ -123,6 +123,30 @@ struct PostgrestUpdateTests {
   }
 
   @Test
+  func serverTimeSendsNowToADateColumn() throws {
+    let update = _PostgrestUpdate<Todo> {
+      $0.remindAt = .serverTime
+      $0.snoozedUntil = .serverTime
+    }
+    let body = try JSONEncoder.supabase().encode(update)
+    let decoded = try JSONDecoder().decode([String: JSONValue].self, from: body)
+    #expect(decoded == ["remind_at": "now", "snoozed_until": "now"])
+  }
+
+  @Test
+  func aNullableDateColumnCanStillBeClearedOrSetToADate() throws {
+    let date = Date(timeIntervalSince1970: 0)
+    let cleared = _PostgrestUpdate<Todo> { $0.snoozedUntil = nil }
+    expectNoDifference(try encoded(cleared), ["snoozed_until": .null])
+
+    let optionalDate: Date? = date
+    let set = _PostgrestUpdate<Todo> { $0.snoozedUntil = optionalDate }
+    let body = try JSONEncoder.supabase().encode(set)
+    let decoded = try JSONDecoder().decode([String: JSONValue].self, from: body)
+    #expect(decoded == ["snoozed_until": .string(date.iso8601String)])
+  }
+
+  @Test
   func aKeyColumnCanBeAssigned() throws {
     let update = _PostgrestUpdate<Todo> { $0.id = 2 }
     expectNoDifference(try encoded(update), ["id": 2])
