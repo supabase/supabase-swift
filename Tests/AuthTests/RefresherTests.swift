@@ -233,6 +233,34 @@ struct RefresherTests {
     #expect(attempts.value == 1)
   }
 
+  /// The store signs out on such a rejection. When it cannot, as while storage cannot be read,
+  /// another try sends the same rejected token again.
+  @Test
+  func rejectionOfAnExpiredSessionEndsTheRefreshLoop() async {
+    let session = received(serverOffset: 0)
+    let afterExpiry = session.expiryDate.addingTimeInterval(10)
+    let rejection = rejection
+    let attempts = LockIsolated(0)
+    await Refresher.run(
+      for: session,
+      driver: Refresher.Driver(
+        clock: ImmediateClock(), logger: Logger(label: "test"),
+        request: { _ in throw CancellationError() }),
+      now: { afterExpiry }
+    ) {
+      let attempt = attempts.withValue {
+        $0 += 1
+        return $0
+      }
+      if attempt == 3 {
+        withUnsafeCurrentTask { $0?.cancel() }
+        throw CancellationError()
+      }
+      throw rejection
+    }
+    #expect(attempts.value == 1)
+  }
+
   private func runRefresher(refresh: () async throws -> Void) async {
     let receivedAt = receivedAt
     await Refresher.run(

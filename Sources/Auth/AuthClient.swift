@@ -1217,6 +1217,9 @@ public final class AuthClient: Sendable {
   /// ``AuthEvent/signedOut``. A sign-out ends refresh tokens only: an access token stays valid
   /// until it expires.
   ///
+  /// A sign-in that finishes after the sign-out, even one that started before it, stores its new
+  /// session. A call that changes the signed-out session, such as an MFA verify, does not.
+  ///
   /// - Parameter scope: Which sessions to end.
   /// - Throws: An error of kind ``AuthError/Kind-swift.struct/sessionMissing`` for `.others` when
   ///   no session is stored, or when another sign-in replaced the session during its refresh.
@@ -1586,17 +1589,18 @@ public final class AuthClient: Sendable {
   ///
   /// - Parameter credentials: The ID token and the values the server needs to check it.
   /// - Returns: The new session.
-  /// - Throws: ``AuthError/sessionMissing`` when no user is signed in. Else the error of the
+  /// - Throws: ``AuthError/sessionMissing`` when no user is signed in, or when a sign-out or
+  ///   another sign-in replaced the session while the request was out. Else the error of the
   ///   request.
   @discardableResult
   public func linkIdentity(idToken credentials: IDTokenCredentials) async throws -> Session {
-    let session = try await api.execute(
-      authAPI.signInWithIDToken(credentials: credentials, linkingTo: session().accessToken)
+    let current = try await session()
+    let linked = try await api.execute(
+      authAPI.signInWithIDToken(credentials: credentials, linkingTo: current.accessToken)
     )
-
-    try await sessionStore.commit(.signedIn(session, event: .userUpdated))
-
-    return session
+    try await sessionStore.commit(
+      .upgraded(linked, event: .userUpdated, replacing: current.refreshToken))
+    return linked
   }
 
   /// Returns the URL that links an OAuth identity to the signed-in user.

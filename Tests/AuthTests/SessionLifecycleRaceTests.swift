@@ -301,6 +301,109 @@ struct SessionLifecycleRaceTests {
     #expect(signOut?.session == nil)
   }
 
+  /// A call that sends the held session's access token and stores the session the server returns.
+  enum SessionUpgrade: CaseIterable {
+    case mfaVerify
+    case recoveryCodeVerify
+    case linkIdentity
+
+    private static let factorID = UUID(uuidString: "0D3AA138-DA96-4AEA-8D9E-C8B0E1234567")!
+
+    func answer(on race: Race, through gate: Gate, with session: Session) {
+      switch self {
+      case .mfaVerify:
+        race.answerSession(
+          toPOST: "/factors/\(Self.factorID.uuidString)/verify", through: gate, session)
+      case .recoveryCodeVerify:
+        race.answerSession(toPOST: "/factors/recovery-codes/verify", through: gate, session)
+      case .linkIdentity:
+        race.answerIDTokenGrant(through: gate, session)
+      }
+    }
+
+    func run(on client: AuthClient) async throws -> Session {
+      switch self {
+      case .mfaVerify:
+        try await client.mfa.verify(factorID: Self.factorID, challengeID: UUID(), code: "123456")
+      case .recoveryCodeVerify:
+        try await client.mfa.recoveryCodes.verify(code: "K4M9-X7QP-2AB8-HT3Z")
+      case .linkIdentity:
+        try await client.linkIdentity(idToken: IDTokenCredentials(provider: .apple, idToken: "t"))
+      }
+    }
+  }
+
+  @Test(arguments: SessionUpgrade.allCases)
+  func signOutDuringASessionUpgradeKeepsTheClientSignedOut(
+    _ upgrade: SessionUpgrade
+  ) async throws {
+    let race = Race()
+    let gate = Gate()
+    race.answerSignIn { _ in race.issue("signed-in") }
+    upgrade.answer(on: race, through: gate, with: race.issue("upgraded"))
+    race.answerSignOut()
+    let client = race.makeClient()
+    var events = client.events().makeAsyncIterator()
+    #expect(await events.next()?.event == .initialSession)
+    try await client.signIn(email: "a@example.com", password: "secret")
+    #expect(await events.next()?.event == .signedIn)
+
+    let call = Task { try await upgrade.run(on: client) }
+    await gate.arrivals(1)
+    try await client.signOut()
+    gate.open()
+    let result = await call.result
+
+    #expect((result.error as? AuthError)?.kind == .sessionMissing)
+    #expect(client.currentSession == nil)
+    #expect(await race.relaunch().currentSession == nil)
+    #expect(await events.next()?.event == .signedOut)
+    try await client.signIn(email: "a@example.com", password: "secret")
+    #expect(await events.next()?.event == .signedIn)
+  }
+
+  @Test(arguments: SessionUpgrade.allCases)
+  func signInDuringASessionUpgradeKeepsTheNewSession(_ upgrade: SessionUpgrade) async throws {
+    let race = Race()
+    let gate = Gate()
+    race.answerSignIn { body in race.issue(body.contains("first@") ? "first" : "second") }
+    upgrade.answer(on: race, through: gate, with: race.issue("upgraded"))
+    let client = race.makeClient()
+    try await client.signIn(email: "first@example.com", password: "secret")
+
+    let call = Task { try await upgrade.run(on: client) }
+    await gate.arrivals(1)
+    try await client.signIn(email: "second@example.com", password: "secret")
+    gate.open()
+    let result = await call.result
+
+    #expect((result.error as? AuthError)?.kind == .sessionMissing)
+    #expect(client.currentSession?.refreshToken == "second-refresh")
+    #expect(await race.relaunch().currentSession?.refreshToken == "second-refresh")
+  }
+
+  @Test(arguments: SessionUpgrade.allCases)
+  func refreshDuringASessionUpgradeStoresTheUpgradedSession(
+    _ upgrade: SessionUpgrade
+  ) async throws {
+    let race = Race()
+    let gate = Gate()
+    race.answerSignIn { _ in race.issue("signed-in") }
+    race.answerRefresh { try Race.ok(race.issue("refreshed")) }
+    upgrade.answer(on: race, through: gate, with: race.issue("upgraded"))
+    let client = race.makeClient()
+    try await client.signIn(email: "a@example.com", password: "secret")
+
+    let call = Task { try await upgrade.run(on: client) }
+    await gate.arrivals(1)
+    try await client.refreshSession()
+    gate.open()
+
+    #expect(try await call.value.refreshToken == "upgraded-refresh")
+    #expect(client.currentSession?.refreshToken == "upgraded-refresh")
+    #expect(await race.relaunch().currentSession?.refreshToken == "upgraded-refresh")
+  }
+
   /// Waits for the start of auto refresh that a client schedules when it is created. A start
   /// that lands after a sign-in re-arms the refresh, and a re-arm that races `advance` can sleep
   /// past the deadline the test advances to.

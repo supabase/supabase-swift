@@ -727,6 +727,42 @@ struct SessionManagerTests {
     expectNoDifference(tokenRequestCount, 1)
   }
 
+  @Test(arguments: [TransientRefreshFailure.transport, .serviceUnavailable])
+  func refreshAfterATransientFailureSendsANewRequest(
+    _ failure: TransientRefreshFailure
+  ) async throws {
+    let requests = LockIsolated(0)
+    http.respond(when: { $0.url?.path.contains("/token") == true }) { _, _ in
+      let request = requests.withValue {
+        $0 += 1
+        return $0
+      }
+      if request == 1 { return try failure.response() }
+      return (
+        HTTPResponse(status: .ok), try AuthClient.Configuration.jsonEncoder.encode(Session.valid)
+      )
+    }
+
+    let first = await Task { try await dependencies.redeem("flaky") }.result
+    let second = try await dependencies.redeem("flaky")
+
+    #expect(first.error != nil)
+    expectNoDifference(second.refreshToken, Session.valid.refreshToken)
+    expectNoDifference(tokenRequestCount, 2)
+  }
+
+  enum TransientRefreshFailure: Sendable {
+    case transport
+    case serviceUnavailable
+
+    func response() throws -> (HTTPResponse, Data) {
+      switch self {
+      case .transport: throw URLError(.notConnectedToInternet)
+      case .serviceUnavailable: (HTTPResponse(status: .serviceUnavailable), Data())
+      }
+    }
+  }
+
   @Test
   func commitClearsTheCachedRefreshFailure() async throws {
     rateLimitedTokenResponse()

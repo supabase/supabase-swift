@@ -43,7 +43,6 @@ public struct AuthMFARecoveryCodes: Sendable {
 
   private var api: SessionAPIClient { dependencies.sessionAPI }
   private var authAPI: AuthAPI { dependencies.authAPI }
-  private var sessionStore: SessionStore { dependencies.sessionStore }
 
   /// Returns how many recovery codes the user's current set holds and how many of them are still
   /// unused. Never returns the codes themselves.
@@ -89,16 +88,13 @@ public struct AuthMFARecoveryCodes: Sendable {
   ///   case, whitespace and `-` separators.
   /// - Returns: The upgraded session.
   /// - Throws: An error with code `mfa_verification_failed` when the code is wrong, already used or
-  ///   missing.
+  ///   missing. ``AuthError/sessionMissing`` when a sign-out or another sign-in replaced the
+  ///   session while the request was out. The client then keeps what that call stored.
   @discardableResult
   public func verify(code: String) async throws -> Session {
-    let response = try await api.authorizedExecute {
+    try await api.upgradeSession(emitting: .mfaChallengeVerified) {
       try authAPI.verifyRecoveryCode(code, accessToken: $0)
     }
-
-    try await sessionStore.commit(.signedIn(response, event: .mfaChallengeVerified))
-
-    return response
   }
 
   /// Replaces the user's recovery codes with a new set.

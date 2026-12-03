@@ -127,8 +127,9 @@ Changes that still compile but behave differently. Check each one by hand.
   project, or give each client its own `storageKey`.
 - **Refreshes are deduplicated and throttled.** A client runs one refresh of a refresh token at a
   time. A cancelled caller of `session()` or `refreshSession()` throws `CancellationError` at once,
-  and the shared refresh still finishes. When a refresh fails, a new refresh with that same token
-  in the next 60 seconds throws the same error without a request. After five refreshes in 30
+  and the shared refresh still finishes. When the server rejects a refresh with a 4xx, a new
+  refresh with that same token in the next 60 seconds throws the same error without a request. A
+  network error or a 5xx is not kept, so the next refresh sends a request. After five refreshes in 30
   seconds, the next one throws an `AuthError` with kind `.excessiveRefresh`. `signOut` cancels a
   running refresh. Its callers get `CancellationError`, whatever error the request then ends
   with, or `.refreshDiscarded` when a successful response arrived first. Search for retry loops
