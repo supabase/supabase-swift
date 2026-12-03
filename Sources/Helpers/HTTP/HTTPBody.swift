@@ -256,6 +256,9 @@ extension HTTPBody {
   /// move. So `fileURL` holds either its old contents or the whole body, never a partial one, and
   /// a failed or cancelled write leaves no temporary file behind. The directory must exist.
   ///
+  /// Outside Windows, the file is created with mode `0600`, so only its owner can read it. An
+  /// existing file at `fileURL` is replaced, and its mode is not kept.
+  ///
   /// - Throws: The error from the body's stream, or the file system error when the write fails.
   public func write(to fileURL: URL) async throws {
     let fileManager = FileManager.default
@@ -263,10 +266,25 @@ extension HTTPBody {
       ".\(fileURL.lastPathComponent).\(UUID().uuidString).download")
 
     do {
-      guard fileManager.createFile(atPath: temporary.path, contents: nil) else {
-        throw CocoaError(.fileWriteUnknown, userInfo: [NSFilePathErrorKey: temporary.path])
-      }
-      let handle = try FileHandle(forWritingTo: temporary)
+      #if os(Windows)
+        guard fileManager.createFile(atPath: temporary.path, contents: nil) else {
+          throw CocoaError(.fileWriteUnknown, userInfo: [NSFilePathErrorKey: temporary.path])
+        }
+        let handle = try FileHandle(forWritingTo: temporary)
+      #else
+        // Owner-only from the first byte: the spool file of a streamed request body sits in the
+        // shared temporary directory on Linux. `O_EXCL` refuses a path someone created first.
+        let descriptor = open(temporary.path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0o600)
+        guard descriptor >= 0 else {
+          throw CocoaError(
+            .fileWriteUnknown,
+            userInfo: [
+              NSFilePathErrorKey: temporary.path,
+              NSUnderlyingErrorKey: POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO),
+            ])
+        }
+        let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+      #endif
       do {
         for try await chunk in self {
           try handle.write(contentsOf: chunk)

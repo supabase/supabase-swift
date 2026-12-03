@@ -40,6 +40,7 @@ of them conform to `SupabaseError`.
 
 - <doc:GettingStarted>
 - <doc:ConfiguringOneModule>
+- <doc:CustomTransports>
 - <doc:TestingWithAStubTransport>
 - <doc:EnumsAndOpenSets>
 - <doc:MigratingToV3>

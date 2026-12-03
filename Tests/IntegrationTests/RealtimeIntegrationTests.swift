@@ -14,7 +14,6 @@
   import CustomDump
   import Foundation
   import Logging
-  import OSLog
   @_spi(Experimental) @_spi(Testing) import Supabase
   import TestHelpers
   import Testing
@@ -40,11 +39,9 @@
     private static func makeClient(label: String, clock: TestClock<Duration>) throws
       -> SupabaseClient
     {
-      var global = SupabaseClient.Configuration.Global(
-        logger: Logging.Logger(label: label) {
-          OSLogHandler(label: $0, subsystem: "realtime.integration.tests")
-        }
-      )
+      var logger = Logging.Logger(label: label)
+      logger.logLevel = .trace
+      var global = SupabaseClient.Configuration.Global(logger: logger)
       global.clock = clock
       return try SupabaseClient(
         supabaseURL: URL(string: DotEnv.supabaseURL)!,
