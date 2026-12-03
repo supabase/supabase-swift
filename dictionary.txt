@@ -38,6 +38,7 @@ chan
 checkmark
 circlepath
 clientsecret
+CLOEXEC
 Cloudflare
 cloudflare
 codeverifier
@@ -47,6 +48,7 @@ cooldown
 corelibs
 COSE
 cose
+CREAT
 CREDENTIALW
 dapp
 datastructure
@@ -278,6 +280,7 @@ wfts
 whsec
 workos
 WorkOS
+WRONLY
 Wwta
 xcodeproj
 xctest

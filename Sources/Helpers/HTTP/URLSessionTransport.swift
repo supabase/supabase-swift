@@ -50,6 +50,9 @@ import HTTPTypesFoundation
 ///   (`URLRequest.CachePolicy.reloadIgnoringLocalCacheData`). Storage serves objects with the
 ///   `Cache-Control` they were uploaded with, and the default session would otherwise answer
 ///   `info`, `exists` or `download` from a cached copy after the object changed or was removed.
+///   `URLSession` still writes cacheable responses to that cache, and `URLSession.shared` writes
+///   them to `URLCache.shared`, on disk. To keep them out, pass a session whose configuration
+///   has no `urlCache`.
 /// - A buffered response body is `.multiple`, while a streamed one is `.single`, so
 ///   replay-sensitive middleware behaves differently per platform.
 /// - An empty response body comes back as `nil` on Linux but as a non-nil body that yields no

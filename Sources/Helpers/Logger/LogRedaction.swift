@@ -3,7 +3,7 @@ package import Logging
 
 /// Removes secrets from a log line before swift-log passes it to a handler.
 ///
-/// `OSLogHandler` prints the rendered text as `.public`, so a secret has to be gone before the
+/// A log handler can print the rendered text as it is, so a secret has to be gone before the
 /// handler sees it. The rules are a backstop: the typed descriptions of `Session`, `AuthChange`,
 /// and `PendingFlowRecord` keep tokens out of an interpolated value in the first place.
 package enum LogRedaction {
