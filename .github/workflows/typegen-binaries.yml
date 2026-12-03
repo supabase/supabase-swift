@@ -133,7 +133,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [ "$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" != true ]; then
+          # A plain assignment, so the step stops with gh's own error if the lookup fails.
+          is_draft=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)
+          if [ "$is_draft" != true ]; then
             echo "::error::$TAG is published, and its assets cannot change. Ship a new release instead."
             exit 1
           fi
