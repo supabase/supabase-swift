@@ -88,6 +88,11 @@ jobs:
     needs: [macos, linux]
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 10
+    # Runs for one tag wait for each other. Without this, two runs can both find a draft, and the
+    # second --clobber upload can delete the assets after the first run published the release.
+    concurrency:
+      group: typegen-binaries-publish-${{ inputs.tag || github.run_id }}
+      cancel-in-progress: false
     permissions:
       contents: write
       id-token: write

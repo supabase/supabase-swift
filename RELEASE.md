@@ -125,7 +125,8 @@ and carry no typegen binaries.
 
 The workflow uploads only to a draft. It stops with an error when the release is already
 published, so a published binary is never replaced, even with immutable releases off. On a draft it
-replaces assets of the same name, so a rerun after an upload that stopped halfway works. To attach
+replaces assets of the same name, so a rerun after an upload that stopped halfway works. Runs for
+the same tag wait for each other, so a second run finds the release published and stops. To attach
 the binaries to a draft by hand, run the workflow with the tag (only a tag that contains
 `tools/supabase-typegen` builds). A published release cannot change; ship a new release instead.
 
