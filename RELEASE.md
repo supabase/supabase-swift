@@ -76,13 +76,11 @@ after that release ships, or each later release PR keeps that version. The first
 `release-as`; later alphas continue from the `v3.0.0-alpha.1` tag on `main`. To start the betas,
 set `prerelease-type` to `beta` and `release-as` to `3.0.0-beta.1`.
 
-## Manual Release
+## Retrying a Release
 
-To manually trigger the release-please workflow:
-
-1. Go to Actions tab in GitHub
-2. Select "Release" workflow
-3. Click "Run workflow"
+`release.yml` runs only after a successful `CI` run on a push to `main`, `release/*`, or `v3`.
+There is no manual trigger: a manual run would skip the CI gate. If a Release run fails, open that
+run in the Actions tab and click "Re-run jobs". The rerun keeps the CI result that started it.
 
 ## Configuration Files
 
