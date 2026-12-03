@@ -30,6 +30,22 @@
   ///   `LAContext.evaluatePolicy(_:localizedReason:)`. The storage does not gate Keychain reads
   ///   on biometrics, because background refresh must read the session without the user.
   ///
+  /// ## Syncing through iCloud Keychain
+  ///
+  /// Keep `synchronizable` at `false` unless your app must share one sign-in across the user's
+  /// devices. With `true`, every device on the user's iCloud account shares the stored items:
+  ///
+  /// - **One session for all devices.** The devices share one refresh token, and each device
+  ///   refreshes on its own schedule. Auth rotates the refresh token on each refresh. iCloud can
+  ///   deliver the new token late. If a device then sends a token that another device already
+  ///   used, after the server's reuse interval, Auth rejects it with
+  ///   ``AuthError/Code-swift.struct/refreshTokenAlreadyUsed``. With rotation on, Auth also ends the session,
+  ///   so every device is signed out.
+  /// - **Sign-out on one device signs out all of them.** ``AuthClient/signOut(scope:)`` ends the
+  ///   shared session on the server, and the Keychain delete syncs to the other devices.
+  /// - **Pending PKCE verifiers sync too.** A sign-in flow that is in progress stores its code
+  ///   verifier as an item, so the verifier is copied to the other devices until the flow ends.
+  ///
   /// ## Signing out after a reinstall
   ///
   /// Keychain items survive when the user deletes the app, so a user who reinstalls it is still
@@ -99,7 +115,8 @@
     ///     Each target needs the group in its entitlements. `nil` uses the app's default group.
     ///   - accessibility: When the Keychain lets the app read the items.
     ///   - synchronizable: Whether items sync to the user's other devices through iCloud
-    ///     Keychain. Requires an `accessibility` that does not end in `ThisDeviceOnly`.
+    ///     Keychain. Requires an `accessibility` that does not end in `ThisDeviceOnly`. Read
+    ///     "Syncing through iCloud Keychain" in ``KeychainStorage`` before you pass `true`.
     ///   - useDataProtectionKeychain: On macOS, whether to use the data-protection Keychain
     ///     instead of the legacy file-based one. Pass `false` only for apps that cannot be
     ///     signed with the keychain-access-groups entitlement. Other platforms always use the
