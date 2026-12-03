@@ -90,7 +90,9 @@ run in the Actions tab and click "Re-run jobs". The rerun keeps the CI result th
 
 ## Releasing the typegen binary
 
-`supabase gen types --lang swift` runs `supabase-typegen`, so each release carries prebuilt
+`supabase gen types --lang swift` runs `supabase-typegen`. Supabase CLI 3.3.0 and later
+(`@supabase/typegen` 0.4.0 and later) build it from supabase-swift's source and do not use the
+release binaries. Supabase CLI 3.2.0 and earlier download them, so each release carries prebuilt
 binaries: `supabase-typegen-macos-universal.tar.gz` (arm64 and x86_64) and
 `supabase-typegen-linux-x86_64.tar.gz` (Swift runtime linked statically). Each archive holds only
 the `supabase-typegen` executable. Next to them, each release carries `SHA256SUMS`, and each
@@ -116,15 +118,16 @@ done
 `Sources/Helpers/Version.swift`. The workflow fails if the binary's version does not match the tag.
 The generated file has no version in it, so the goldens do not change on each release.
 
-The CLI (supabase/sdk#264) reads the supabase-swift version from the project's `Package.resolved`
-and downloads `https://github.com/supabase/supabase-swift/releases/download/v<version>/<asset>`
-itself. It takes the macOS archive on darwin arm64 and x64, and the Linux one on linux x64. It
-extracts the entry named `supabase-typegen`. So the asset names, the `v<version>` tag, and one
-`supabase-typegen` file at the archive root are a contract with the CLI. Change none of them
-without a matching change in supabase/sdk.
+Supabase CLI 3.2.0 and earlier (supabase/sdk#264) read the supabase-swift version from the
+project's `Package.resolved` and download
+`https://github.com/supabase/supabase-swift/releases/download/v<version>/<asset>` themselves,
+without a checksum check. They take the macOS archive on darwin arm64 and x64, and the Linux one on
+linux x64. They extract the entry named `supabase-typegen`. So the asset names, the `v<version>`
+tag, and one `supabase-typegen` file at the archive root are a contract with those released CLI
+versions. Change none of them: a released CLI cannot follow the change.
 
-When the download is not possible, the CLI falls back to `supabase-typegen` on the `PATH`. Users
-install it like this (the README has the same steps):
+When the download is not possible, those CLI versions fall back to `supabase-typegen` on the
+`PATH`. Users install it like this (the README has the same steps):
 
 <!-- x-release-please-start-version -->
 ```bash
