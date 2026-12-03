@@ -30,6 +30,24 @@
   ///   `LAContext.evaluatePolicy(_:localizedReason:)`. The storage does not gate Keychain reads
   ///   on biometrics, because background refresh must read the session without the user.
   ///
+  /// ## Syncing through iCloud Keychain
+  ///
+  /// Keep `synchronizable` at `false` unless your app must share one sign-in across the user's
+  /// devices. With `true`, every device on the user's iCloud account shares the stored items:
+  ///
+  /// - **One session for all devices.** The devices share one refresh token, and each device
+  ///   refreshes on its own schedule. Auth rotates the refresh token on each refresh, and iCloud
+  ///   can deliver the new token late. Auth accepts the token from one refresh before. If a
+  ///   device sends an older token after the server's reuse interval, Auth can reject it with
+  ///   ``AuthError/Code-swift.struct/refreshTokenAlreadyUsed``. With rotation on, Auth can also
+  ///   end the session, and then each device is signed out at its next refresh.
+  /// - **Sign-out on one device ends the session for all of them.**
+  ///   ``AuthClient/signOut(scope:)`` with `.local` or `.global` ends the shared session on the
+  ///   server, and the Keychain delete syncs to the other devices. A running app on another device keeps its session in
+  ///   memory until it reloads the session or its next refresh fails.
+  /// - **Pending PKCE verifiers sync too.** A sign-in flow that is in progress stores its code
+  ///   verifier as an item, so the verifier is copied to the other devices until the flow ends.
+  ///
   /// ## Signing out after a reinstall
   ///
   /// Keychain items survive when the user deletes the app, so a user who reinstalls it is still
@@ -99,7 +117,8 @@
     ///     Each target needs the group in its entitlements. `nil` uses the app's default group.
     ///   - accessibility: When the Keychain lets the app read the items.
     ///   - synchronizable: Whether items sync to the user's other devices through iCloud
-    ///     Keychain. Requires an `accessibility` that does not end in `ThisDeviceOnly`.
+    ///     Keychain. Requires an `accessibility` that does not end in `ThisDeviceOnly`. Read
+    ///     "Syncing through iCloud Keychain" in ``KeychainStorage`` before you pass `true`.
     ///   - useDataProtectionKeychain: On macOS, whether to use the data-protection Keychain
     ///     instead of the legacy file-based one. Pass `false` only for apps that cannot be
     ///     signed with the keychain-access-groups entitlement. Other platforms always use the
