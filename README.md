@@ -236,11 +236,27 @@ supabase-swift version your project uses:
 ```bash
 VERSION=3.0.0-alpha.3 # your supabase-swift version
 ASSET=supabase-typegen-macos-universal.tar.gz # or supabase-typegen-linux-x86_64.tar.gz
+URL="https://github.com/supabase/supabase-swift/releases/download/v$VERSION"
+TMP=$(mktemp -d)
+curl -fsSL -o "$TMP/$ASSET" "$URL/$ASSET" -o "$TMP/SHA256SUMS" "$URL/SHA256SUMS"
 mkdir -p ~/.local/bin
-curl -fsSL "https://github.com/supabase/supabase-swift/releases/download/v$VERSION/$ASSET" | tar -xz -C ~/.local/bin
-supabase-typegen --version
+# Optional, with the GitHub CLI: uncomment to also check the build provenance before tar runs.
+# gh attestation verify "$TMP/$ASSET" --repo supabase/supabase-swift \
+#   --signer-workflow supabase/supabase-swift/.github/workflows/typegen-binaries.yml &&
+(cd "$TMP" && if command -v sha256sum >/dev/null; then sha256sum --ignore-missing -c SHA256SUMS
+  else shasum -a 256 --ignore-missing -c SHA256SUMS; fi) &&
+  tar -xzf "$TMP/$ASSET" -C ~/.local/bin &&
+  ~/.local/bin/supabase-typegen --version
 ```
 <!-- x-release-please-end -->
+
+The checksum tool (`sha256sum`, or `shasum` on macOS) checks the archive against the release's
+`SHA256SUMS` before `tar` extracts it. That catches a damaged download, but `SHA256SUMS` comes from
+the same release, so it cannot catch someone who replaces both files. The build provenance can:
+uncomment the two `gh attestation verify` lines to check that this repository's typegen release
+workflow built the archive. The attestation does not name the release version, so check that the
+last line prints the version you asked for. Releases up to 3.0.0-alpha.3 have checksums but no
+attestation.
 
 Put `~/.local/bin` on your `PATH` if it is not there yet. Then generate the file:
 

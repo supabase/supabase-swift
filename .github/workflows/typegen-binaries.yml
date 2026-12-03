@@ -26,12 +26,15 @@ permissions:
 jobs:
   macos:
     name: Build (macOS universal)
-    runs-on: blacksmith-6vcpu-macos-latest
+    # A GitHub-hosted runner: each job starts in a fresh VM. The Blacksmith macOS runners keep disk
+    # state between jobs, and a release binary must not be built on a disk an earlier job wrote.
+    runs-on: macos-26
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.tag }}
+          persist-credentials: false
       - name: Select Xcode 26.4
         run: sudo xcode-select -s /Applications/Xcode_26.4.app
       - name: Build
@@ -62,6 +65,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.tag }}
+          persist-credentials: false
       - name: Build
         run: |
           swift build -c release --static-swift-stdlib --package-path tools/supabase-typegen
@@ -85,6 +89,8 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     env:
       TAG: ${{ inputs.tag }}
     steps:
@@ -102,10 +108,23 @@ jobs:
             echo "::error::the binary reports $version, but the release is $TAG"
             exit 1
           fi
+      - name: Checksums
+        run: |
+          sha256sum supabase-typegen-macos-universal.tar.gz supabase-typegen-linux-x86_64.tar.gz > SHA256SUMS
+          cat SHA256SUMS
+      - name: Attest build provenance
+        if: inputs.tag
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            supabase-typegen-macos-universal.tar.gz
+            supabase-typegen-linux-x86_64.tar.gz
+      # No --clobber: an upload fails when the release already has an asset of that name, so a
+      # published binary is never replaced.
       - name: Attach to the release
         if: inputs.tag
         env:
           GH_TOKEN: ${{ github.token }}
         run: >
-          gh release upload "$TAG" --clobber --repo "$GITHUB_REPOSITORY"
-          supabase-typegen-macos-universal.tar.gz supabase-typegen-linux-x86_64.tar.gz
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY"
+          supabase-typegen-macos-universal.tar.gz supabase-typegen-linux-x86_64.tar.gz SHA256SUMS

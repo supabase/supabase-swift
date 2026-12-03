@@ -93,12 +93,23 @@ run in the Actions tab and click "Re-run jobs". The rerun keeps the CI result th
 `supabase gen types --lang swift` runs `supabase-typegen`, so each release carries prebuilt
 binaries: `supabase-typegen-macos-universal.tar.gz` (arm64 and x86_64) and
 `supabase-typegen-linux-x86_64.tar.gz` (Swift runtime linked statically). Each archive holds only
-the `supabase-typegen` executable. `.github/workflows/typegen-binaries.yml` builds them, and
-`release.yml` calls it with the tag each time release-please creates a release. A pull request
+the `supabase-typegen` executable. Next to them, each release carries `SHA256SUMS`, and each
+archive has a GitHub build provenance attestation. `.github/workflows/typegen-binaries.yml` builds
+them, and `release.yml` calls it with the tag each time release-please creates a release. The
+macOS binary is built on a GitHub-hosted runner, so each build starts in a fresh VM. A pull request
 that touches `tools/supabase-typegen` or that workflow runs the same build without a tag: it checks
-the binaries and keeps them as workflow artifacts, and changes no release. To attach the binaries
-to an existing release again, run the workflow by hand with its tag (only a tag that contains
-`tools/supabase-typegen` builds).
+the binaries and keeps them as workflow artifacts, and changes no release.
+
+The workflow never replaces a published asset: the upload fails when the release already has an
+asset of that name. To attach the binaries to an existing release again, delete all three assets
+first, then run the workflow by hand with the tag (only a tag that contains `tools/supabase-typegen`
+builds):
+
+```bash
+for asset in supabase-typegen-macos-universal.tar.gz supabase-typegen-linux-x86_64.tar.gz SHA256SUMS; do
+  gh release delete-asset "$TAG" "$asset" --yes
+done
+```
 
 `supabase-typegen --version` prints the release. The value lives in
 `tools/supabase-typegen/Sources/SupabaseTypegen/Version.swift`, which release-please bumps with
@@ -119,9 +130,25 @@ install it like this (the README has the same steps):
 ```bash
 VERSION=3.0.0-alpha.3 # the supabase-swift version the project uses
 ASSET=supabase-typegen-macos-universal.tar.gz # or supabase-typegen-linux-x86_64.tar.gz
+URL="https://github.com/supabase/supabase-swift/releases/download/v$VERSION"
+TMP=$(mktemp -d)
+curl -fsSL -o "$TMP/$ASSET" "$URL/$ASSET" -o "$TMP/SHA256SUMS" "$URL/SHA256SUMS"
 mkdir -p ~/.local/bin
-curl -fsSL "https://github.com/supabase/supabase-swift/releases/download/v$VERSION/$ASSET" | tar -xz -C ~/.local/bin
-supabase-typegen --version
+# Optional, with the GitHub CLI: uncomment to also check the build provenance before tar runs.
+# gh attestation verify "$TMP/$ASSET" --repo supabase/supabase-swift \
+#   --signer-workflow supabase/supabase-swift/.github/workflows/typegen-binaries.yml &&
+(cd "$TMP" && if command -v sha256sum >/dev/null; then sha256sum --ignore-missing -c SHA256SUMS
+  else shasum -a 256 --ignore-missing -c SHA256SUMS; fi) &&
+  tar -xzf "$TMP/$ASSET" -C ~/.local/bin &&
+  ~/.local/bin/supabase-typegen --version
 ```
 <!-- x-release-please-end -->
+
+The checksum tool (`sha256sum`, or `shasum` on macOS) checks the archive against the release's
+`SHA256SUMS` before `tar` extracts it. That catches a damaged download, but `SHA256SUMS` comes from
+the same release, so it cannot catch someone who replaces both files. The build provenance can:
+uncomment the two `gh attestation verify` lines to check that this repository's typegen release
+workflow built the archive. The attestation does not name the release version, so check that the
+last line prints the version you asked for. Releases up to 3.0.0-alpha.3 have checksums but no
+attestation.
 
