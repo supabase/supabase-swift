@@ -71,7 +71,7 @@ begin
   
   return bind_permissions > 0;
 end;
-$$ language plpgsql security definer;
+$$ language plpgsql security definer set search_path = '';
 
 -- Secure the tables
 alter table public.users enable row level security;
@@ -98,25 +98,20 @@ alter table public.users replica identity full;
 alter table public.channels replica identity full; 
 alter table public.messages replica identity full;
 
--- inserts a row into public.users and assigns roles
-create function public.handle_new_user() 
+-- inserts a row into public.users
+-- The username is a placeholder, not the email, because every signed-in user can read
+-- public.users. No role comes from the sign-up data. To make a user an admin or a moderator,
+-- run this as the database owner:
+--   insert into public.user_roles (user_id, role) values ('<user id>', 'admin');
+create function public.handle_new_user()
 returns trigger as $$
-declare is_admin boolean;
 begin
   insert into public.users (id, username)
-  values (new.id, new.email);
-  
-  select count(*) = 1 from auth.users into is_admin;
-  
-  if position('+supaadmin@' in new.email) > 0 then
-    insert into public.user_roles (user_id, role) values (new.id, 'admin');
-  elsif position('+supamod@' in new.email) > 0 then
-    insert into public.user_roles (user_id, role) values (new.id, 'moderator');
-  end if;
-  
+  values (new.id, 'user-' || left(new.id::text, 8));
+
   return new;
 end;
-$$ language plpgsql security definer;
+$$ language plpgsql security definer set search_path = '';
 
 -- trigger the function every time a user is created
 create trigger on_auth_user_created

@@ -474,6 +474,12 @@ RLS Policies:
 - All authenticated users can view messages
 - Users can only insert/delete their own messages
 
+### Storage
+
+RLS Policies on `storage.buckets` and `storage.objects`:
+- Users can only view, update, and delete the buckets and files they own
+- Users can only upload files to buckets they own
+
 ### PostgreSQL Functions
 
 **increment_todo_count()**
@@ -615,8 +621,9 @@ In your Supabase project settings:
 
 ### 4. Configure Storage
 
-1. Create buckets in Studio
-2. Set up RLS policies
+1. Create buckets from the app. A bucket that you create in Studio has no owner, so the
+   storage policies hide it from every user.
+2. Change the storage policies if your app needs shared buckets
 3. Configure CORS if needed
 
 ## Learning Resources
