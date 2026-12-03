@@ -138,6 +138,12 @@ extension PostgrestRequestBuilder where Phase: PostgrestFilterablePhase {
   /// `"done.eq.true,priority.gt.3"`. To target an embedded (referenced) table, pass its
   /// name via `referencedTable`.
   ///
+  /// > Warning: `filters` is sent to PostgREST as-is, without escaping. Do not put user input in
+  /// > it. A value that holds `,`, `(`, or `)` can add filter terms or change the group. For a
+  /// > value from user input, use a per-column filter such as ``eq(_:value:)``. To combine
+  /// > conditions with OR, use the `||` operator of the typed query API (see <doc:TypedQueries>),
+  /// > which escapes each value.
+  ///
   /// ```swift
   /// // Rows where done is true OR priority > 3
   /// .or("done.eq.true,priority.gt.3")
@@ -724,8 +730,12 @@ extension PostgrestRequestBuilder where Phase: PostgrestFilterablePhase {
   ///
   /// This is an escape hatch for filters not covered by the typed convenience methods. The
   /// `operator` and `value` strings are sent to PostgREST as-is and must follow
-  /// [PostgREST syntax](https://postgrest.org/en/stable/api.html#operators). You are responsible
-  /// for sanitizing user-supplied values to prevent injection.
+  /// [PostgREST syntax](https://postgrest.org/en/stable/api.html#operators).
+  ///
+  /// > Warning: `operator` and `value` are sent without escaping. Do not put user input in them.
+  /// > With an operator such as `in`, a value that holds `,`, `(`, or `)` can add list members.
+  /// > For a value from user input, use the matching filter method, such as ``eq(_:value:)`` or
+  /// > ``in(_:values:)``. These methods keep each value inside its own filter term.
   ///
   /// ```swift
   /// // Equivalent to .eq("status", value: "active")
