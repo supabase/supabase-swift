@@ -42,8 +42,8 @@
   ///   ``AuthError/Code-swift.struct/refreshTokenAlreadyUsed``. With rotation on, Auth can also
   ///   end the session, and then each device is signed out at its next refresh.
   /// - **Sign-out on one device ends the session for all of them.**
-  ///   ``AuthClient/signOut(scope:)`` ends the shared session on the server, and the Keychain
-  ///   delete syncs to the other devices. A running app on another device keeps its session in
+  ///   ``AuthClient/signOut(scope:)`` with `.local` or `.global` ends the shared session on the
+  ///   server, and the Keychain delete syncs to the other devices. A running app on another device keeps its session in
   ///   memory until it reloads the session or its next refresh fails.
   /// - **Pending PKCE verifiers sync too.** A sign-in flow that is in progress stores its code
   ///   verifier as an item, so the verifier is copied to the other devices until the flow ends.
