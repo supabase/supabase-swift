@@ -49,4 +49,20 @@ struct SessionAPIClient: Sendable {
     let session = try await sessionManager.session()
     return try await execute(makeRequest(session.accessToken), for: .snapshot(session))
   }
+
+  /// Sends the request `makeRequest` builds, as ``authorizedExecute(_:)`` does, and stores the
+  /// session the server returns in place of the session the request was sent for.
+  ///
+  /// - Throws: ``AuthError/sessionMissing`` when a sign-out or a sign-in replaced that session
+  ///   while the request was out. The store keeps what they committed.
+  func upgradeSession(
+    emitting event: AuthEvent,
+    _ makeRequest: (_ accessToken: String) throws -> AuthRequest<Session>
+  ) async throws -> Session {
+    let current = try await sessionManager.session()
+    let upgraded = try await execute(makeRequest(current.accessToken), for: .snapshot(current))
+    try await sessionStore.commit(
+      .upgraded(upgraded, event: event, replacing: current.refreshToken))
+    return upgraded
+  }
 }

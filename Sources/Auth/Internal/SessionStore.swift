@@ -24,6 +24,13 @@ actor SessionStore {
     /// the session, such as a user update, does not: the server already rotated the refresh token,
     /// so dropping the result would leave the store with a spent one.
     case refreshed(Session, replacing: String?)
+    /// Stores a session that a request sent with the held session's access token returned, such
+    /// as an MFA verify. Applied only while the store holds the session whose refresh token is
+    /// `refreshToken`, or a refresh of it.
+    ///
+    /// A sign-out or a sign-in while the request was out wins: the commit then changes nothing
+    /// and throws ``AuthError/sessionMissing``.
+    case upgraded(Session, event: AuthEvent, replacing: String)
     /// Merged into the session that is current when the commit runs, but only while that
     /// session's user is this user. Otherwise the commit changes nothing and does not throw, so a
     /// user who signed in while the request was out keeps their own user.
@@ -300,8 +307,9 @@ actor SessionStore {
   ///     when any of them gives it, and otherwise with the reason of the first caller that signs
   ///     out.
   /// - Returns: The refreshed session.
-  /// - Throws: The error of the last failed refresh, without a new request, when that refresh
-  ///   redeemed `refreshToken` less than 60 seconds ago and no commit other than a
+  /// - Throws: The error of the last failed refresh, without a new request, when the server
+  ///   answered that refresh of `refreshToken` with a 4xx less than 60 seconds ago and no commit
+  ///   other than a
   ///   ``Transition/invalidated(_:refreshToken:)`` followed it.
   ///   ``AuthError/Kind-swift.struct/excessiveRefresh`` when five refreshes started in the last 30
   ///   seconds.
@@ -321,6 +329,7 @@ actor SessionStore {
       }
     }
     if let failure = lastRefreshFailure, failure.refreshToken == refreshToken,
+      (failure.error as? AuthError)?.isClientError == true,
       (Duration.zero..<Self.refreshFailureCooldown).contains(
         now().duration(since: failure.date))
     {
@@ -634,6 +643,16 @@ actor SessionStore {
       }
       next = .signedIn(session)
       event = startupEvent(.tokenRefreshed)
+
+    case .upgraded(let session, let upgradeEvent, let replacedRefreshToken):
+      guard
+        held?.refreshToken == replacedRefreshToken
+          || replacedRefreshTokens.contains(replacedRefreshToken)
+      else {
+        throw AuthError.sessionMissing
+      }
+      next = .signedIn(session)
+      event = upgradeEvent
 
     case .userUpdated(let user, let userEvent):
       guard case .signedIn(var current) = published.value.state else {

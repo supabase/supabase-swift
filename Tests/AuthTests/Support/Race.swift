@@ -169,6 +169,10 @@ struct Race: Sendable {
     answerToken("pkce", through: nil, response)
   }
 
+  func answerIDTokenGrant(through gate: Gate? = nil, _ session: Session) {
+    answerToken("id_token", through: gate) { _ in try Self.ok(session) }
+  }
+
   func answerSignOut() {
     transport.respond(when: { $0.url?.path.hasSuffix("/logout") == true }) { _, _ in
       (HTTPResponse(status: .noContent), Data())
@@ -188,6 +192,18 @@ struct Race: Sendable {
       _, _ in
       await gate?.pass()
       return try Self.ok(user)
+    }
+  }
+
+  /// Answers a `POST` whose path ends with `pathSuffix` with `session`.
+  func answerSession(
+    toPOST pathSuffix: String, through gate: Gate? = nil, _ session: Session
+  ) {
+    transport.respond(when: {
+      $0.method == .post && $0.url?.path.hasSuffix(pathSuffix) == true
+    }) { _, _ in
+      await gate?.pass()
+      return try Self.ok(session)
     }
   }
 

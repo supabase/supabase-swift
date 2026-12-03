@@ -40,6 +40,14 @@ enum Refresher {
         return
       } catch is CancellationError where Task.isCancelled {
         return
+      } catch let error as AuthError
+        where error.invalidatesSession && session.remainingLifetime(at: now()) <= .zero
+      {
+        // The store signs out on this rejection unless it cannot, as while storage cannot be
+        // read. Another try would send the same rejected token.
+        driver.logger.debug(
+          "auto refresh stopped: the server rejected the refresh token of an expired session")
+        return
       } catch {
         attempt += 1
         delay = delayBeforeRetry(attempt: attempt, after: error, for: session, now: now())
