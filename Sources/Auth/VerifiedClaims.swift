@@ -7,6 +7,24 @@ import Helpers
 /// Registered and Supabase claims have typed properties. Every other claim, such as one that a
 /// custom access token hook adds, is in ``additionalClaims``.
 ///
+/// ## What verification does not prove
+///
+/// Verification proves that the project's Auth server signed the token and that the token has
+/// not expired. When verification uses a key from ``ClaimsOptions/jwks``, it proves only that
+/// this key signed the token. When you pass ``ClaimsOptions/allowsExpired``, the token can have expired.
+/// Verification does not prove more than that:
+///
+/// - The client does not check the `iss`, `aud`, or `nbf` claims.
+/// - When the client verifies the token on the device, it does not ask the Auth server about the
+///   session. It can fetch the key set, but it does not see a sign-out, a revoked session, or a
+///   deleted user, so the token stays valid until its `exp`.
+///   To check that the session is still active, call ``AuthClient/user(jwt:)``.
+/// - ``email`` and ``userMetadata`` do not prove who the user is. Use ``subject`` to identify
+///   the user.
+///
+/// Use these claims to choose what the app shows. Enforce access on the server, for example
+/// with Row Level Security policies.
+///
 /// - Note: The public initializer is for fixtures and previews. A value you build yourself did not
 ///   go through verification, so never treat it as proof that a token is valid.
 public struct VerifiedClaims: Sendable, Hashable {
@@ -33,6 +51,10 @@ public struct VerifiedClaims: Sendable, Hashable {
   public var role: String?
 
   /// The user's email address (`email` claim).
+  ///
+  /// It is the address on the account when the server issued the token. It can be an address
+  /// that the user did not confirm, and it can change. Do not use it to identify the user; use
+  /// ``subject``.
   public var email: String?
 
   /// The user's phone number (`phone` claim).
@@ -55,6 +77,9 @@ public struct VerifiedClaims: Sendable, Hashable {
   public var appMetadata: JSONObject
 
   /// The user's metadata (`user_metadata` claim). It is empty when the claim is absent.
+  ///
+  /// The user can change this metadata with ``AuthClient/updateUser(_:redirectTo:)``. Do not use
+  /// it for identity or access decisions.
   public var userMetadata: JSONObject
 
   /// Every claim that has no typed property in this type, keyed by its name in the token.

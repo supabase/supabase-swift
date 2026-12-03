@@ -20,17 +20,29 @@ enum MFAStatus {
     case .unenrolled:
       "User does not have MFA enrolled."
     case .unverified:
-      "User has an MFA factor enrolled but has not verified it."
+      "User has a verified MFA factor, but the session has not passed it yet."
     case .verified:
       "User has verified their MFA factor."
     case .disabled:
       "User has disabled their MFA factor. (Stale JWT.)"
     }
   }
+
+  /// Only a verified factor counts as active MFA. A session below `aal2` must still verify it.
+  static func current(_ supabase: SupabaseClient) async throws -> MFAStatus {
+    let level = try await supabase.auth.mfa.assuranceLevel()
+    let hasVerifiedFactor = !(try await supabase.auth.mfa.factors()).verified.isEmpty
+    return switch (hasVerifiedFactor, level.currentLevel == .aal2) {
+    case (true, true): .verified
+    case (true, false): .unverified
+    case (false, true): .disabled
+    case (false, false): .unenrolled
+    }
+  }
 }
 
 struct MFAFlow: View {
-  let status: MFAStatus
+  @State var status: MFAStatus
 
   var body: some View {
     NavigationStack {
@@ -42,7 +54,7 @@ struct MFAFlow: View {
       case .verified:
         MFAVerifiedView()
       case .disabled:
-        MFADisabledView()
+        MFADisabledView(status: $status)
       }
     }
   }
@@ -232,15 +244,33 @@ struct MFAVerifyView: View {
   @Environment(\.supabase) private var supabase
   @Environment(\.dismiss) private var dismiss
   @State private var verificationCode = ""
+  @State private var factor: Factor?
+  @State private var challengeID: UUID?
   @State private var error: Error?
   @State private var isLoading = false
+
+  private var isPhone: Bool { factor?.factorType == .phone }
 
   var body: some View {
     List {
       Section {
-        Text("Enter the verification code from your authenticator app to sign in")
-          .font(.caption)
-          .foregroundColor(.secondary)
+        if factor == nil {
+          Text("No verified TOTP or phone factor to verify with.")
+            .font(.caption)
+            .foregroundColor(.secondary)
+        } else if isPhone {
+          Text("Send a code to your phone, then enter it to sign in")
+            .font(.caption)
+            .foregroundColor(.secondary)
+          Button(challengeID == nil ? "Send code" : "Send a new code") {
+            sendCodeButtonTapped()
+          }
+          .disabled(isLoading)
+        } else {
+          Text("Enter the verification code from your authenticator app to sign in")
+            .font(.caption)
+            .foregroundColor(.secondary)
+        }
       }
 
       Section("Verification Code") {
@@ -283,6 +313,20 @@ struct MFAVerifyView: View {
             )
             """
         )
+
+        CodeExample(
+          code: """
+            // For a phone factor, the challenge sends the code
+            let challenge = try await supabase.auth.mfa.challenge(factorID: phoneFactor.id)
+
+            // Verify with the code from the message
+            try await supabase.auth.mfa.verify(
+              factorID: phoneFactor.id,
+              challengeID: challenge.id,
+              code: "123456"
+            )
+            """
+        )
       }
 
       Section("About") {
@@ -310,28 +354,61 @@ struct MFAVerifyView: View {
         Button("Verify") {
           verifyButtonTapped()
         }
-        .disabled(verificationCode.isEmpty || isLoading)
+        .disabled(
+          factor == nil || verificationCode.isEmpty || isLoading || (isPhone && challengeID == nil)
+        )
       }
+    }
+    .task {
+      await loadFactor()
     }
   }
 
   @MainActor
-  private func verifyButtonTapped() {
+  private func loadFactor() async {
+    do {
+      let verified = try await supabase.auth.mfa.factors().verified
+      factor =
+        verified.first { $0.factorType == .totp } ?? verified.first { $0.factorType == .phone }
+    } catch {
+      self.error = error
+    }
+  }
+
+  @MainActor
+  private func sendCodeButtonTapped() {
+    guard let factor else { return }
     Task {
       do {
         error = nil
         isLoading = true
         defer { isLoading = false }
 
-        let factors = try await supabase.auth.mfa.factors()
-        guard let totpFactor = factors.verified.first(where: { $0.factorType == .totp }) else {
-          debugPrint("No TOTP factor found.")
-          return
-        }
+        challengeID = try await supabase.auth.mfa.challenge(factorID: factor.id).id
+      } catch {
+        self.error = error
+      }
+    }
+  }
 
-        try await supabase.auth.mfa.challengeAndVerify(
-          factorID: totpFactor.id, code: verificationCode
-        )
+  @MainActor
+  private func verifyButtonTapped() {
+    guard let factor else { return }
+    Task {
+      do {
+        error = nil
+        isLoading = true
+        defer { isLoading = false }
+
+        if let challengeID, isPhone {
+          try await supabase.auth.mfa.verify(
+            factorID: factor.id, challengeID: challengeID, code: verificationCode
+          )
+        } else {
+          try await supabase.auth.mfa.challengeAndVerify(
+            factorID: factor.id, code: verificationCode
+          )
+        }
         dismiss()
       } catch {
         self.error = error
@@ -345,7 +422,7 @@ struct MFAVerifiedView: View {
   @Environment(AuthModel.self) private var auth
 
   var factors: [Factor] {
-    auth.user?.factors ?? []
+    (auth.user?.factors ?? []).filter { $0.status == .verified }
   }
 
   var body: some View {
@@ -468,11 +545,26 @@ struct MFAVerifiedView: View {
 }
 
 struct MFADisabledView: View {
+  @Environment(\.supabase) private var supabase
+  @Binding var status: MFAStatus
+  @State private var error: Error?
+  @State private var isLoading = false
+
   var body: some View {
     List {
       Section {
         Text(MFAStatus.disabled.description)
           .foregroundColor(.orange)
+        Button("Refresh session") {
+          refreshButtonTapped()
+        }
+        .disabled(isLoading)
+      }
+
+      if let error {
+        Section {
+          ErrorText(error)
+        }
       }
 
       Section("Code Examples") {
@@ -498,5 +590,21 @@ struct MFADisabledView: View {
       }
     }
     .navigationTitle("MFA Disabled")
+  }
+
+  @MainActor
+  private func refreshButtonTapped() {
+    Task {
+      do {
+        error = nil
+        isLoading = true
+        defer { isLoading = false }
+
+        try await supabase.auth.refreshSession()
+        status = try await MFAStatus.current(supabase)
+      } catch {
+        self.error = error
+      }
+    }
   }
 }

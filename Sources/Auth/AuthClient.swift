@@ -1884,6 +1884,9 @@ public final class AuthClient: Sendable {
   /// The Auth server verifies every other token through ``user(jwt:)``: a token signed with a
   /// symmetric key (HS256), a token without a `kid`, and a token whose key the client cannot find.
   ///
+  /// A token verified on the device stays valid until its `exp`, also after a sign-out, a revoked
+  /// session, or a deleted user. ``VerifiedClaims`` lists what verification does not prove.
+  ///
   /// - Parameters:
   ///   - jwt: The token to verify.
   ///   - options: Options that change how the token is verified.
