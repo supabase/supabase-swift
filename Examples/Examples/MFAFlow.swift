@@ -20,7 +20,7 @@ enum MFAStatus {
     case .unenrolled:
       "User does not have MFA enrolled."
     case .unverified:
-      "User has an MFA factor enrolled but has not verified it."
+      "User has a verified MFA factor, but the session has not passed it yet."
     case .verified:
       "User has verified their MFA factor."
     case .disabled:
@@ -345,7 +345,7 @@ struct MFAVerifiedView: View {
   @Environment(AuthModel.self) private var auth
 
   var factors: [Factor] {
-    auth.user?.factors ?? []
+    (auth.user?.factors ?? []).filter { $0.status == .verified }
   }
 
   var body: some View {

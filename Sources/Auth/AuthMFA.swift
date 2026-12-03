@@ -261,6 +261,31 @@ public struct AuthMFA: Sendable {
   /// `GET /user`, like ``factors()``, so ``AssuranceLevelInfo/nextLevel`` reflects enrollments made
   /// on other devices. The stored session is not changed.
   ///
+  /// The client does not verify the signature of the access token before it reads the claims.
+  /// The level is also only as recent as the token: after the user removes a factor on another
+  /// device, ``AssuranceLevelInfo/currentLevel`` stays `aal2` until the session refreshes. Use the
+  /// result to choose what the app shows, not to grant access. Enforce `aal2` on the server, for
+  /// example in a Row Level Security policy that checks `(auth.jwt() ->> 'aal') = 'aal2'`.
+  ///
+  /// ## Step-up authentication
+  ///
+  /// Before a sensitive action, ask the user to verify a factor when the session is below the
+  /// level the user can reach:
+  ///
+  /// ```swift
+  /// let level = try await supabase.auth.mfa.assuranceLevel()
+  /// if level.nextLevel == .aal2, level.currentLevel != .aal2 {
+  ///   let factors = try await supabase.auth.mfa.factors()
+  ///   if let factor = factors.verified.first(where: { $0.factorType == .totp }) {
+  ///     try await supabase.auth.mfa.challengeAndVerify(factorID: factor.id, code: code)
+  ///   }
+  /// }
+  /// ```
+  ///
+  /// An unverified factor does not count as active MFA, and ``AssuranceLevelInfo/nextLevel``
+  /// ignores it. When the user verifies it once, it becomes a verified factor and the session
+  /// moves to `aal2`.
+  ///
   /// - Returns: The current level, the next level, and the methods attached to the session.
   /// - Throws: An error of kind ``AuthError/Kind-swift.struct/sessionMissing`` when no user is
   ///   signed in, and of kind ``AuthError/Kind-swift.struct/decoding`` when the access token is

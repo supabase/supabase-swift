@@ -14,13 +14,14 @@ struct ProfileView: View {
   @State var error: Error?
   @State var isLoading = false
   @State var showingMFA = false
+  @State var mfaStatus: MFAStatus?
 
   var identities: [UserIdentity] {
     user?.identities ?? []
   }
 
-  var mfaFactors: [Factor] {
-    user?.factors ?? []
+  var verifiedMFAFactors: [Factor] {
+    (user?.factors ?? []).filter { $0.status == .verified }
   }
 
   var body: some View {
@@ -124,18 +125,18 @@ struct ProfileView: View {
             HStack {
               Label("Multi-Factor Auth", systemImage: "lock.shield.fill")
               Spacer()
-              if mfaFactors.isEmpty {
+              if verifiedMFAFactors.isEmpty {
                 Text("Not Enabled")
                   .font(.caption)
                   .foregroundColor(.secondary)
               } else {
-                Text("\(mfaFactors.count) Factor(s)")
+                Text("\(verifiedMFAFactors.count) Factor(s)")
                   .font(.caption)
                   .foregroundColor(.green)
               }
             }
             .onTapGesture {
-              showingMFA = true
+              Task { await showMFA() }
             }
 
             NavigationLink {
@@ -242,10 +243,8 @@ struct ProfileView: View {
       await loadUser()
     }
     .sheet(isPresented: $showingMFA) {
-      if let user {
-        let hasMFA = !(user.factors ?? []).isEmpty
-        let status: MFAStatus = hasMFA ? .verified : .unenrolled
-        MFAFlow(status: status)
+      if let mfaStatus {
+        MFAFlow(status: mfaStatus)
       }
     }
   }
@@ -258,6 +257,26 @@ struct ProfileView: View {
       defer { isLoading = false }
 
       user = try await supabase.auth.user()
+    } catch {
+      self.error = error
+    }
+  }
+
+  /// Only a verified factor counts as active MFA. A session below `aal2` must still verify it.
+  @MainActor
+  private func showMFA() async {
+    do {
+      error = nil
+      let level = try await supabase.auth.mfa.assuranceLevel()
+      let hasVerifiedFactor = !(try await supabase.auth.mfa.factors()).verified.isEmpty
+      mfaStatus =
+        switch (hasVerifiedFactor, level.currentLevel == .aal2) {
+        case (true, true): .verified
+        case (true, false): .unverified
+        case (false, true): .disabled
+        case (false, false): .unenrolled
+        }
+      showingMFA = true
     } catch {
       self.error = error
     }
