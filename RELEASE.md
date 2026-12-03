@@ -76,18 +76,11 @@ after that release ships, or each later release PR keeps that version. The first
 `release-as`; later alphas continue from the `v3.0.0-alpha.1` tag on `main`. To start the betas,
 set `prerelease-type` to `beta` and `release-as` to `3.0.0-beta.1`.
 
-## Release Environment
+## Retrying a Release
 
-The `release-please` job in `release.yml` runs in the `release` GitHub environment. The
-`APP_ID` and `PRIVATE_KEY` secrets of the release GitHub App live in that environment, not at
-the repository level. The job runs only after a successful `CI` run on a push to `main`,
-`release/*`, or `v3`. There is no manual trigger: a manual run would skip the CI gate. If a
-Release run fails, open that run in the Actions tab and click "Re-run jobs". The rerun keeps the
-CI result that started it.
-
-`sync-compliance.yml` cannot use the environment, because it calls a reusable workflow. It uses
-its own secrets, `COMPLIANCE_SYNC_APP_ID` and `COMPLIANCE_SYNC_PRIVATE_KEY`, for a separate GitHub
-App that cannot create release tags.
+`release.yml` runs only after a successful `CI` run on a push to `main`, `release/*`, or `v3`.
+There is no manual trigger: a manual run would skip the CI gate. If a Release run fails, open that
+run in the Actions tab and click "Re-run jobs". The rerun keeps the CI result that started it.
 
 ## Configuration Files
 
