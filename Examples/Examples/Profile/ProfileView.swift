@@ -262,20 +262,11 @@ struct ProfileView: View {
     }
   }
 
-  /// Only a verified factor counts as active MFA. A session below `aal2` must still verify it.
   @MainActor
   private func showMFA() async {
     do {
       error = nil
-      let level = try await supabase.auth.mfa.assuranceLevel()
-      let hasVerifiedFactor = !(try await supabase.auth.mfa.factors()).verified.isEmpty
-      mfaStatus =
-        switch (hasVerifiedFactor, level.currentLevel == .aal2) {
-        case (true, true): .verified
-        case (true, false): .unverified
-        case (false, true): .disabled
-        case (false, false): .unenrolled
-        }
+      mfaStatus = try await MFAStatus.current(supabase)
       showingMFA = true
     } catch {
       self.error = error
