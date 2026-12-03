@@ -36,13 +36,15 @@
   /// devices. With `true`, every device on the user's iCloud account shares the stored items:
   ///
   /// - **One session for all devices.** The devices share one refresh token, and each device
-  ///   refreshes on its own schedule. Auth rotates the refresh token on each refresh. iCloud can
-  ///   deliver the new token late. If a device then sends a token that another device already
-  ///   used, after the server's reuse interval, Auth rejects it with
-  ///   ``AuthError/Code-swift.struct/refreshTokenAlreadyUsed``. With rotation on, Auth also ends the session,
-  ///   so every device is signed out.
-  /// - **Sign-out on one device signs out all of them.** ``AuthClient/signOut(scope:)`` ends the
-  ///   shared session on the server, and the Keychain delete syncs to the other devices.
+  ///   refreshes on its own schedule. Auth rotates the refresh token on each refresh, and iCloud
+  ///   can deliver the new token late. Auth accepts the token from one refresh before. If a
+  ///   device sends an older token after the server's reuse interval, Auth can reject it with
+  ///   ``AuthError/Code-swift.struct/refreshTokenAlreadyUsed``. With rotation on, Auth can also
+  ///   end the session, and then each device is signed out at its next refresh.
+  /// - **Sign-out on one device ends the session for all of them.**
+  ///   ``AuthClient/signOut(scope:)`` ends the shared session on the server, and the Keychain
+  ///   delete syncs to the other devices. A running app on another device keeps its session in
+  ///   memory until it reloads the session or its next refresh fails.
   /// - **Pending PKCE verifiers sync too.** A sign-in flow that is in progress stores its code
   ///   verifier as an item, so the verifier is copied to the other devices until the flow ends.
   ///
