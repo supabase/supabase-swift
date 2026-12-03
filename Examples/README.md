@@ -225,6 +225,7 @@ The database schema is automatically created from migrations in `/supabase/migra
 
 - `20240327182636_init_key_value_storage_schema.sql` - Key-value storage
 - `20251009000000_examples_schema.sql` - Examples app tables and RLS policies
+- `20261203000000_scope_storage_policies.sql` - Storage policies that limit each user to their own buckets and files
 
 These migrations are applied automatically when you run `supabase start`.
 
@@ -419,7 +420,8 @@ Examples/
     ├── config.toml        # Supabase configuration
     ├── migrations/        # Database migrations
     │   ├── 20240327182636_init_key_value_storage_schema.sql
-    │   └── 20251009000000_examples_schema.sql
+    │   ├── 20251009000000_examples_schema.sql
+    │   └── 20261203000000_scope_storage_policies.sql
     ├── seed.sql          # Seed data
     └── functions/        # Edge Functions
 ```
@@ -473,6 +475,12 @@ CREATE TABLE messages (
 RLS Policies:
 - All authenticated users can view messages
 - Users can only insert/delete their own messages
+
+### Storage
+
+RLS Policies on `storage.buckets` and `storage.objects`:
+- Users can only view, update, and delete the buckets and files they own
+- Users can only upload files to buckets they own
 
 ### PostgreSQL Functions
 
@@ -615,8 +623,9 @@ In your Supabase project settings:
 
 ### 4. Configure Storage
 
-1. Create buckets in Studio
-2. Set up RLS policies
+1. Create buckets from the app. A bucket that you create in Studio has no owner, so the
+   storage policies hide it from every user.
+2. Change the storage policies if your app needs shared buckets
 3. Configure CORS if needed
 
 ## Learning Resources
