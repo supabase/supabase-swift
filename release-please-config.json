@@ -5,6 +5,8 @@
       "versioning": "prerelease",
       "prerelease": true,
       "prerelease-type": "alpha",
+      "draft": true,
+      "force-tag-creation": true,
       "extra-files": [
         "Sources/Helpers/Version.swift",
         "tools/supabase-typegen/Sources/SupabaseTypegen/Version.swift",

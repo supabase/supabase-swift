@@ -1,7 +1,8 @@
-# Builds the supabase-typegen executable and, given a tag, attaches it to that GitHub release.
-# release.yml calls it for every release release-please creates. A pull request that touches the
-# tool or this file runs it without a tag: the binaries are built, checked and kept as workflow
-# artifacts, and no release is changed.
+# Builds the supabase-typegen executable and, given a tag, attaches it to that GitHub release and
+# publishes the release. release.yml calls it for every release release-please creates.
+# release-please creates each release as a draft, because with immutable releases on, a published
+# release cannot get new assets. A pull request that touches the tool or this file runs it without
+# a tag: the binaries are built, checked and kept as workflow artifacts, and no release is changed.
 name: supabase-typegen binaries
 
 on:
@@ -13,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing release tag to attach the binaries to, for example v2.55.1
+        description: Tag of the draft release to attach the binaries to and publish, for example v3.0.0-alpha.4
         required: true
   pull_request:
     paths:
@@ -119,12 +120,24 @@ jobs:
           subject-path: |
             supabase-typegen-macos-universal.tar.gz
             supabase-typegen-linux-x86_64.tar.gz
-      # No --clobber: an upload fails when the release already has an asset of that name, so a
-      # published binary is never replaced.
+      # Assets go only to a draft, so a published binary is never replaced, even with immutable
+      # releases off. On a draft, --clobber lets a rerun replace the assets of an upload that
+      # stopped halfway.
       - name: Attach to the release
         if: inputs.tag
         env:
           GH_TOKEN: ${{ github.token }}
-        run: >
-          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY"
-          supabase-typegen-macos-universal.tar.gz supabase-typegen-linux-x86_64.tar.gz SHA256SUMS
+        run: |
+          if [ "$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" != true ]; then
+            echo "::error::$TAG is published, and its assets cannot change. Ship a new release instead."
+            exit 1
+          fi
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber \
+            supabase-typegen-macos-universal.tar.gz supabase-typegen-linux-x86_64.tar.gz SHA256SUMS
+      # Last step: once published, the release is immutable and its assets cannot change. If an
+      # earlier step fails, the release stays a draft, and a rerun attaches and publishes it.
+      - name: Publish the release
+        if: inputs.tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false

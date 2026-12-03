@@ -58,7 +58,8 @@ BREAKING CHANGE: This removes the old API
      the marker text in prose in these files: release-please would rewrite the versions after it
    - `CHANGELOG.md` is updated
    - Git tag is created (e.g., `v2.33.0`)
-   - GitHub release is published
+   - GitHub release is created as a draft. `typegen-binaries.yml` attaches the typegen binaries to
+     it and then publishes it (see "Releasing the typegen binary")
 
 ### Release Branches
 
@@ -82,6 +83,15 @@ set `prerelease-type` to `beta` and `release-as` to `3.0.0-beta.1`.
 There is no manual trigger: a manual run would skip the CI gate. If a Release run fails, open that
 run in the Actions tab and click "Re-run jobs". The rerun keeps the CI result that started it.
 
+For a release from `main`, if a typegen job fails, the release stays a draft. Its tag exists, so
+Swift Package Manager already resolves the version, but the release page and the binary downloads
+appear only when the release is published. Click "Re-run failed jobs", not "Re-run all jobs": the
+rerun attaches the binaries and publishes the release. A full rerun starts release-please again,
+which does not create the release a second time, so the typegen jobs are skipped and the release
+stays a draft. You can also run `typegen-binaries.yml` by hand with the tag. A release from
+`release/v2` is published at once; its typegen jobs fail because v2 has no `tools/supabase-typegen`,
+and a rerun does not help.
+
 ## Configuration Files
 
 - `release-please-config.json`: Release-please configuration
@@ -102,16 +112,22 @@ macOS binary is built on a GitHub-hosted runner, so each build starts in a fresh
 that touches `tools/supabase-typegen` or that workflow runs the same build without a tag: it checks
 the binaries and keeps them as workflow artifacts, and changes no release.
 
-The workflow never replaces a published asset: the upload fails when the release already has an
-asset of that name. To attach the binaries to an existing release again, delete all three assets
-first, then run the workflow by hand with the tag (only a tag that contains `tools/supabase-typegen`
-builds):
+With immutable releases on, GitHub does not let a published release get new assets.
+release-please therefore creates each release from `main` as a draft, and the workflow publishes it
+as its last step, after the upload. `release-please-config.json` sets `draft` and
+`force-tag-creation` together: GitHub creates no tag for a draft until it is published, and
+release-please ignores a release without a tag when it looks for the last release. Without the
+tag, the next release PR would hold every commit since the release before. Until the release is
+published, its download URLs return 404. release-please's comment on the release PR links to the
+draft's temporary `untagged-…` URL, which also returns 404 after that; open the release from its
+tag instead. `release/v2` has its own config without `draft`, so v2 releases are published at once
+and carry no typegen binaries.
 
-```bash
-for asset in supabase-typegen-macos-universal.tar.gz supabase-typegen-linux-x86_64.tar.gz SHA256SUMS; do
-  gh release delete-asset "$TAG" "$asset" --yes
-done
-```
+The workflow uploads only to a draft. It stops with an error when the release is already
+published, so a published binary is never replaced, even with immutable releases off. On a draft it
+replaces assets of the same name, so a rerun after an upload that stopped halfway works. To attach
+the binaries to a draft by hand, run the workflow with the tag (only a tag that contains
+`tools/supabase-typegen` builds). A published release cannot change; ship a new release instead.
 
 `supabase-typegen --version` prints the release. The value lives in
 `tools/supabase-typegen/Sources/SupabaseTypegen/Version.swift`, which release-please bumps with
