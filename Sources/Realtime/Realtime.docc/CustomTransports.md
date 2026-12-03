@@ -40,6 +40,11 @@ main actor isolation the delegate and `isPinned(_:)` must be `nonisolated`.
 The transport copies `configuration` into a new `URLSession` for each connection, so proxy and
 timeout settings apply too.
 
+> Important: On Linux and Android, ``URLSessionWebSocketTransport`` does not call the delegate.
+> The connection uses the default TLS checks of the platform, and your pin is not applied. To pin
+> certificates on these platforms, write a transport over a TLS stack that you control. See
+> <doc:PlatformNotes>.
+
 ### Writing a transport
 
 A transport opens one connection per call to
