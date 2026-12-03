@@ -225,6 +225,7 @@ The database schema is automatically created from migrations in `/supabase/migra
 
 - `20240327182636_init_key_value_storage_schema.sql` - Key-value storage
 - `20251009000000_examples_schema.sql` - Examples app tables and RLS policies
+- `20261203000000_scope_storage_policies.sql` - Storage policies that limit each user to their own buckets and files
 
 These migrations are applied automatically when you run `supabase start`.
 
@@ -419,7 +420,8 @@ Examples/
     ├── config.toml        # Supabase configuration
     ├── migrations/        # Database migrations
     │   ├── 20240327182636_init_key_value_storage_schema.sql
-    │   └── 20251009000000_examples_schema.sql
+    │   ├── 20251009000000_examples_schema.sql
+    │   └── 20261203000000_scope_storage_policies.sql
     ├── seed.sql          # Seed data
     └── functions/        # Edge Functions
 ```

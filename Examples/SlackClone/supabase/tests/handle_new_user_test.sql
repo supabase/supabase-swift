@@ -36,9 +36,9 @@ select is(
    join pg_namespace n on n.oid = p.pronamespace
    where n.nspname = 'public'
      and p.prosecdef
-     and exists (select 1 from unnest(p.proconfig) c where c like 'search_path=%')),
+     and 'search_path=""' = any(p.proconfig)),
   array['authorize', 'handle_new_user'],
-  'security definer functions pin search_path'
+  'security definer functions pin an empty search_path'
 );
 
 insert into public.user_roles (user_id, role)
