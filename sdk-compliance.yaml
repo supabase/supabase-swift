@@ -3536,6 +3536,9 @@ features:
     status: implemented
     symbols:
       - IcebergCatalog.deleteTable
+  storage.analytics.register_table: not_implemented
+  storage.analytics.rename_table: not_implemented
+  storage.analytics.update_namespace_properties: not_implemented
 
   # ── Storage — Errors ───────────────────────────────────────────────────────
 
