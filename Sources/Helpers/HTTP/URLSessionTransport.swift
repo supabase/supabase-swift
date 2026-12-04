@@ -118,7 +118,9 @@ public struct URLSessionTransport: ClientTransport {
       var fileURL: URL?
       var spool: URL?
       defer { if let spool { try? FileManager.default.removeItem(at: spool) } }
-      if case .file(let url)? = body?.storage {
+      if let body, let data = try await Self.inMemoryBytes(of: body) {
+        urlRequest.httpBody = data
+      } else if case .file(let url)? = body?.storage {
         fileURL = url
       } else if let body, case .stream = body.storage {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -146,6 +148,33 @@ public struct URLSessionTransport: ClientTransport {
       return try await streamResponse(
         from: makeTask(for: urlRequest, body: body), requestBody: body)
     #endif
+  }
+
+  /// The largest file or stream body that swift-corelibs-foundation sends from memory.
+  ///
+  /// swift-corelibs-foundation reads a file body in the background and pauses libcurl until each
+  /// read lands. If the task is cancelled during a read, the read then unpauses a handle that
+  /// libcurl has dropped, and a `try!` in `_EasyHandle._PauseState.setState(on:)` traps the
+  /// process. An in-memory body never pauses, so cancelling it is safe. A stream body is not an
+  /// option: libcurl sends it chunked, whatever `Content-Length` says.
+  static let inMemoryUploadLimit: Int64 = 16 * 1024 * 1024
+
+  /// The bytes to send from memory: a data body, or a file or stream body whose known length is
+  /// at most ``inMemoryUploadLimit``. Returns `nil` for any other body.
+  ///
+  /// - Throws: ``HTTPBodyLengthMismatchError`` when a stream body holds a different number of
+  ///   bytes than its declared length, or the error from reading the body.
+  static func inMemoryBytes(of body: HTTPBody) async throws -> Data? {
+    if case .data(let data) = body.storage { return data }
+    guard case .known(let declared) = body.length, declared <= inMemoryUploadLimit else {
+      return nil
+    }
+    if case .file(let url) = body.storage { return try Data(contentsOf: url) }
+    let data = try await Data(collecting: body, upTo: Int(inMemoryUploadLimit) + 1)
+    guard Int64(data.count) == declared else {
+      throw HTTPBodyLengthMismatchError(declared: declared, actual: Int64(data.count))
+    }
+    return data
   }
 
   #if !canImport(FoundationNetworking)
