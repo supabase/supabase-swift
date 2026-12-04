@@ -148,7 +148,7 @@ When the download is not possible, those CLI versions fall back to `supabase-typ
 
 <!-- x-release-please-start-version -->
 ```bash
-VERSION=3.0.0-alpha.3 # the supabase-swift version the project uses
+VERSION=3.0.0-alpha.4 # the supabase-swift version the project uses
 ASSET=supabase-typegen-macos-universal.tar.gz # or supabase-typegen-linux-x86_64.tar.gz
 URL="https://github.com/supabase/supabase-swift/releases/download/v$VERSION"
 TMP=$(mktemp -d)
