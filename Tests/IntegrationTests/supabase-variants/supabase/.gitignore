@@ -1,0 +1,18 @@
+# Supabase
+.branches
+.temp
+
+# dotenvx
+.env.keys
+.env.local
+.env.*.local
+
+# Written by a variant's setup command before each start.
+signing_keys.json
+
+# Written by `supabase start`. Each run resolves the service versions afresh, as the main project does.
+supabase.lock
+.supabase.lock.*.tmp
+.supabase.lock.lease
+.link.json
+..link.json.*.tmp

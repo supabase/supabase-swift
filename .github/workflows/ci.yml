@@ -321,31 +321,19 @@ jobs:
           # purge), and their full integration tests run here. The native stack cannot.
           - name: Linux
             runner: blacksmith-8vcpu-ubuntu-2404
-            storage-features: true
           # The CLI's experimental stack backend runs every service as a native process on macOS
           # arm64, so no Docker is needed. Only macOS runs RealtimeIntegrationTests (the Swift
           # Linux images' libcurl has no WebSocket support) and MemoryProbeIntegrationTests
-          # (Darwin-only).
-          #
-          # swift-snapshot-testing records attachments through Swift Testing's cross-import
-          # overlays (`_Testing_Foundation`, `_Testing_AppKit`). Xcode enables them; SwiftPM does
-          # not, so pass the frontend flag. The overlays require macOS 14, so raise the target.
+          # (Darwin-only). scripts/test-integration.sh picks the stack, start flags, and
+          # `swift test` flags for each OS.
           - name: macOS
             runner: blacksmith-6vcpu-macos-latest
             xcode: "26.4"
-            start-flags: --runtime native --eager
-            swift-flags: >-
-              --triple arm64-apple-macosx14.0
-              -Xswiftc -Xfrontend -Xswiftc -enable-cross-import-overlays
-    env:
-      INTEGRATION_TESTS: 1
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Select Xcode ${{ matrix.xcode }}
         if: matrix.xcode
-        run: |
-          sudo xcode-select -s /Applications/Xcode_${{ matrix.xcode }}.app
-          echo "SUPABASE_EXPERIMENTAL_STACK=1" >> "$GITHUB_ENV"
+        run: sudo xcode-select -s /Applications/Xcode_${{ matrix.xcode }}.app
       # Linux runs on the host, not in a container, so it can use a sticky disk: the build
       # directory stays on the runner's disk instead of being zipped and uploaded each run.
       # Sticky disks are Linux-only, so macOS keeps actions/cache.
@@ -368,99 +356,11 @@ jobs:
         uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
         with:
           version: latest
-      # start applies migrations and seed itself, so no `db reset` is needed.
-      - name: "Start Supabase"
-        working-directory: Tests/IntegrationTests
-        run: supabase start ${{ matrix.start-flags }}
-      # The experimental stack picks its own ports, so export the endpoints the tests read.
-      - name: "Export Supabase endpoints"
-        if: matrix.start-flags
-        run: ./scripts/stack-env.sh Tests/IntegrationTests >> "$GITHUB_ENV"
-      - name: "Enable Storage test features"
-        if: matrix.storage-features
-        run: |
-          ./scripts/enable-storage-test-features.sh
-          echo "STORAGE_TEST_FEATURES=1" >> "$GITHUB_ENV"
+      # Runs the main suite, then every variant in Tests/IntegrationTests/supabase-variants (Auth
+      # settings the main project cannot have). A failed run does not skip the later ones; the
+      # step summary lists each run's result. See "Integration test variants" in DEVELOPMENT.md.
       - name: "Run Integration Tests"
-        run: >-
-          swift test ${{ matrix.swift-flags }}
-          --filter IntegrationTests --skip verifyOTPForSecureEmailChange
-          --skip claimsVerifiesEdDSALocallyAgainstJWKS --skip claimsVerifiesES384LocallyAgainstJWKS
-          --skip claimsVerifiesES512LocallyAgainstJWKS --no-parallel
-      - name: "Stop Supabase"
-        working-directory: Tests/IntegrationTests
-        if: always()
-        run: supabase stop
-      # verifyOTPForSecureEmailChange needs auth.email.enable_confirmations = true to reach
-      # GoTrue's secure-email-change "single confirmation" response, which every other
-      # integration test relies on being false (so signUp/signIn resolve without confirming an
-      # email). Rather than forking the whole suite's behavior, it runs alone against a second,
-      # minimal project with that one setting flipped. See
-      # Tests/IntegrationTests/supabase-secure-email-change/supabase/config.toml.
-      - name: "Start Supabase (secure email change)"
-        working-directory: Tests/IntegrationTests/supabase-secure-email-change
-        run: supabase start ${{ matrix.start-flags }}
-      - name: "Export Supabase endpoints (secure email change)"
-        if: matrix.start-flags
-        run: ./scripts/stack-env.sh Tests/IntegrationTests/supabase-secure-email-change >> "$GITHUB_ENV"
-      - name: "Run Secure Email Change Integration Test"
-        run: swift test ${{ matrix.swift-flags }} --filter verifyOTPForSecureEmailChange --no-parallel
-      - name: "Stop Supabase (secure email change)"
-        working-directory: Tests/IntegrationTests/supabase-secure-email-change
-        if: always()
-        run: supabase stop
-      # claimsVerifiesEdDSALocallyAgainstJWKS needs an Auth server that signs with an Ed25519 key,
-      # while the rest of the suite relies on the CLI's default ES256 key. It runs alone against a
-      # third, minimal project. See Tests/IntegrationTests/supabase-eddsa/supabase/config.toml.
-      - name: "Generate Ed25519 signing key (EdDSA)"
-        run: ./scripts/gen-eddsa-signing-key.sh Tests/IntegrationTests/supabase-eddsa/supabase/signing_keys.json
-      - name: "Start Supabase (EdDSA)"
-        working-directory: Tests/IntegrationTests/supabase-eddsa
-        run: supabase start ${{ matrix.start-flags }}
-      - name: "Export Supabase endpoints (EdDSA)"
-        if: matrix.start-flags
-        run: ./scripts/stack-env.sh Tests/IntegrationTests/supabase-eddsa >> "$GITHUB_ENV"
-      - name: "Run EdDSA Integration Test"
-        run: swift test ${{ matrix.swift-flags }} --filter claimsVerifiesEdDSALocallyAgainstJWKS --no-parallel
-      - name: "Stop Supabase (EdDSA)"
-        working-directory: Tests/IntegrationTests/supabase-eddsa
-        if: always()
-        run: supabase stop
-      # claimsVerifiesES512LocallyAgainstJWKS needs an Auth server that signs with a P-521 key. It
-      # runs alone against supabase-ecdsa, which starts once per ECDSA algorithm. See
-      # Tests/IntegrationTests/supabase-ecdsa/supabase/config.toml.
-      - name: "Generate P-521 signing key (ES512)"
-        run: ./scripts/gen-ecdsa-signing-key.sh ES512 Tests/IntegrationTests/supabase-ecdsa/supabase/signing_keys.json
-      - name: "Start Supabase (ES512)"
-        working-directory: Tests/IntegrationTests/supabase-ecdsa
-        run: supabase start ${{ matrix.start-flags }}
-      - name: "Export Supabase endpoints (ES512)"
-        if: matrix.start-flags
-        run: ./scripts/stack-env.sh Tests/IntegrationTests/supabase-ecdsa >> "$GITHUB_ENV"
-      - name: "Run ES512 Integration Test"
-        run: swift test ${{ matrix.swift-flags }} --filter claimsVerifiesES512LocallyAgainstJWKS --no-parallel
-      - name: "Stop Supabase (ES512)"
-        working-directory: Tests/IntegrationTests/supabase-ecdsa
-        if: always()
-        run: supabase stop
-      # claimsVerifiesES384LocallyAgainstJWKS needs an Auth server that signs with a P-384 key. It
-      # runs alone against supabase-ecdsa, which starts once per ECDSA algorithm. See
-      # Tests/IntegrationTests/supabase-ecdsa/supabase/config.toml. It runs after ES512, so on an Auth
-      # image without ES384 signing (supabase/auth#2989) the ES512 test still reports.
-      - name: "Generate P-384 signing key (ES384)"
-        run: ./scripts/gen-ecdsa-signing-key.sh ES384 Tests/IntegrationTests/supabase-ecdsa/supabase/signing_keys.json
-      - name: "Start Supabase (ES384)"
-        working-directory: Tests/IntegrationTests/supabase-ecdsa
-        run: supabase start ${{ matrix.start-flags }}
-      - name: "Export Supabase endpoints (ES384)"
-        if: matrix.start-flags
-        run: ./scripts/stack-env.sh Tests/IntegrationTests/supabase-ecdsa >> "$GITHUB_ENV"
-      - name: "Run ES384 Integration Test"
-        run: swift test ${{ matrix.swift-flags }} --filter claimsVerifiesES384LocallyAgainstJWKS --no-parallel
-      - name: "Stop Supabase (ES384)"
-        working-directory: Tests/IntegrationTests/supabase-ecdsa
-        if: always()
-        run: supabase stop
+        run: ./scripts/test-integration.sh
 
   # Cross-compiles the unit test targets with the Swift SDK for Android and runs them on an
   # x86_64 emulator through scripts/test-android.sh. Android is not officially supported, so the
