@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.0.0-alpha.5](https://github.com/supabase/supabase-swift/compare/v3.0.0-alpha.4...v3.0.0-alpha.5) (2026-12-04)
+
+
+### Bug Fixes
+
+* **auth:** check nbf in claims only after local verification, with 60s skew ([#1934](https://github.com/supabase/supabase-swift/issues/1934)) ([1d76e73](https://github.com/supabase/supabase-swift/commit/1d76e7369d7ef22667355985eff7c35cd195e64f))
+
 ## [3.0.0-alpha.4](https://github.com/supabase/supabase-swift/compare/v3.0.0-alpha.3...v3.0.0-alpha.4) (2026-12-04)
 
 
