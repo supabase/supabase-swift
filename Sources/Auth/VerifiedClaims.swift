@@ -14,7 +14,9 @@ import Helpers
 /// this key signed the token. When you pass ``ClaimsOptions/allowsExpired``, the token can have expired.
 /// Verification does not prove more than that:
 ///
-/// - The client does not check the `iss`, `aud`, or `nbf` claims.
+/// - The client does not check the `iss` or `aud` claims. When it verifies the token on the
+///   device, it rejects a token whose `nbf` claim is more than 60 seconds ahead of the device
+///   clock; otherwise the Auth server checks `nbf`.
 /// - When the client verifies the token on the device, it does not ask the Auth server about the
 ///   session. It can fetch the key set, but it does not see a sign-out, a revoked session, or a
 ///   deleted user, so the token stays valid until its `exp`.

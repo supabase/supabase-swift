@@ -1898,8 +1898,10 @@ public final class AuthClient: Sendable {
   /// - Throws: An error of kind ``AuthError/Kind-swift.struct/jwtVerificationFailed`` when the
   ///   token is malformed, has no `exp` or `sub` claim, has expired (unless
   ///   ``ClaimsOptions/allowsExpired`` is `true`), or has an invalid signature. The client checks
-  ///   the structure and the `exp` and `sub` claims before it sends any request. The error of
-  ///   ``user(jwt:)`` when the Auth server rejects the token.
+  ///   the structure and the `exp` and `sub` claims before it sends any request. A token verified
+  ///   on the device whose `nbf` claim is more than 60 seconds ahead of the device clock is also
+  ///   rejected, also when ``ClaimsOptions/allowsExpired`` is `true`. The error of
+  ///   ``user(jwt:)`` when the Auth server rejects the token, for example a token before its `nbf`.
   public func claims(jwt: String, options: ClaimsOptions = .init()) async throws -> VerifiedClaims {
     guard let decodedJWT = JWT.decode(jwt) else {
       throw AuthError.jwtVerificationFailed("Invalid JWT structure")
@@ -1921,8 +1923,17 @@ public final class AuthClient: Sendable {
     guard isValid else {
       throw AuthError.jwtVerificationFailed("Invalid JWT signature")
     }
+    if let notBefore = claims.notBefore,
+      notBefore.timeIntervalSince(now()) > Self.notBeforeClockSkew
+    {
+      throw AuthError.jwtVerificationFailed("JWT is not yet valid")
+    }
     return claims
   }
+
+  /// How far ahead of the local clock a verified token's `nbf` can be, so a device clock that runs
+  /// behind the Auth server's does not reject a token that was just issued.
+  private static let notBeforeClockSkew: TimeInterval = 60
 
   private func signingKey(for header: JWTHeader, options: ClaimsOptions) async throws -> JWK? {
     guard !header.alg.hasPrefix("HS"), let kid = header.kid else {

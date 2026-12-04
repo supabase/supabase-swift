@@ -187,6 +187,62 @@ extension AuthClientTests {
     #expect(transport.userRequestCount == 1)
   }
 
+  @Test(arguments: [false, true])
+  func claimsRejectsLocallyVerifiedTokenWithNotBeforeBeyondSkew(allowsExpired: Bool) async throws {
+    let signer = ES256TestSigner()
+    let notBefore = Int(Self.now.timeIntervalSince1970) + 61
+    let jwt = try signer.sign(
+      header: #"{"alg":"ES256","kid":"es256-test-kid","typ":"JWT"}"#,
+      payload: #"{"sub":"1234567890","exp":9999999999,"nbf":\#(notBefore)}"#
+    )
+    try transport.stubJWKS(signer.jwk)
+    try transport.stubUser()
+
+    let sut = makeSUT()
+
+    let error = await #expect(throws: AuthError.self) {
+      _ = try await sut.claims(jwt: jwt, options: ClaimsOptions(allowsExpired: allowsExpired))
+    }
+    #expect(error?.kind == .jwtVerificationFailed)
+    #expect(error?.message == "JWT is not yet valid")
+    #expect(transport.userRequestCount == 0)
+  }
+
+  @Test
+  func claimsAcceptsLocallyVerifiedTokenWithNotBeforeWithinSkew() async throws {
+    let signer = ES256TestSigner()
+    let notBefore = Int(Self.now.timeIntervalSince1970) + 59
+    let jwt = try signer.sign(
+      header: #"{"alg":"ES256","kid":"es256-test-kid","typ":"JWT"}"#,
+      payload: #"{"sub":"1234567890","exp":9999999999,"nbf":\#(notBefore)}"#
+    )
+    try transport.stubJWKS(signer.jwk)
+
+    let sut = makeSUT()
+
+    let result = try await sut.claims(jwt: jwt)
+
+    #expect(result.notBefore == Date(timeIntervalSince1970: TimeInterval(notBefore)))
+  }
+
+  @Test
+  func claimsLeavesNotBeforeToServerOnFallback() async throws {
+    let signer = ES256TestSigner()
+    let notBefore = Int(Self.now.timeIntervalSince1970) + 3600
+    let jwt = try signer.sign(
+      header: #"{"alg":"ES256","typ":"JWT"}"#,
+      payload: #"{"sub":"1234567890","exp":9999999999,"nbf":\#(notBefore)}"#
+    )
+    try transport.stubUser()
+
+    let sut = makeSUT()
+
+    let result = try await sut.claims(jwt: jwt)
+
+    #expect(result.subject == "1234567890")
+    #expect(transport.userRequestCount == 1)
+  }
+
   @Test
   func claimsPropagatesRefreshError() async throws {
     transport.stub(

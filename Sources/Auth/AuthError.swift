@@ -289,8 +289,8 @@ public struct AuthError: SupabaseError {
     /// ``AuthError/Code-swift.struct/badCodeVerifier``). Start the sign-in again; ``AuthError/code`` carries
     /// the URL's or the server's error code when there was one.
     public static let oauthFlowFailed: Kind = "oauthFlowFailed"
-    /// Local JWT verification failed: malformed, expired or bad signature. Discard the token and
-    /// refresh the session or sign in again.
+    /// Local JWT verification failed: malformed, expired, not yet valid (`nbf`) or bad signature.
+    /// Discard the token and refresh the session or sign in again.
     public static let jwtVerificationFailed: Kind = "jwtVerificationFailed"
     /// No response arrived, so whether GoTrue applied the request is unknown. Retry reads
     /// freely; before retrying a sign-up or an update, check that it was not applied.
