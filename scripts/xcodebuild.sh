@@ -11,6 +11,7 @@ DERIVED_DATA_PATH="${DERIVED_DATA_PATH-$HOME/.derivedData/$CONFIG}"
 # Picks a simulator on the newest runtime that the selected Xcode's SDK supports.
 # Runner images ship runtimes newer than the selected Xcode (for example watchOS 27
 # next to Xcode 26.4), and xcodebuild rejects a destination on such a runtime.
+# A runtime matches by its name too: simctl reports visionOS runtimes with platform "xrOS".
 udid_for() {
   local platform="$1" sdk="$2" sdk_version udid
   sdk_version=$(xcrun --sdk "$sdk" --show-sdk-version)
@@ -21,7 +22,8 @@ udid_for() {
     --argjson devices "$(xcrun simctl list --json devices available)" '
       def ver: split(".") | map(tonumber) | .[0:2];
       [$runtimes.runtimes[]
-        | select(.platform == $platform and (.version | ver) <= ($sdk_version | ver))
+        | select(.platform == $platform or (.name | startswith($platform + " ")))
+        | select((.version | ver) <= ($sdk_version | ver))
         | select(($devices.devices[.identifier] // []) | length > 0)]
       | sort_by(.version | ver) | last
       | if . == null then empty else $devices.devices[.identifier][0].udid end')
