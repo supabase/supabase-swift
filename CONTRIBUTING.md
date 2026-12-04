@@ -6,20 +6,8 @@ See [DEVELOPMENT.md](DEVELOPMENT.md) to set up, build, and test, and [CODE_STYLE
 
 ## Commit Conventions
 
-This project uses [Conventional Commits](https://www.conventionalcommits.org/) with release-please for automated versioning:
-
-- `feat:` - New features (minor version bump)
-- `fix:` - Bug fixes (patch version bump)
-- `docs:` - Documentation changes
-- `test:` - Test changes
-- `refactor:` - Code refactoring
-- `perf:` - Performance improvements
-- `chore:` - Build/tooling changes
-- `feat!:` or `BREAKING CHANGE:` - Breaking changes (major version bump)
-
-Example: `feat(auth): add PKCE flow support`
-
-The `!`/`BREAKING CHANGE:` marker is the same one release-please and the API stability check key
+PR titles are [Conventional Commits](https://www.conventionalcommits.org/); the
+`conventional-commits.yml` workflow checks them, and release-please bumps the version from them. The `!`/`BREAKING CHANGE:` marker is the same one release-please and the API stability check key
 off to bump majors and flag reviewers. Every commit carrying it also requires an entry in the
 major-version migration guide (`V<N>_MIGRATION.md` and `docs/migrations/v<N>/`) — see the writing-migration-guides skill for the format.
 
@@ -103,34 +91,11 @@ sits in a file listed in `release-please-config.json` `extra-files`, with an
 
 ## Common Tasks
 
-### Adding a New Feature
+### Supabase service compatibility
 
-1. Create feature branch from `main`
-2. If the feature changes behavior that a capability spec describes, change
-   the spec in `supabase/sdk` first (see "Principles and Specs" above)
-3. Implement feature with tests
-4. If the feature adds or changes public API, update `sdk-compliance.yaml`
-   in the same commit (see "Capability Compliance" above) and run
-   `./scripts/check-compliance.sh`
-5. Run `./scripts/format.sh` to format code
-6. Run `swift test` to verify tests pass
-7. Add documentation if needed
-8. Create PR with conventional commit title
-9. Ensure CI passes
-
-### Fixing a Bug
-
-1. If the bug is in behavior that a capability spec describes, and the spec
-   is wrong or silent, change the spec in `supabase/sdk` first (see
-   "Principles and Specs" above)
-2. Add a failing test that reproduces the bug
-3. Fix the bug
-4. If the fix adds, removes, or renames public API, update
-   `sdk-compliance.yaml` in the same commit and run
-   `./scripts/check-compliance.sh`
-5. Verify test now passes
-6. Run full test suite
-7. Create PR with `fix:` prefix
+When the supported version of a Supabase service changes, update the "Supabase Service
+Compatibility" section of the READMEs. A minimum other than "Latest release" needs integration
+tests for that minimum version.
 
 ### Hotfixes for v2
 
@@ -148,7 +113,4 @@ A fix that only `release/v2` needs, because the code no longer exists on `main`,
 exception. Open it directly against `release/v2` and say so in the PR body.
 Release-please publishes the patch release from `release/v2` (see [RELEASE.md](RELEASE.md)).
 
-### Updating Dependencies
-
-Dependencies are managed in `Package.swift`. Use version ranges when possible to allow flexibility.
 

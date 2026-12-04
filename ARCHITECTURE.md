@@ -4,15 +4,11 @@ This is the official Supabase SDK for Swift, mirroring the design of supabase-js
 
 ## Project Structure
 
-- `Sources/`: Source code organized by module
-  - `Auth/`: Authentication module
-  - `Functions/`: Edge Functions client
-  - `PostgREST/`: Database client
+`Package.swift` lists the modules. Notes the layout does not show:
+
+- `Sources/`
   - `PostgrestMacros/`: The `@Table` macros. An opt-in product: `Supabase` does not re-export
     it, so only apps that `import PostgrestMacros` compile swift-syntax
-  - `PostgrestMacrosPlugin/`: The compiler plugin that implements the macros
-  - `Realtime/`: Realtime subscriptions
-  - `Storage/`: File storage client
   - `StorageIceberg/`: The Iceberg REST catalog of Storage analytics buckets (namespaces and
     tables). An opt-in, experimental product: `Supabase` does not re-export it. It depends on
     `Storage` because it adds `catalog(bucket:)` to `StorageAnalyticsClient` and sends every
@@ -20,15 +16,11 @@ This is the official Supabase SDK for Swift, mirroring the design of supabase-js
     uses the URL, keys, headers, retries, and transport of the Storage client. For the same
     reason it has no error type of its own: it throws `StorageError`, an exception to "one error
     per module" in CODE_STYLE.md
-  - `Supabase/`: Main client that integrates all modules
-  - `Helpers/`: Shared utilities, including the HTTP layer
-  - `TestHelpers/`: Test utilities
-- `Tests/`: Unit and integration tests organized by module, plus:
+- `Tests/`
   - `CompileFailures/`: Fixtures that must fail to compile
     (`./scripts/check-compile-failures.sh`)
   - `SupabaseTypegen*OutputTests/`: Compile and run code from `supabase-typegen` (see
     [tools/supabase-typegen/README.md](tools/supabase-typegen/README.md))
-- `Examples/`: Example applications demonstrating SDK usage
 - `tools/`: `supabase-typegen` (a separate SwiftPM package) and the Node tooling for spell checks
 - `docs/migrations/`: Migration guides. `docs/migrations/v<N>/` holds one file per module for major version `<N>`; the root `V<N>_MIGRATION.md` is its overview
 
@@ -46,29 +38,22 @@ The main `SupabaseClient` acts as a facade for all sub-clients (Auth, Database, 
 
 ### Async/Await
 
-The SDK is fully async/await based. Avoid using completion handlers in new code.
-
 - A public call that changes client state is `async` and returns once the change has taken effect. A caller who does not want to wait wraps it in a `Task`.
 - Every async API returns promptly when its task is cancelled, and it throws `CancellationError` (see CODE_STYLE.md "The error model").
 - Observation uses streams, not callbacks (see CODE_STYLE.md "Streams and Events").
 
 ### Concurrency
 
-- Stateful public clients are an `actor` or a `final class: Sendable`. Mutable state sits behind `LockIsolated` or an internal actor. Do not add `NSLock`, `Mutex`, or Combine.
+- Stateful public clients are an `actor` or a `final class: Sendable`. Mutable state sits behind `LockIsolated` or an internal actor.
 - Use `@unchecked Sendable` only for a Foundation bridge, with a comment that says why.
 - Mark blocking I/O `@concurrent`. Decode user types on the caller's actor, so isolated conformances work.
 - Name every long-lived task `supabase.<module>.<role>`.
 - Helpers owns one app-lifecycle observer. Each module maps its events to its own policy, and the setting is `observesAppLifecycle`.
 
-### Sendable Conformance
-
-All public types should conform to `Sendable` where appropriate for Swift 6 compatibility.
-
 ### Access Control
 
 - Every client module (Auth, Functions, PostgREST, Realtime, Storage) has `@_exported import Helpers`, so every public Helpers type shows up through each of them. Helpers' public surface holds only types that two or more modules use in public signatures: the HTTP layer, `JSONValue`, `SupabaseError`, `HTTPErrorResponse`, and `PageSequence`. A type that belongs to one module lives in that module.
 - Use `package` only for something another SDK module needs. Tests use `@testable import`.
-- `@_spi(Experimental)` is the only SPI name.
 
 ### HTTP Layer
 
@@ -105,21 +90,7 @@ Every module that retries also retries the transient `URLError`s in `RetryReques
 
 ### Configuration
 
-The facade takes one `SupabaseClient.Configuration`, with one nested type per sub-client and `Global` for shared settings. Client setup types end in `Configuration`; `Options` is only for per-call settings (see CODE_STYLE.md "Client Configuration"). Every module client has the same shape: a nested `Configuration` that holds `url`, a public `configuration` property, and `init(configuration:)` as the only init.
-
-```swift
-try SupabaseClient(
-  supabaseURL: url,
-  supabaseKey: key,
-  configuration: SupabaseClient.Configuration(
-    database: .init(...),
-    auth: .init(...),
-    global: .init(...)
-  )
-)
-```
-
-The facade passes shared settings down the same way to every sub-client:
+CODE_STYLE.md "Client Configuration" sets the shape of each configuration type. The facade passes shared settings down the same way to every sub-client:
 
 - Each nested sub-client configuration can override `http`, `logger`, and `clock`. The facade uses the module value if it is set, otherwise the global one.
 - One helper merges the HTTP stack for all five sub-clients: the override transport, then the global middlewares, then the module middlewares, then the SDK middlewares.

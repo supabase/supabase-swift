@@ -424,3 +424,4 @@ unpartitioned
 srid
 zorder
 unencodable
+precommit
