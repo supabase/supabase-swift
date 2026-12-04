@@ -7,6 +7,10 @@ enum JWTVerifier {
   enum Algorithm: String {
     case rs256 = "RS256"
     case es256 = "ES256"
+    /// ECDSA over P-384 with SHA-384.
+    case es384 = "ES384"
+    /// ECDSA over P-521 (not P-512) with SHA-512.
+    case es512 = "ES512"
     /// EdDSA over Ed25519 only: swift-crypto has no Ed448.
     case eddsa = "EdDSA"
   }
@@ -17,6 +21,8 @@ enum JWTVerifier {
       switch (jwk.kty, jwk.crv) {
       case ("RSA", _): .rs256
       case ("EC", "P-256"): .es256
+      case ("EC", "P-384"): .es384
+      case ("EC", "P-521"): .es512
       case ("OKP", "Ed25519"): .eddsa
       default: nil
       }
@@ -48,6 +54,22 @@ enum JWTVerifier {
       guard
         let publicKey = jwk.p256PublicKey,
         let signature = try? P256.Signing.ECDSASignature(rawRepresentation: jwt.signature)
+      else {
+        return false
+      }
+      return publicKey.isValidSignature(signature, for: message)
+    case .es384:
+      guard
+        let publicKey = jwk.p384PublicKey,
+        let signature = try? P384.Signing.ECDSASignature(rawRepresentation: jwt.signature)
+      else {
+        return false
+      }
+      return publicKey.isValidSignature(signature, for: message)
+    case .es512:
+      guard
+        let publicKey = jwk.p521PublicKey,
+        let signature = try? P521.Signing.ECDSASignature(rawRepresentation: jwt.signature)
       else {
         return false
       }
