@@ -58,7 +58,7 @@ let package = Package(
     dependencies: [
         .package(
             url: "https://github.com/supabase/supabase-swift.git",
-            from: "3.0.0-alpha.3"
+            from: "3.0.0-alpha.4"
         ),
     ],
     targets: [
@@ -247,7 +247,7 @@ supabase-swift version your project uses:
 
 <!-- x-release-please-start-version -->
 ```bash
-VERSION=3.0.0-alpha.3 # your supabase-swift version
+VERSION=3.0.0-alpha.4 # your supabase-swift version
 ASSET=supabase-typegen-macos-universal.tar.gz # or supabase-typegen-linux-x86_64.tar.gz
 URL="https://github.com/supabase/supabase-swift/releases/download/v$VERSION"
 TMP=$(mktemp -d)

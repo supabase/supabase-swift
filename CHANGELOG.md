@@ -1,5 +1,23 @@
 # Changelog
 
+## [3.0.0-alpha.4](https://github.com/supabase/supabase-swift/compare/v3.0.0-alpha.3...v3.0.0-alpha.4) (2026-12-04)
+
+
+### Features
+
+* **auth:** verify EdDSA (Ed25519) tokens locally in claims() ([#1901](https://github.com/supabase/supabase-swift/issues/1901)) ([bfe79da](https://github.com/supabase/supabase-swift/commit/bfe79daf97f025275bac0156e571a9c1b26a5650))
+* **postgrest:** let typed writes set a date or time column to the server's time ([#1916](https://github.com/supabase/supabase-swift/issues/1916)) ([ed74c55](https://github.com/supabase/supabase-swift/commit/ed74c5552469d6fd9c0e369d5eaabf2f84592f9a))
+
+
+### Bug Fixes
+
+* **auth:** keep a sign-out over a late MFA verify or identity link, and stop replaying transient refresh failures ([#1929](https://github.com/supabase/supabase-swift/issues/1929)) ([9fbcae7](https://github.com/supabase/supabase-swift/commit/9fbcae7bf40151cbb3aac4ab1f9d769e054212c4))
+* drop apikey and Authorization on a cross-origin redirect ([#1904](https://github.com/supabase/supabase-swift/issues/1904)) ([f039ca3](https://github.com/supabase/supabase-swift/commit/f039ca37296f5100708e62e1df61bf4c809246c5))
+* **examples:** scope storage policies by owner and remove the SlackClone email role grant ([#1924](https://github.com/supabase/supabase-swift/issues/1924)) ([12584d2](https://github.com/supabase/supabase-swift/commit/12584d2fadb7b354ee765ca6e500b48a49d1df55))
+* **helpers:** create the spool and download temp files with mode 0600 ([#1925](https://github.com/supabase/supabase-swift/issues/1925)) ([8a251bc](https://github.com/supabase/supabase-swift/commit/8a251bce59d80bd4a42310c2b17ab9c6fafaf8a9))
+* restore green CI on main (watchOS simulator, Linux nightly, Linux upload cancel) ([#1930](https://github.com/supabase/supabase-swift/issues/1930)) ([d974632](https://github.com/supabase/supabase-swift/commit/d974632bcc5c7f80113768121ba3c13b7644e513))
+* **storage:** bind resumable uploads to the user and bound the upload loop ([#1910](https://github.com/supabase/supabase-swift/issues/1910)) ([f0b5bdb](https://github.com/supabase/supabase-swift/commit/f0b5bdbc578369f7c711c5c40c18c886c942b9d8))
+
 ## [3.0.0-alpha.3](https://github.com/supabase/supabase-swift/compare/v3.0.0-alpha.2...v3.0.0-alpha.3) (2026-11-27)
 
 
