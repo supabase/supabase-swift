@@ -736,6 +736,7 @@ jobs:
         env:
           GITHUB_REPO: ${{ github.repository }}
           GITHUB_ACTOR: ${{ github.actor }}
+          SLACK_WEBHOOK: ${{ secrets.SLACK_CLIENT_LIBS_WEBHOOK }}
         run: |
           payload=$(cat <<EOF
           {
@@ -776,4 +777,4 @@ jobs:
           EOF
           )
 
-          curl --proto '=https' -sf -X POST -H 'Content-type: application/json' --data "$payload" "${{ secrets.SLACK_CLIENT_LIBS_WEBHOOK }}"
+          curl --proto '=https' -sf -X POST -H 'Content-type: application/json' --data "$payload" "$SLACK_WEBHOOK"

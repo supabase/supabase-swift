@@ -1,0 +1,69 @@
+name: CodeQL
+
+# Static analysis of the Swift sources and of the workflows themselves. Findings go to the
+# repository's code scanning alerts.
+on:
+  push:
+    branches:
+      - main
+      - release/*
+  pull_request:
+    branches:
+      - "**"
+    paths:
+      - "Sources/**"
+      - "Package.swift"
+      - "Package@swift-*.swift"
+      - "Package.resolved"
+      - ".github/workflows/**"
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions: {}
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: actions
+            runner: ubuntu-latest
+            build-mode: none
+          # The Swift extractor traces a build, and it supports Swift up to 6.3: Xcode 26 on
+          # macOS 26 or earlier. Xcode 26.4 builds the package through Package@swift-6.2.swift.
+          # Xcode 26.0 cannot: swift-log needs a newer compiler.
+          # Pinned to macOS 26, so the job keeps working when `macos-latest` moves to macOS 27.
+          - language: swift
+            runner: blacksmith-6vcpu-macos-26
+            build-mode: manual
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Select Xcode 26.4
+        if: matrix.language == 'swift'
+        run: sudo xcode-select -s /Applications/Xcode_26.4.app
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+      - name: Build
+        if: matrix.build-mode == 'manual'
+        run: swift build --build-path .build-codeql
+      - name: Analyze
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          category: "/language:${{ matrix.language }}"
