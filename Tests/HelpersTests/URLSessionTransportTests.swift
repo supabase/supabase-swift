@@ -278,6 +278,51 @@ final class URLSessionTransportTests: Sendable {
     #expect(try await URLSessionTransport.inMemoryBytes(of: unknown) == nil)
   }
 
+  @Test
+  func fileThatChangedSizeAfterTheBodyWasCreatedFails() async throws {
+    let fileURL = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try Data("file".utf8).write(to: fileURL)
+    defer { try? FileManager.default.removeItem(at: fileURL) }
+    let body = try HTTPBody(fileURL: fileURL)
+    try Data("longer file".utf8).write(to: fileURL)
+
+    let error = await #expect(throws: HTTPBodyLengthMismatchError.self) {
+      try await URLSessionTransport.inMemoryBytes(of: body)
+    }
+    #expect(error?.declared == 4)
+    #expect(error?.actual == 11)
+  }
+
+  @Test
+  func fileThatGrewPastTheLimitIsNotLoadedWhole() async throws {
+    let fileURL = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try Data("file".utf8).write(to: fileURL)
+    defer { try? FileManager.default.removeItem(at: fileURL) }
+    let body = try HTTPBody(fileURL: fileURL)
+    let handle = try FileHandle(forWritingTo: fileURL)
+    try handle.truncate(atOffset: UInt64(URLSessionTransport.inMemoryUploadLimit) * 2)
+    try handle.close()
+
+    let error = await #expect(throws: HTTPBodyLengthMismatchError.self) {
+      try await URLSessionTransport.inMemoryBytes(of: body)
+    }
+    #expect(error?.actual == URLSessionTransport.inMemoryUploadLimit + 1)
+  }
+
+  @Test
+  func streamShorterThanItsDeclaredLengthFails() async throws {
+    let stream = HTTPBody(
+      AsyncStream {
+        $0.yield(ArraySlice("abc".utf8)); $0.finish()
+      }, length: .known(6),
+      iterationBehavior: .single)
+
+    let error = await #expect(throws: HTTPBodyLengthMismatchError.self) {
+      try await URLSessionTransport.inMemoryBytes(of: stream)
+    }
+    #expect(error?.actual == 3)
+  }
+
   #if canImport(FoundationNetworking)
     @Test
     func streamBodyShorterThanDeclaredLengthFailsBeforeUploadOnLinux() async throws {

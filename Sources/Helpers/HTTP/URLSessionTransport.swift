@@ -162,15 +162,24 @@ public struct URLSessionTransport: ClientTransport {
   /// The bytes to send from memory: a data body, or a file or stream body whose known length is
   /// at most ``inMemoryUploadLimit``. Returns `nil` for any other body.
   ///
-  /// - Throws: ``HTTPBodyLengthMismatchError`` when a stream body holds a different number of
-  ///   bytes than its declared length, or the error from reading the body.
+  /// A file is read through the body, so a file that grew after the body was created never
+  /// loads more than ``inMemoryUploadLimit`` plus one byte.
+  ///
+  /// - Throws: ``HTTPBodyLengthMismatchError`` when the body holds a different number of bytes
+  ///   than its declared length, or the error from reading the body.
+  @concurrent
   static func inMemoryBytes(of body: HTTPBody) async throws -> Data? {
     if case .data(let data) = body.storage { return data }
     guard case .known(let declared) = body.length, declared <= inMemoryUploadLimit else {
       return nil
     }
-    if case .file(let url) = body.storage { return try Data(contentsOf: url) }
-    let data = try await Data(collecting: body, upTo: Int(inMemoryUploadLimit) + 1)
+    let cap = inMemoryUploadLimit + 1
+    let data: Data
+    do {
+      data = try await Data(collecting: body, upTo: Int(cap))
+    } catch is HTTPBodyTooLargeError {
+      throw HTTPBodyLengthMismatchError(declared: declared, actual: cap)
+    }
     guard Int64(data.count) == declared else {
       throw HTTPBodyLengthMismatchError(declared: declared, actual: Int64(data.count))
     }
