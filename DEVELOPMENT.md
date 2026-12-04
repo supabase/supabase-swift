@@ -283,7 +283,7 @@ It needs Supabase CLI v2.119.0 or later (v2.121.0 or later to change ports on a 
   ```
 - **Dynamic ports.** The CLI uses a port in `config.toml` exactly as written, so this
   repository's integration projects (`Tests/IntegrationTests/supabase`,
-  `supabase-secure-email-change`, and `supabase-eddsa`) set none. The native stack picks stable ports from 20000–32767
+  `supabase-secure-email-change`, `supabase-eddsa`, and `supabase-ecdsa`) set none. The native stack picks stable ports from 20000–32767
   for each project, so worktrees do not conflict. Do not add a `port` key back. The `Examples`
   apps still have fixed ports (their `Supabase.swift` files use `54321`), so run one of them at a
   time.
@@ -299,7 +299,7 @@ It needs Supabase CLI v2.119.0 or later (v2.121.0 or later to change ports on a 
   ```
 
   `./scripts/test-integration.sh` and CI do this for you. Run it again for
-  `supabase-secure-email-change` and `supabase-eddsa`, which are different projects with
+  `supabase-secure-email-change`, `supabase-eddsa`, and `supabase-ecdsa`, which are different projects with
   different ports. For a
   project started with `--stack <name>`, pass the name as a second argument:
   `scripts/stack-env.sh Tests/IntegrationTests <name>`. The script is for the experimental stack
@@ -336,7 +336,8 @@ supabase start --runtime native --eager
 cd ../..
 export $(scripts/stack-env.sh Tests/IntegrationTests)
 swift test "${SWIFT_FLAGS[@]}" --filter IntegrationTests --skip verifyOTPForSecureEmailChange \
-  --skip claimsVerifiesEdDSALocallyAgainstJWKS --no-parallel
+  --skip claimsVerifiesEdDSALocallyAgainstJWKS --skip claimsVerifiesES384LocallyAgainstJWKS \
+  --skip claimsVerifiesES512LocallyAgainstJWKS --no-parallel
 cd Tests/IntegrationTests
 supabase stop
 ```
@@ -392,6 +393,26 @@ supabase stop
 The local CLI accepts only HS256, RS256, and ES256 tokens at Auth's own endpoints, so on this
 project Auth rejects its own EdDSA access tokens (for example on `GET /user`). The test checks
 only what the client verifies on the device.
+
+`claimsVerifiesES384LocallyAgainstJWKS` and `claimsVerifiesES512LocallyAgainstJWKS` need an Auth
+server that signs access tokens with a P-384 or a P-521 key. They run against a fourth, minimal
+project, `supabase-ecdsa`, which starts once per algorithm with a fresh key set from
+`scripts/gen-ecdsa-signing-key.sh`. The macOS openssl works for these curves. Auth signs ES384
+only from the release that includes supabase/auth#2989; on an older Auth image the ES384 test
+fails at sign-up with "error generating jwt token".
+
+```bash
+./scripts/gen-ecdsa-signing-key.sh ES512 Tests/IntegrationTests/supabase-ecdsa/supabase/signing_keys.json
+cd Tests/IntegrationTests/supabase-ecdsa
+supabase start --runtime native --eager
+cd ../../..
+export $(scripts/stack-env.sh Tests/IntegrationTests/supabase-ecdsa)
+swift test "${SWIFT_FLAGS[@]}" --filter claimsVerifiesES512LocallyAgainstJWKS --no-parallel
+cd Tests/IntegrationTests/supabase-ecdsa
+supabase stop
+```
+
+For ES384, run the same steps with `ES384` and `claimsVerifiesES384LocallyAgainstJWKS`.
 
 ## CI/CD
 

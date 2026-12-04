@@ -33,7 +33,12 @@ run_suite() {
 }
 
 run_suite Tests/IntegrationTests --filter IntegrationTests --skip verifyOTPForSecureEmailChange \
-  --skip claimsVerifiesEdDSALocallyAgainstJWKS
+  --skip claimsVerifiesEdDSALocallyAgainstJWKS --skip claimsVerifiesES384LocallyAgainstJWKS \
+  --skip claimsVerifiesES512LocallyAgainstJWKS
 run_suite Tests/IntegrationTests/supabase-secure-email-change --filter verifyOTPForSecureEmailChange
 ./scripts/gen-eddsa-signing-key.sh Tests/IntegrationTests/supabase-eddsa/supabase/signing_keys.json
 run_suite Tests/IntegrationTests/supabase-eddsa --filter claimsVerifiesEdDSALocallyAgainstJWKS
+for alg in ES512 ES384; do
+  ./scripts/gen-ecdsa-signing-key.sh "$alg" Tests/IntegrationTests/supabase-ecdsa/supabase/signing_keys.json
+  run_suite Tests/IntegrationTests/supabase-ecdsa --filter "claimsVerifies${alg}LocallyAgainstJWKS"
+done
