@@ -200,11 +200,7 @@ final class URLSessionTransportTests: Sendable {
       HTTPRequest(method: .put, url: url), body: try HTTPBody(fileURL: fileURL))
 
     #expect(head.status == 200)
-    // swift-corelibs-foundation keeps a file upload on the task, not on the `URLRequest` that
-    // the stub protocol observes, so the stub cannot see the body on Linux.
-    #if !canImport(FoundationNetworking)
-      #expect(seen.value == Data("file".utf8))
-    #endif
+    #expect(seen.value == Data("file".utf8))
     #expect(try await Data(collecting: try #require(body), upTo: 100) == Data("done".utf8))
   }
 
@@ -244,15 +240,92 @@ final class URLSessionTransportTests: Sendable {
       #expect(releasedBeforeRequestStarted.value == false)
     #endif
     #expect(seenContentLength.value == "6")
-    // Linux uploads the spooled file from the task, which the stub protocol cannot see.
-    #if !canImport(FoundationNetworking)
-      #expect(seenBody.value == Data("abcdef".utf8))
-    #endif
+    #expect(seenBody.value == Data("abcdef".utf8))
+  }
+
+  @Test
+  func smallFileAndStreamBodiesAreSentFromMemory() async throws {
+    let fileURL = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try Data("file".utf8).write(to: fileURL)
+    defer { try? FileManager.default.removeItem(at: fileURL) }
+    let stream = HTTPBody(
+      AsyncStream {
+        $0.yield(ArraySlice("abc".utf8)); $0.finish()
+      }, length: .known(3),
+      iterationBehavior: .single)
+
+    #expect(
+      try await URLSessionTransport.inMemoryBytes(of: HTTPBody(fileURL: fileURL))
+        == Data("file".utf8))
+    #expect(try await URLSessionTransport.inMemoryBytes(of: stream) == Data("abc".utf8))
+  }
+
+  @Test
+  func largeOrUnknownLengthBodiesAreNotSentFromMemory() async throws {
+    let fileURL = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    FileManager.default.createFile(atPath: fileURL.path, contents: nil)
+    defer { try? FileManager.default.removeItem(at: fileURL) }
+    let handle = try FileHandle(forWritingTo: fileURL)
+    try handle.truncate(atOffset: UInt64(URLSessionTransport.inMemoryUploadLimit) + 1)
+    try handle.close()
+    let unknown = HTTPBody(
+      AsyncStream {
+        $0.yield(ArraySlice("abc".utf8)); $0.finish()
+      }, length: .unknown,
+      iterationBehavior: .single)
+
+    #expect(try await URLSessionTransport.inMemoryBytes(of: HTTPBody(fileURL: fileURL)) == nil)
+    #expect(try await URLSessionTransport.inMemoryBytes(of: unknown) == nil)
+  }
+
+  @Test
+  func fileThatChangedSizeAfterTheBodyWasCreatedFails() async throws {
+    let fileURL = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try Data("file".utf8).write(to: fileURL)
+    defer { try? FileManager.default.removeItem(at: fileURL) }
+    let body = try HTTPBody(fileURL: fileURL)
+    try Data("longer file".utf8).write(to: fileURL)
+
+    let error = await #expect(throws: HTTPBodyLengthMismatchError.self) {
+      try await URLSessionTransport.inMemoryBytes(of: body)
+    }
+    #expect(error?.declared == 4)
+    #expect(error?.actual == 11)
+  }
+
+  @Test
+  func fileThatGrewPastTheLimitIsNotLoadedWhole() async throws {
+    let fileURL = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try Data("file".utf8).write(to: fileURL)
+    defer { try? FileManager.default.removeItem(at: fileURL) }
+    let body = try HTTPBody(fileURL: fileURL)
+    let handle = try FileHandle(forWritingTo: fileURL)
+    try handle.truncate(atOffset: UInt64(URLSessionTransport.inMemoryUploadLimit) * 2)
+    try handle.close()
+
+    let error = await #expect(throws: HTTPBodyLengthMismatchError.self) {
+      try await URLSessionTransport.inMemoryBytes(of: body)
+    }
+    #expect(error?.actual == URLSessionTransport.inMemoryUploadLimit + 1)
+  }
+
+  @Test
+  func streamShorterThanItsDeclaredLengthFails() async throws {
+    let stream = HTTPBody(
+      AsyncStream {
+        $0.yield(ArraySlice("abc".utf8)); $0.finish()
+      }, length: .known(6),
+      iterationBehavior: .single)
+
+    let error = await #expect(throws: HTTPBodyLengthMismatchError.self) {
+      try await URLSessionTransport.inMemoryBytes(of: stream)
+    }
+    #expect(error?.actual == 3)
   }
 
   #if canImport(FoundationNetworking)
     @Test
-    func spooledBodyShorterThanDeclaredLengthFailsBeforeUploadOnLinux() async throws {
+    func streamBodyShorterThanDeclaredLengthFailsBeforeUploadOnLinux() async throws {
       let started = LockIsolated(false)
       let transport = makeTransport(.post) { _ in started.setValue(true) }
       let chunks = AsyncStream<ArraySlice<UInt8>> {
