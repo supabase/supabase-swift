@@ -84,6 +84,22 @@ extension AuthClientTests {
     #expect(transport.jwksRequestCount() == 1)
   }
 
+  @Test(arguments: ECTestSigner.Curve.allCases)
+  func claimsVerifiesES384AndES512Locally(curve: ECTestSigner.Curve) async throws {
+    let signer = ECTestSigner(curve)
+    let jwt = try signer.sign(
+      payload: #"{"sub":"1234567890","exp":9999999999,"role":"authenticated"}"#)
+    try transport.stubJWKS(signer.jwk)
+
+    let sut = makeSUT()
+
+    let result = try await sut.claims(jwt: jwt)
+
+    #expect(result.subject == "1234567890")
+    #expect(result.header.alg == curve.alg)
+    #expect(transport.jwksRequestCount() == 1)
+  }
+
   @Test
   func claimsCachesJWKSAcrossCalls() async throws {
     let signer = ES256TestSigner()

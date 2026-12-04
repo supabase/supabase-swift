@@ -33,6 +33,61 @@ struct ES256TestSigner {
   }
 }
 
+struct ECTestSigner {
+  enum Curve: CaseIterable, CustomStringConvertible {
+    case p384, p521
+
+    var alg: String { self == .p384 ? "ES384" : "ES512" }
+    var crv: String { self == .p384 ? "P-384" : "P-521" }
+    var coordinateLength: Int { self == .p384 ? 48 : 66 }
+    var description: String { alg }
+  }
+
+  let curve: Curve
+  private let publicKeyX963: Data
+  private let signRaw: (Data) throws -> Data
+
+  init(_ curve: Curve) {
+    self.curve = curve
+    switch curve {
+    case .p384:
+      let key = P384.Signing.PrivateKey()
+      publicKeyX963 = key.publicKey.x963Representation
+      signRaw = { try key.signature(for: $0).rawRepresentation }
+    case .p521:
+      let key = P521.Signing.PrivateKey()
+      publicKeyX963 = key.publicKey.x963Representation
+      signRaw = { try key.signature(for: $0).rawRepresentation }
+    }
+  }
+
+  var header: String {
+    #"{"alg":"\#(curve.alg)","kid":"ec-test-kid","typ":"JWT"}"#
+  }
+
+  var jwk: JWK { jwk(alg: curve.alg, crv: curve.crv) }
+
+  func jwk(alg: String?, crv: String?) -> JWK {
+    let coordinates = publicKeyX963.dropFirst()
+    return JWK(
+      kty: "EC",
+      keyOps: ["verify"],
+      alg: alg,
+      kid: "ec-test-kid",
+      crv: crv,
+      x: Base64URL.encode(coordinates.prefix(curve.coordinateLength)),
+      y: Base64URL.encode(coordinates.suffix(curve.coordinateLength))
+    )
+  }
+
+  func sign(payload: String) throws -> String {
+    let headerB64 = Base64URL.encode(Data(header.utf8))
+    let payloadB64 = Base64URL.encode(Data(payload.utf8))
+    let signature = try signRaw(Data("\(headerB64).\(payloadB64)".utf8))
+    return "\(headerB64).\(payloadB64).\(Base64URL.encode(signature))"
+  }
+}
+
 struct Ed25519TestSigner {
   let privateKey = Curve25519.Signing.PrivateKey()
 
@@ -304,9 +359,120 @@ struct JWTVerifierTests {
     #expect(JWTVerifier.verify(decoded, with: jwk) == nil)
   }
 
+  @Test(arguments: ECTestSigner.Curve.allCases)
+  func ecValidSignatureVerifies(curve: ECTestSigner.Curve) throws {
+    let signer = ECTestSigner(curve)
+    let decoded = try #require(JWT.decode(try signer.sign(payload: payload)))
+
+    #expect(JWTVerifier.algorithm(for: signer.jwk)?.rawValue == curve.alg)
+    #expect(decoded.signature.count == curve.coordinateLength * 2)
+    #expect(JWTVerifier.verify(decoded, with: signer.jwk) == true)
+  }
+
+  @Test(arguments: ECTestSigner.Curve.allCases)
+  func ecBindsKeyWithoutAlgByCurve(curve: ECTestSigner.Curve) throws {
+    let signer = ECTestSigner(curve)
+    let jwk = signer.jwk(alg: nil, crv: curve.crv)
+    let decoded = try #require(JWT.decode(try signer.sign(payload: payload)))
+
+    #expect(JWTVerifier.algorithm(for: jwk)?.rawValue == curve.alg)
+    #expect(JWTVerifier.verify(decoded, with: jwk) == true)
+  }
+
+  @Test(arguments: ECTestSigner.Curve.allCases)
+  func ecTamperedPayloadFails(curve: ECTestSigner.Curve) throws {
+    let signer = ECTestSigner(curve)
+    let parts = try signer.sign(payload: payload).split(separator: ".")
+    let tamperedPayload = Base64URL.encode(Data(#"{"sub":"attacker","role":"service_role"}"#.utf8))
+    let decoded = try #require(JWT.decode("\(parts[0]).\(tamperedPayload).\(parts[2])"))
+
+    #expect(JWTVerifier.verify(decoded, with: signer.jwk) == false)
+  }
+
+  @Test(arguments: ECTestSigner.Curve.allCases)
+  func ecSignatureFromAnotherKeyFails(curve: ECTestSigner.Curve) throws {
+    let decoded = try #require(JWT.decode(try ECTestSigner(curve).sign(payload: payload)))
+
+    #expect(JWTVerifier.verify(decoded, with: ECTestSigner(curve).jwk) == false)
+  }
+
+  @Test(arguments: ECTestSigner.Curve.allCases)
+  func ecWrongLengthSignatureFails(curve: ECTestSigner.Curve) throws {
+    let signer = ECTestSigner(curve)
+    let parts = try signer.sign(payload: payload).split(separator: ".")
+    let signature = try #require(Base64URL.decode(String(parts[2])))
+    let truncated = Base64URL.encode(signature.dropLast())
+    let decoded = try #require(JWT.decode("\(parts[0]).\(parts[1]).\(truncated)"))
+
+    #expect(JWTVerifier.verify(decoded, with: signer.jwk) == false)
+  }
+
+  @Test
+  func es256SignatureDoesNotVerifyAgainstP384Key() throws {
+    let decoded = try #require(
+      JWT.decode(try ES256TestSigner().sign(header: header, payload: payload)))
+
+    #expect(JWTVerifier.verify(decoded, with: ECTestSigner(.p384).jwk) == false)
+  }
+
+  @Test(
+    arguments: [
+      (curve: .p384, alg: "ES512", crv: "P-384"),
+      (curve: .p384, alg: "ES256", crv: "P-384"),
+      (curve: .p384, alg: "ES384", crv: "P-521"),
+      (curve: .p521, alg: "ES384", crv: "P-521"),
+      (curve: .p521, alg: "ES512", crv: "P-512"),
+      (curve: .p521, alg: "ES512", crv: nil),
+    ] as [(curve: ECTestSigner.Curve, alg: String?, crv: String?)])
+  func ecAlgCurveMismatchTakesFallback(curve: ECTestSigner.Curve, alg: String?, crv: String?)
+    throws
+  {
+    let signer = ECTestSigner(curve)
+    let jwk = signer.jwk(alg: alg, crv: crv)
+    let decoded = try #require(JWT.decode(try signer.sign(payload: payload)))
+
+    #expect(JWTVerifier.algorithm(for: jwk) == nil)
+    #expect(JWTVerifier.verify(decoded, with: jwk) == nil)
+  }
+
+  @Test(arguments: ECTestSigner.Curve.allCases)
+  func ecWrongLengthCoordinatesFailClosed(curve: ECTestSigner.Curve) throws {
+    let signer = ECTestSigner(curve)
+    var jwk = signer.jwk
+    jwk.y = Base64URL.encode(Data(repeating: 0x01, count: curve.coordinateLength - 1))
+    let decoded = try #require(JWT.decode(try signer.sign(payload: payload)))
+
+    #expect(JWTVerifier.verify(decoded, with: jwk) == false)
+  }
+
+  @Test(arguments: ECTestSigner.Curve.allCases)
+  func ecOffCurvePointFailsClosed(curve: ECTestSigner.Curve) throws {
+    let zeros = Base64URL.encode(Data(repeating: 0x00, count: curve.coordinateLength))
+    let jwk = JWK(kty: "EC", alg: curve.alg, kid: "kid", crv: curve.crv, x: zeros, y: zeros)
+    let decoded = try #require(JWT.decode(try ECTestSigner(curve).sign(payload: payload)))
+
+    #expect(JWTVerifier.algorithm(for: jwk)?.rawValue == curve.alg)
+    #expect(curve == .p384 ? jwk.p384PublicKey == nil : jwk.p521PublicKey == nil)
+    #expect(JWTVerifier.verify(decoded, with: jwk) == false)
+  }
+
+  @Test
+  func ecPublicKeysAreBoundToTheirCurve() {
+    let p384 = ECTestSigner(.p384)
+    let p521 = ECTestSigner(.p521)
+
+    #expect(p384.jwk.p384PublicKey != nil)
+    #expect(p384.jwk.p521PublicKey == nil)
+    #expect(p384.jwk.p256PublicKey == nil)
+    #expect(p521.jwk.p521PublicKey != nil)
+    #expect(p521.jwk.p384PublicKey == nil)
+  }
+
   @Test
   func algorithmRawValue() {
     #expect(JWTVerifier.Algorithm(rawValue: "ES256") == .es256)
+    #expect(JWTVerifier.Algorithm(rawValue: "ES384") == .es384)
+    #expect(JWTVerifier.Algorithm(rawValue: "ES512") == .es512)
     #expect(JWTVerifier.Algorithm(rawValue: "RS256") == .rs256)
   }
 
