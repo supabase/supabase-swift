@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Writes a JWK Set for a local Auth server that signs access tokens with a fresh Ed25519 key.
 #
-#   scripts/gen-eddsa-signing-key.sh Tests/IntegrationTests/supabase-eddsa/supabase/signing_keys.json
+#   scripts/gen-eddsa-signing-key.sh Tests/IntegrationTests/supabase-variants/supabase/signing_keys.json
 #
 # The set holds two keys:
 # - An ES256 key with `key_ops: ["verify"]`, first. The CLI reads the first key to mint the local
@@ -10,7 +10,7 @@
 #   holds `sign`.
 #
 # `supabase gen signing-key` makes only ES256 and RS256 keys, so this script uses openssl. Run it
-# before `supabase start` in Tests/IntegrationTests/supabase-eddsa. The output is gitignored.
+# before `supabase start` (the eddsa variant's SETUP does). The output is gitignored.
 #
 # It needs an openssl with Ed25519 support (OpenSSL 1.1.1 or later, LibreSSL 3.7 or later). The
 # /usr/bin/openssl that macOS ships is an older LibreSSL, so the script falls back to Homebrew's

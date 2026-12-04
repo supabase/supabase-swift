@@ -2,8 +2,8 @@
 # Writes a JWK Set for a local Auth server that signs access tokens with a fresh ECDSA key on
 # P-384 (ES384) or P-521 (ES512).
 #
-#   scripts/gen-ecdsa-signing-key.sh ES384 Tests/IntegrationTests/supabase-ecdsa/supabase/signing_keys.json
-#   scripts/gen-ecdsa-signing-key.sh ES512 Tests/IntegrationTests/supabase-ecdsa/supabase/signing_keys.json
+#   scripts/gen-ecdsa-signing-key.sh ES384 Tests/IntegrationTests/supabase-variants/supabase/signing_keys.json
+#   scripts/gen-ecdsa-signing-key.sh ES512 Tests/IntegrationTests/supabase-variants/supabase/signing_keys.json
 #
 # The set holds two keys:
 # - An ES256 key with `key_ops: ["verify"]`, first. The CLI reads the first key to mint the local
@@ -12,7 +12,7 @@
 #   `key_ops` holds `sign`.
 #
 # `supabase gen signing-key` makes only ES256 and RS256 keys, so this script uses openssl. Run it
-# before `supabase start` in Tests/IntegrationTests/supabase-ecdsa. The output is gitignored.
+# before `supabase start` (the es384 and es512 variants' SETUP does). The output is gitignored.
 set -euo pipefail
 
 alg="${1:?usage: gen-ecdsa-signing-key.sh <ES384|ES512> <output path>}"

@@ -282,8 +282,8 @@ It needs Supabase CLI v2.119.0 or later (v2.121.0 or later to change ports on a 
   supabase stop --stack test
   ```
 - **Dynamic ports.** The CLI uses a port in `config.toml` exactly as written, so this
-  repository's integration projects (`Tests/IntegrationTests/supabase`,
-  `supabase-secure-email-change`, `supabase-eddsa`, and `supabase-ecdsa`) set none. The native stack picks stable ports from 20000–32767
+  repository's integration projects (`Tests/IntegrationTests/supabase` and
+  `supabase-variants`) set none. The native stack picks stable ports from 20000–32767
   for each project, so worktrees do not conflict. Do not add a `port` key back. The `Examples`
   apps still have fixed ports (their `Supabase.swift` files use `54321`), so run one of them at a
   time.
@@ -298,10 +298,8 @@ It needs Supabase CLI v2.119.0 or later (v2.121.0 or later to change ports on a 
   export $(scripts/stack-env.sh Tests/IntegrationTests)
   ```
 
-  `./scripts/test-integration.sh` and CI do this for you. Run it again for
-  `supabase-secure-email-change`, `supabase-eddsa`, and `supabase-ecdsa`, which are different projects with
-  different ports. For a
-  project started with `--stack <name>`, pass the name as a second argument:
+  `./scripts/test-integration.sh` and CI do this for you. Run it again for each variant, which is
+  a different stack with different ports. For a project started with `--stack <name>`, pass the name as a second argument:
   `scripts/stack-env.sh Tests/IntegrationTests <name>`. The script is for the experimental stack
   only; skip it on the Docker stack.
 - **Manage projects.** `supabase stack list` shows every local project on the machine.
@@ -335,14 +333,14 @@ cd Tests/IntegrationTests
 supabase start --runtime native --eager
 cd ../..
 export $(scripts/stack-env.sh Tests/IntegrationTests)
-swift test "${SWIFT_FLAGS[@]}" --filter IntegrationTests --skip verifyOTPForSecureEmailChange \
-  --skip claimsVerifiesEdDSALocallyAgainstJWKS --skip claimsVerifiesES384LocallyAgainstJWKS \
-  --skip claimsVerifiesES512LocallyAgainstJWKS --no-parallel
+swift test "${SWIFT_FLAGS[@]}" --filter IntegrationTests --no-parallel
 cd Tests/IntegrationTests
 supabase stop
 ```
 
-`./scripts/test-integration.sh` runs these steps for you. On macOS, run
+`./scripts/test-integration.sh` runs these steps for you, then every
+[variant](#integration-test-variants). `./scripts/test-integration.sh main` runs the main suite
+only. On macOS, run
 `export $(scripts/stack-env.sh Tests/IntegrationTests)` after each `supabase start` (see "Running
 several local projects"), because the native stack picks its own ports.
 
@@ -356,63 +354,62 @@ each call instead. To run the full tests on macOS, start the Docker stack (unset
 `SUPABASE_EXPERIMENTAL_STACK` and drop `--runtime native --eager`) and run the script after
 `supabase start`.
 
-`verifyOTPForSecureEmailChange` needs `auth.email.enable_confirmations = true` to reach GoTrue's
-secure-email-change "single confirmation" response, which every other integration test relies on
-being `false` (so `signUp`/`signIn` resolve without confirming an email). It runs against a
-second, minimal project instead of forking that setting for the whole suite:
+### Integration test variants
 
-```bash
-cd Tests/IntegrationTests/supabase-secure-email-change
-supabase start --runtime native --eager
-cd ../../..
-export $(scripts/stack-env.sh Tests/IntegrationTests/supabase-secure-email-change)
-swift test "${SWIFT_FLAGS[@]}" --filter verifyOTPForSecureEmailChange --no-parallel
-cd Tests/IntegrationTests/supabase-secure-email-change
-supabase stop
-```
+Some tests need an Auth setting that the main project cannot have, because the rest of the suite
+relies on its value there. Each such setting is a variant: one run of those tests against
+`Tests/IntegrationTests/supabase-variants`, a minimal Auth-only project.
 
-`claimsVerifiesEdDSALocallyAgainstJWKS` needs an Auth server that signs access tokens with an
-Ed25519 (EdDSA) key, while every other integration test relies on the CLI's default ES256 key. It
-runs against a third, minimal project. `supabase gen signing-key` makes only ES256 and RS256 keys,
-so `scripts/gen-eddsa-signing-key.sh` writes the key set with openssl before each start. It needs
-an openssl with Ed25519 support. The `/usr/bin/openssl` that macOS ships is an older LibreSSL
-without it, so on macOS install OpenSSL 3 with `brew install openssl@3`. The script finds
-Homebrew's OpenSSL on its own; set `OPENSSL` to use another binary.
+A variant is one file, `Tests/IntegrationTests/supabase-variants/<name>.env`. The script reads
+it with `source` and uses these keys:
 
-```bash
-./scripts/gen-eddsa-signing-key.sh Tests/IntegrationTests/supabase-eddsa/supabase/signing_keys.json
-cd Tests/IntegrationTests/supabase-eddsa
-supabase start --runtime native --eager
-cd ../../..
-export $(scripts/stack-env.sh Tests/IntegrationTests/supabase-eddsa)
-swift test "${SWIFT_FLAGS[@]}" --filter claimsVerifiesEdDSALocallyAgainstJWKS --no-parallel
-cd Tests/IntegrationTests/supabase-eddsa
-supabase stop
-```
+- `FILTER`: the `swift test --filter` for the variant's tests.
+- `SETUP` (optional): a command to run from the repository root before `supabase start`.
+  `$VARIANT_SUPABASE_DIR` holds the path of `supabase-variants/supabase`.
+- `SUPABASE_*`: overrides of `supabase-variants/supabase/config.toml`. The CLI reads
+  `SUPABASE_` plus the key path in capitals as an override of that key, on the Docker stack and
+  the native stack, for example `SUPABASE_AUTH_EMAIL_ENABLE_CONFIRMATIONS` for
+  `auth.email.enable_confirmations`.
 
-The local CLI accepts only HS256, RS256, and ES256 tokens at Auth's own endpoints, so on this
-project Auth rejects its own EdDSA access tokens (for example on `GET /user`). The test checks
-only what the client verifies on the device.
+The variant's tests carry the `.variant("<name>")` trait
+(`Tests/IntegrationTests/IntegrationTestVariant.swift`). It enables a test only when
+`INTEGRATION_TEST_VARIANT` is `<name>`, so the main run skips the test with no `--skip` flag.
 
-`claimsVerifiesES384LocallyAgainstJWKS` and `claimsVerifiesES512LocallyAgainstJWKS` need an Auth
-server that signs access tokens with a P-384 or a P-521 key. They run against a fourth, minimal
-project, `supabase-ecdsa`, which starts once per algorithm with a fresh key set from
-`scripts/gen-ecdsa-signing-key.sh`. The macOS openssl works for these curves. Auth signs ES384
-only from the release that includes supabase/auth#2989; on an older Auth image the ES384 test
-fails at sign-up with "error generating jwt token".
+| Variant | Tests | What differs |
+|---|---|---|
+| `secure-email-change` | `verifyOTPForSecureEmailChange` | Email confirmations on, for GoTrue's secure-email-change "single confirmation" response |
+| `eddsa` | `claimsVerifiesEdDSALocallyAgainstJWKS` | Auth signs with an Ed25519 key |
+| `es512` | `claimsVerifiesES512LocallyAgainstJWKS` | Auth signs with a P-521 key |
+| `es384` | `claimsVerifiesES384LocallyAgainstJWKS` | Auth signs with a P-384 key |
 
-```bash
-./scripts/gen-ecdsa-signing-key.sh ES512 Tests/IntegrationTests/supabase-ecdsa/supabase/signing_keys.json
-cd Tests/IntegrationTests/supabase-ecdsa
-supabase start --runtime native --eager
-cd ../../..
-export $(scripts/stack-env.sh Tests/IntegrationTests/supabase-ecdsa)
-swift test "${SWIFT_FLAGS[@]}" --filter claimsVerifiesES512LocallyAgainstJWKS --no-parallel
-cd Tests/IntegrationTests/supabase-ecdsa
-supabase stop
-```
+To add a variant:
 
-For ES384, run the same steps with `ES384` and `claimsVerifiesES384LocallyAgainstJWKS`.
+1. Add `supabase-variants/<name>.env` with a comment that says why the main project cannot have
+   the setting, `FILTER`, and the overrides.
+2. Add `.variant("<name>")` to its tests.
+
+`./scripts/test-integration.sh` and CI pick up the new file. Do not add a new Supabase project,
+CI step, or `--skip` flag. A variant that needs more than Auth settings (a schema, a seed, or
+another service) does not fit this project; discuss it first.
+
+To run variants alone, name them: `./scripts/test-integration.sh es512 eddsa`. The script runs
+every variant even after an earlier run fails, prints a summary, and exits non-zero if any run
+failed. On the native stack each variant is its own stack (`--stack variant-<name>`), so
+`supabase stack list` shows it. The Docker stack runs the variants one after another on one stack.
+
+Notes on the current variants:
+
+- `supabase gen signing-key` makes only ES256 and RS256 keys, so `scripts/gen-eddsa-signing-key.sh`
+  and `scripts/gen-ecdsa-signing-key.sh` write the key sets with openssl. Each set holds an ES256
+  `verify` key first, because the CLI mints the local API keys from the first key.
+- The EdDSA script needs an openssl with Ed25519 support. The `/usr/bin/openssl` that macOS ships
+  is an older LibreSSL without it, so on macOS install OpenSSL 3 with `brew install openssl@3`.
+  The script finds Homebrew's OpenSSL on its own; set `OPENSSL` to use another binary.
+- The local CLI accepts only HS256, RS256, and ES256 tokens at Auth's own endpoints, so in the
+  signing-key variants Auth rejects its own access tokens (for example on `GET /user`). The tests
+  check only what the client verifies on the device.
+- Auth signs ES384 only from the release that includes supabase/auth#2989. On an older Auth image
+  the `es384` variant fails at sign-up with "error generating jwt token".
 
 ## CI/CD
 
