@@ -39,6 +39,8 @@ public struct M {
   ) {}
   public var timeout: TimeInterval?
   public var headers: [String: String] = [:]
+  public typealias Wait = TimeInterval
+  public var accessToken: (@Sendable () async throws(ProbeError) -> String?)?
 }
 SWIFT
 
@@ -47,6 +49,8 @@ cat > "$TMP/Sources/Probe/Clean.swift" <<'SWIFT'
 /// Unlike NSLock, this type keeps its state in LockIsolated.
 public struct Clean {
   public let note = "NSLock"
+  public typealias Span = Duration
+  public var fetch: (@Sendable () async throws -> String?)?
   public var start: Date = Date(timeIntervalSince1970: TimeInterval(0))
   public var deadline: Date = Date(
     timeIntervalSince1970: TimeInterval(0)
@@ -82,7 +86,7 @@ done
 # "line rule": each planted declaration in Multiline.swift and a rule that must report it.
 for expected in "2 no_string_dictionary_headers" "2 no_public_time_interval" \
   "2 untyped_public_throws" "6 no_public_time_interval" "10 no_public_time_interval" \
-  "11 no_string_dictionary_headers"; do
+  "11 no_string_dictionary_headers" "12 no_public_time_interval" "13 untyped_public_throws"; do
   read -r line rule <<<"$expected"
   if ! grep -q "Multiline.swift:$line:.*($rule)" <<<"$OUT"; then
     echo "custom rule '$rule' did not fire on Multiline.swift line $line" >&2
