@@ -9,7 +9,7 @@ See [DEVELOPMENT.md](DEVELOPMENT.md) to set up, build, and test, and [CODE_STYLE
 PR titles are [Conventional Commits](https://www.conventionalcommits.org/); the
 `conventional-commits.yml` workflow checks them, and release-please bumps the version from them. The `!`/`BREAKING CHANGE:` marker is the same one release-please and the API stability check key
 off to bump majors and flag reviewers. Every commit carrying it also requires an entry in the
-major-version migration guide (`V<N>_MIGRATION.md` and `docs/migrations/v<N>/`) — see the writing-migration-guides skill for the format.
+major-version migration guide (`V<N>_MIGRATION.md` and `docs/migrations/v<N>/`). Follow the format of the entries already there.
 
 ## Principles and Specs
 

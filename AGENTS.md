@@ -18,16 +18,5 @@ The Supabase SDK for Swift (Auth, PostgREST, Realtime, Storage, Functions). It m
 - Add a test for each behavior you change.
 - Give each new public symbol a `///` summary. A public `throws` function also gets a `- Throws:`
   line.
-- A commit title is a Conventional Commit. A breaking change (`!`) also needs an entry in the
-  migration guide (see the `writing-migration-guides` skill).
-
-## Read when it applies
-
-- [CODE_STYLE.md](CODE_STYLE.md): before you add or change public API.
-- [ARCHITECTURE.md](ARCHITECTURE.md): before you add a module, a dependency, or a cross-module type,
-  or touch the HTTP layer, concurrency, or logging.
-- [CONTRIBUTING.md](CONTRIBUTING.md): `sdk-compliance.yaml` and v2 hotfixes.
-- [DEVELOPMENT.md](DEVELOPMENT.md): integration tests, the local stack, Android, mutation testing.
-- [tools/supabase-typegen/README.md](tools/supabase-typegen/README.md): before you touch the
-  generator, the `@Table` macros, or an integration migration.
-- [RELEASE.md](RELEASE.md): before you touch versions, `CHANGELOG.md`, or release workflows.
+- A commit title is a Conventional Commit. A breaking change (`!`) also needs an entry in
+  `V<N>_MIGRATION.md` and `docs/migrations/v<N>/<Module>.md`.
