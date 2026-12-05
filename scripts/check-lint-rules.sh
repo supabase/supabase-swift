@@ -41,11 +41,16 @@ cat > "$TMP/Sources/Probe/Clean.swift" <<'SWIFT'
 /// Unlike NSLock, this type keeps its state in LockIsolated.
 public struct Clean {
   public let note = "NSLock"
+  public var deadline: Date = Date(
+    timeIntervalSince1970: TimeInterval(0)
+  )
+  public var ready: Bool { local(
+    wait: TimeInterval(1)) }
   public init(
     headers: HTTPFields,
     wait: Duration
   ) throws {}
-  func local(wait: TimeInterval) {}
+  func local(wait: TimeInterval) -> Bool { true }
 }
 SWIFT
 
