@@ -88,13 +88,13 @@ custom_rules:
     severity: error
   no_string_dictionary_headers:
     name: "HTTPFields for headers"
-    regex: '\bpublic\b[^\n]*\bheaders\??\s*:\s*\[String\s*:\s*String\]|\bpublic\b[^\n(={]*\([^)]*\bheaders\??\s*:\s*\[String\s*:\s*String\]'
+    regex: '\b(public|open)\b[^\n={]*\b(var|let)\s+headers\s*:\s*\[String\s*:\s*String\]|\b(public|open)\b[^\n={]*\b(func|init|subscript)\b[^\n(]*\([^)]*\bheaders\??\s*:\s*\[String\s*:\s*String\]'
     included: '(?<!supabase-typegen)/Sources/'
     message: "Public header APIs use HTTPFields and HTTPField.Name, never [String: String]."
     severity: error
   no_public_time_interval:
     name: "Duration or Date, not TimeInterval"
-    regex: '\b(public|open)\b[^\n]*\bTimeInterval\b|\b(public|open)\b[^\n(={]*\([^)]*\bTimeInterval\b'
+    regex: '\b(public|open)\b[^\n={]*\b(var|let)\s+\w+\s*:[^\n={]*\bTimeInterval\b|\b(public|open)\b[^\n={]*\b(func|init|subscript)\b[^\n(]*\([^)]*(\)[^\n{]*)?\bTimeInterval\b|\b(public|open)\b[^\n={]*\b(func|init|subscript)\b[^\n{]*\bTimeInterval\b'
     included: '(?<!supabase-typegen)/Sources/'
     message: "Spans are Duration and points in time are Date in public API; never TimeInterval."
     severity: error
@@ -106,7 +106,7 @@ custom_rules:
     severity: error
   untyped_public_throws:
     name: "Untyped throws in public API"
-    regex: '\bpublic\b[^\n]*\bthrows\s*\(|\bpublic\b[^\n(={]*\([^)]*\)[^\n{]*\bthrows\s*\('
+    regex: '\b(public|open)\b[^\n={]*\b(func|init|subscript)\b[^\n(]*\([^)]*\)[^\n{]*\bthrows\s*\(|\b(public|open)\b[^\n={]*\b(func|init|subscript)\b[^\n{]*\bthrows\s*\(|\b(public|open)\b[^\n={]*\b(var|let)\s+[^\n]*\{\s*get\s+(async\s+)?throws\s*\('
     included: '(?<!supabase-typegen)/Sources/'
     message: "Public API uses untyped throws."
     severity: error

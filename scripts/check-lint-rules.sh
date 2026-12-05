@@ -33,6 +33,12 @@ public struct M {
     headers: [String: String],
     wait: TimeInterval
   ) throws(ProbeError) {}
+  public static func += (
+    lhs: inout M,
+    rhs: TimeInterval
+  ) {}
+  public var timeout: TimeInterval?
+  public var headers: [String: String] = [:]
 }
 SWIFT
 
@@ -41,6 +47,7 @@ cat > "$TMP/Sources/Probe/Clean.swift" <<'SWIFT'
 /// Unlike NSLock, this type keeps its state in LockIsolated.
 public struct Clean {
   public let note = "NSLock"
+  public var start: Date = Date(timeIntervalSince1970: TimeInterval(0))
   public var deadline: Date = Date(
     timeIntervalSince1970: TimeInterval(0)
   )
@@ -72,9 +79,13 @@ for rule in $RULES; do
     missing=1
   fi
 done
-for rule in no_string_dictionary_headers no_public_time_interval untyped_public_throws; do
-  if ! grep -q "Multiline.swift:.*($rule)" <<<"$OUT"; then
-    echo "custom rule '$rule' did not fire on a declaration that spans lines" >&2
+# "line rule": each planted declaration in Multiline.swift and a rule that must report it.
+for expected in "2 no_string_dictionary_headers" "2 no_public_time_interval" \
+  "2 untyped_public_throws" "6 no_public_time_interval" "10 no_public_time_interval" \
+  "11 no_string_dictionary_headers"; do
+  read -r line rule <<<"$expected"
+  if ! grep -q "Multiline.swift:$line:.*($rule)" <<<"$OUT"; then
+    echo "custom rule '$rule' did not fire on Multiline.swift line $line" >&2
     missing=1
   fi
 done
