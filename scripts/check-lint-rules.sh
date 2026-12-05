@@ -26,6 +26,29 @@ let lock = NSLock()
 @_spi(Internal) public func hidden() {}
 SWIFT
 
+# Declarations that span lines, as format.sh lays out long parameter lists.
+cat > "$TMP/Sources/Probe/Multiline.swift" <<'SWIFT'
+public struct M {
+  public init(
+    headers: [String: String],
+    wait: TimeInterval
+  ) throws(ProbeError) {}
+}
+SWIFT
+
+# Valid code that names the banned types only in comments, strings, or internal API.
+cat > "$TMP/Sources/Probe/Clean.swift" <<'SWIFT'
+/// Unlike NSLock, this type keeps its state in LockIsolated.
+public struct Clean {
+  public let note = "NSLock"
+  public init(
+    headers: HTTPFields,
+    wait: Duration
+  ) throws {}
+  func local(wait: TimeInterval) {}
+}
+SWIFT
+
 cat > "$TMP/Tests/ProbeTests/ProbeTests.swift" <<'SWIFT'
 import XCTest
 @Suite struct ProbeTests {
@@ -44,5 +67,15 @@ for rule in $RULES; do
     missing=1
   fi
 done
+for rule in no_string_dictionary_headers no_public_time_interval untyped_public_throws; do
+  if ! grep -q "Multiline.swift:.*($rule)" <<<"$OUT"; then
+    echo "custom rule '$rule' did not fire on a declaration that spans lines" >&2
+    missing=1
+  fi
+done
+if grep "Clean.swift:" <<<"$OUT" >&2; then
+  echo "custom rules fired on valid code in Clean.swift" >&2
+  missing=1
+fi
 [ "$missing" -eq 0 ] && echo "All $(wc -w <<<"$RULES" | tr -d ' ') custom SwiftLint rules fire."
 exit "$missing"

@@ -8,8 +8,12 @@ import Testing
 @Suite
 struct PersistedSessionFieldParityTests {
   /// Maps a public name to the name the stored shape keeps it under, when the two differ.
+  /// Two public fields that map to one stored name would hide a field that is not stored.
   static func labels(_ value: Any, storedAs: [String: String] = [:]) -> Set<String> {
-    Set(Mirror(reflecting: value).children.compactMap(\.label).map { storedAs[$0] ?? $0 })
+    let mapped = Mirror(reflecting: value).children.compactMap(\.label).map { storedAs[$0] ?? $0 }
+    let labels = Set(mapped)
+    #expect(labels.count == mapped.count, "Public fields share a stored name: \(mapped.sorted())")
+    return labels
   }
 
   static let identity = UserIdentity(

@@ -13,5 +13,5 @@ swiftlint lint --strict --quiet
 ./scripts/check-lint-rules.sh
 ./scripts/check-doc-snippets.sh
 ./scripts/check-docc-curation.sh
-if [ -d tools/node/node_modules ]; then ./scripts/spell-check.sh; else echo "Skipping spell check: run npm ci --prefix tools/node." >&2; fi
+./scripts/spell-check.sh
 ./scripts/check-compliance.sh
