@@ -41,6 +41,11 @@ public struct M {
   public var headers: [String: String] = [:]
   public typealias Wait = TimeInterval
   public var accessToken: (@Sendable () async throws(ProbeError) -> String?)?
+  public func request(
+    completion: @escaping ((Int) -> Void),
+    headers: [String: String],
+    wait: TimeInterval
+  ) throws(ProbeError) {}
 }
 SWIFT
 
@@ -51,6 +56,11 @@ public struct Clean {
   public let note = "NSLock"
   public typealias Span = Duration
   public var fetch: (@Sendable () async throws -> String?)?
+  public func send(
+    completion: @escaping ((Int) -> Void),
+    headers: HTTPFields,
+    wait: Duration
+  ) throws {}
   public var start: Date = Date(timeIntervalSince1970: TimeInterval(0))
   public var deadline: Date = Date(
     timeIntervalSince1970: TimeInterval(0)
@@ -86,7 +96,8 @@ done
 # "line rule": each planted declaration in Multiline.swift and a rule that must report it.
 for expected in "2 no_string_dictionary_headers" "2 no_public_time_interval" \
   "2 untyped_public_throws" "6 no_public_time_interval" "10 no_public_time_interval" \
-  "11 no_string_dictionary_headers" "12 no_public_time_interval" "13 untyped_public_throws"; do
+  "11 no_string_dictionary_headers" "12 no_public_time_interval" "13 untyped_public_throws" \
+  "14 no_string_dictionary_headers" "14 no_public_time_interval" "14 untyped_public_throws"; do
   read -r line rule <<<"$expected"
   if ! grep -q "Multiline.swift:$line:.*($rule)" <<<"$OUT"; then
     echo "custom rule '$rule' did not fire on Multiline.swift line $line" >&2
