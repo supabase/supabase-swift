@@ -679,6 +679,8 @@ jobs:
           echo "SwiftLint $INSTALLED"
       - name: Run SwiftLint
         run: swiftlint lint --strict
+      - name: Check that every custom SwiftLint rule fires
+        run: ./scripts/check-lint-rules.sh
 
   ci-success:
     name: CI Success

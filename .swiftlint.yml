@@ -50,3 +50,82 @@ disabled_rules:
   - trailing_comma
   - type_body_length
   - type_name
+
+# Project conventions that used to live only as prose in CODE_STYLE.md. Each rule matches zero
+# lines today, so a hit is a new violation.
+custom_rules:
+  swift_testing_only:
+    name: "Swift Testing only"
+    regex: '^\s*(@testable\s+)?import\s+XCTest\b|\bXCTestCase\b'
+    included: '(?<!supabase-typegen)/Tests/'
+    message: "Use Swift Testing (@Suite, @Test, #expect), not XCTest."
+    severity: error
+  no_test_prefix:
+    name: "No test prefix"
+    regex: '@Test\b[^\n]*\n(\s*@[^\n]*\n)*\s*((public|internal|private|fileprivate|static|nonisolated|mutating)\s+)*func\s+test[A-Z]'
+    included: '(?<!supabase-typegen)/Tests/'
+    message: "@Test already marks a test; drop the `test` prefix from the function name."
+    severity: error
+  acronym_case:
+    name: "Uniform acronym case"
+    regex: '\b(?!(source)?[vV]ersionId\b|bucketId\b|rawId\b|traceId\b|spanId\b|rpId\b)[a-z][A-Za-z0-9]*(Id|Url|Uri)\b'
+    match_kinds: [identifier]
+    included: '(?<!supabase-typegen)/Sources/'
+    message: "Write acronyms in uniform case: ID, URL, URI (userID, redirectURL). Map the wire key in CodingKeys."
+    severity: error
+  no_key_coding_strategy:
+    name: "No key coding strategy"
+    regex: 'key(De|En)codingStrategy\s*=\s*\.(convert|useDefault)'
+    match_kinds: [identifier, keyword, typeidentifier]
+    included: '(?<!supabase-typegen)/Sources/'
+    message: "Map wire keys with explicit CodingKeys; a key strategy fights acronym names and drops fields."
+    severity: error
+  no_config_suffix:
+    name: "Configuration, not Config"
+    regex: '\bpublic\s+(final\s+)?(struct|class|enum|actor)\s+\w*Config\b'
+    included: '(?<!supabase-typegen)/Sources/'
+    message: "Client setup types end in Configuration; per-call settings end in Options. Never Config."
+    severity: error
+  no_string_dictionary_headers:
+    name: "HTTPFields for headers"
+    regex: '\b(public|open)\b[^\n={]*\b(var|let)\s+headers\s*:\s*\[String\s*:\s*String\]|\b(public|open)\b[^\n={]*\b(func|init|subscript)\b[^\n(]*\((?:[^(){}]|\((?:[^(){}]|\([^(){}]*\))*\))*\bheaders\??\s*:\s*\[String\s*:\s*String\]'
+    included: '(?<!supabase-typegen)/Sources/'
+    message: "Public header APIs use HTTPFields and HTTPField.Name, never [String: String]."
+    severity: error
+  no_public_time_interval:
+    name: "Duration or Date, not TimeInterval"
+    regex: '\b(public|open)\b[^\n={]*\b(var|let)\s+\w+\s*:[^\n={]*\bTimeInterval\b|\b(public|open)\b[^\n={]*\b(func|init|subscript)\b[^\n(]*\((?:[^(){}]|\((?:[^(){}]|\([^(){}]*\))*\))*(\)[^\n{]*)?\bTimeInterval\b|\b(public|open)\b[^\n={]*\b(func|init|subscript)\b[^\n{]*\bTimeInterval\b|\b(public|open)\b[^\n={]*\btypealias\s+\w+\s*=[^\n{]*\bTimeInterval\b'
+    included: '(?<!supabase-typegen)/Sources/'
+    message: "Spans are Duration and points in time are Date in public API; never TimeInterval."
+    severity: error
+  no_public_is_retryable:
+    name: "Retry classification is internal"
+    regex: '\bpublic\b[^\n]*\bisRetryable\b'
+    included: '(?<!supabase-typegen)/Sources/'
+    message: "Retry decisions belong to the SDK: keep isRetryable at package access."
+    severity: error
+  untyped_public_throws:
+    name: "Untyped throws in public API"
+    regex: '\b(public|open)\b[^\n={]*\b(func|init|subscript)\b[^\n(]*\((?:[^(){}]|\((?:[^(){}]|\([^(){}]*\))*\))*\)[^\n{]*\bthrows\s*\(|\b(public|open)\b[^\n={]*\b(func|init|subscript)\b[^\n{]*\bthrows\s*\(|\b(public|open)\b[^\n={]*\b(var|let)\s+[^\n]*\{\s*get\s+(async\s+)?throws\s*\(|\b(public|open)\b[^\n={]*\b(var|let)\s+\w+\s*:[^\n={]*\bthrows\s*\('
+    included: '(?<!supabase-typegen)/Sources/'
+    message: "Public API uses untyped throws."
+    severity: error
+  errors_not_equatable:
+    name: "Errors are not Equatable"
+    regex: '\bpublic\s+struct\s+\w+Error\s*:[^{]*\bEquatable\b'
+    included: '(?<!supabase-typegen)/Sources/'
+    message: "Module errors are not Equatable; match on kind and code instead."
+    severity: error
+  no_locks_or_combine:
+    name: "LockIsolated or an actor"
+    regex: '\bNSLock\b|\bNSRecursiveLock\b|\bMutex\s*<|^\s*import\s+Combine\b'
+    excluded_match_kinds: [comment, doccomment, string]
+    included: '(?<!supabase-typegen)/Sources/(?!TestHelpers/)'
+    message: "Put mutable state behind LockIsolated or an internal actor. Do not add NSLock, Mutex, or Combine."
+    severity: error
+  spi_names:
+    name: "Known SPI names"
+    regex: '@_spi\((?!Experimental\)|Testing\))'
+    included: '(?<!supabase-typegen)/Sources/'
+    message: "Use @_spi(Experimental) for unstable API, or @_spi(Testing) for a test hook such as clock."
+    severity: error

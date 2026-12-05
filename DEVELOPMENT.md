@@ -31,32 +31,25 @@ PLATFORM=MACOS ./scripts/xcodebuild.sh
 
 ### macOS test flags
 
-On macOS, every SwiftPM command that compiles the tests needs these flags: `swift test` and
-`swift build --build-tests`. Define them once per shell:
-
-```bash
-SWIFT_FLAGS=(--triple "$(uname -m)-apple-macosx14.0" -Xswiftc -Xfrontend -Xswiftc -enable-cross-import-overlays)
-swift test "${SWIFT_FLAGS[@]}"
-```
+On macOS, every SwiftPM command that compiles the tests needs extra flags. `./scripts/swift-test.sh`
+adds them: it runs `swift test`, or `swift build --build-tests` with `--build-only`. To run
+SwiftPM yourself, copy the flags from that script.
 
 - Why: swift-snapshot-testing 1.19+ records Swift Testing attachments through cross-import
   overlays (`_Testing_Foundation`, `_Testing_AppKit`). Xcode turns them on; SwiftPM does not, so
   `SnapshotTesting` fails to compile with "requires that 'Data' conform to 'Attachable'". The
   overlays need macOS 14, hence the triple. Upstream:
   [pointfreeco/swift-snapshot-testing#1085](https://github.com/pointfreeco/swift-snapshot-testing/issues/1085).
-- Keep `SWIFT_FLAGS` an array and expand it as `"${SWIFT_FLAGS[@]}"`. zsh, the macOS default
-  shell, does not split a plain string, so `swift test $SWIFT_FLAGS` fails with "Unknown option".
-- Linux, plain `swift build`, and Xcode (`./scripts/xcodebuild.sh`) need no flags. On Linux, set
-  `SWIFT_FLAGS=()`: an empty array expands to nothing, so the commands below work unchanged. Library code never imports Swift Testing, so this affects only test builds, not
-  apps that use the SDK.
+- Linux, plain `swift build`, and Xcode (`./scripts/xcodebuild.sh`) need no flags; the script adds
+  none on Linux. Library code never imports Swift Testing, so the flags affect only test builds.
 
 ```bash
 # Run all tests via Swift Package Manager
-swift test "${SWIFT_FLAGS[@]}"
+./scripts/swift-test.sh
 
 # Run tests for a specific module
-swift test "${SWIFT_FLAGS[@]}" --filter AuthTests
-swift test "${SWIFT_FLAGS[@]}" --filter StorageTests
+./scripts/swift-test.sh --filter AuthTests
+./scripts/swift-test.sh --filter StorageTests
 
 # Run tests via Xcode
 PLATFORM=IOS XCODEBUILD_ARGUMENT=test ./scripts/xcodebuild.sh
@@ -330,12 +323,11 @@ Docker stack on macOS, drop the experimental-stack variable, every flag, and the
 ```bash
 export INTEGRATION_TESTS=1  # the suites skip themselves without it
 export SUPABASE_EXPERIMENTAL_STACK=1
-SWIFT_FLAGS=(--triple "$(uname -m)-apple-macosx14.0" -Xswiftc -Xfrontend -Xswiftc -enable-cross-import-overlays)
 cd Tests/IntegrationTests
 supabase start --runtime native --eager
 cd ../..
 export $(scripts/stack-env.sh Tests/IntegrationTests)
-swift test "${SWIFT_FLAGS[@]}" --filter IntegrationTests --skip verifyOTPForSecureEmailChange \
+./scripts/swift-test.sh --filter IntegrationTests --skip verifyOTPForSecureEmailChange \
   --skip claimsVerifiesEdDSALocallyAgainstJWKS --no-parallel
 cd Tests/IntegrationTests
 supabase stop
@@ -365,7 +357,7 @@ cd Tests/IntegrationTests/supabase-secure-email-change
 supabase start --runtime native --eager
 cd ../../..
 export $(scripts/stack-env.sh Tests/IntegrationTests/supabase-secure-email-change)
-swift test "${SWIFT_FLAGS[@]}" --filter verifyOTPForSecureEmailChange --no-parallel
+./scripts/swift-test.sh --filter verifyOTPForSecureEmailChange --no-parallel
 cd Tests/IntegrationTests/supabase-secure-email-change
 supabase stop
 ```
@@ -384,7 +376,7 @@ cd Tests/IntegrationTests/supabase-eddsa
 supabase start --runtime native --eager
 cd ../../..
 export $(scripts/stack-env.sh Tests/IntegrationTests/supabase-eddsa)
-swift test "${SWIFT_FLAGS[@]}" --filter claimsVerifiesEdDSALocallyAgainstJWKS --no-parallel
+./scripts/swift-test.sh --filter claimsVerifiesEdDSALocallyAgainstJWKS --no-parallel
 cd Tests/IntegrationTests/supabase-eddsa
 supabase stop
 ```
