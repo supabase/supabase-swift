@@ -61,6 +61,13 @@ public struct Clean {
     headers: HTTPFields,
     wait: Duration
   ) throws {}
+  public func request(
+    completion: () -> Void = {
+      let headers: [String: String] = [:]
+      let wait: TimeInterval = 0
+      _ = (headers, wait)
+    }
+  ) {}
   public var start: Date = Date(timeIntervalSince1970: TimeInterval(0))
   public var deadline: Date = Date(
     timeIntervalSince1970: TimeInterval(0)
