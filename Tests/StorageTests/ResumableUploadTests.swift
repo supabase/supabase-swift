@@ -725,6 +725,24 @@ struct ResumableUploadTests {
     #expect(try store.records().count == 1)
   }
 
+  /// A retry wait that wakes up past the timeout, for example after the app was suspended,
+  /// sends no further request.
+  @Test
+  func aRetryWaitThatWakesPastTheTimeoutSendsNoRequest() async throws {
+    let clock = RecordingClock(lateness: .seconds(90))
+    let script = Script([Self.created(offset: 0), Self.status(503), Self.head(offset: 0)])
+    let upload = try makeBucket(
+      script, retryDelays: [.seconds(3)], retryTimeout: .seconds(60), clock: clock
+    )
+    .resumableUpload(path: "video.mp4", fileURL: fileURL)
+    try await upload.start()
+    let error = await #expect(throws: StorageError.self) { try await upload.result }
+
+    #expect(error?.response?.status.code == 503)
+    #expect(script.log.value.count == 2)
+    #expect(try store.records().count == 1)
+  }
+
   /// A pause while a resync is in flight stays a pause when the resync ends past the timeout.
   @Test
   func aPauseDuringAResyncThatEndsPastTheTimeoutIsNotTurnedIntoAFailure() async throws {
@@ -1381,6 +1399,10 @@ extension ResumableUpload.Status {
 private final class RecordingClock: Clock, Sendable {
   let base = ImmediateClock()
   let sleeps = LockIsolated<[Duration]>([])
+  /// How long after its deadline each sleep ends, as after the app was suspended.
+  let lateness: Duration
+
+  init(lateness: Duration = .zero) { self.lateness = lateness }
 
   var now: ImmediateClock<Duration>.Instant { base.now }
   var minimumResolution: Duration { base.minimumResolution }
@@ -1388,6 +1410,6 @@ private final class RecordingClock: Clock, Sendable {
   func sleep(until deadline: ImmediateClock<Duration>.Instant, tolerance: Duration?) async throws {
     let duration = base.now.duration(to: deadline)
     sleeps.withValue { $0.append(duration) }
-    try await base.sleep(until: deadline, tolerance: tolerance)
+    try await base.sleep(until: deadline.advanced(by: lateness), tolerance: tolerance)
   }
 }

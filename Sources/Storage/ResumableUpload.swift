@@ -166,8 +166,8 @@ public actor ResumableUpload {
     }
   }
 
-  /// Removes `record` unless a handle for it has started and is not yet terminal in this
-  /// process. Holds the lock ``start()`` claims the record under, so a start never loses its
+  /// Removes `record`, if it is still the one on disk, unless a handle for it has started and is
+  /// not yet terminal in this process. Holds the lock ``start()`` claims the record under, so a start never loses its
   /// record to a concurrent removal.
   static func removeUnlessLive(
     _ record: ResumableUploadRecord, from store: ResumableStore, api: StorageAPI
@@ -175,7 +175,7 @@ public actor ResumableUpload {
     live.withValue { live in
       let entry = live[liveKey(fingerprint: record.fingerprint, api: api)]
       if entry?.upload != nil, entry?.started == true { return }
-      store.remove(record)
+      store.removeIfUnchanged(record)
     }
   }
 
@@ -543,7 +543,13 @@ public actor ResumableUpload {
     api.configuration.logger.debug(
       "Resumable upload \(id.rawValue) retrying in \(delay) after: \(LogRedaction.summary(of: error))"
     )
-    return await wait(delay)
+    guard await wait(delay) else { return false }
+    // A wait can end late, for example after the app was suspended.
+    guard left.elapsed() < configuration.retryTimeout else {
+      fail(error, keepRecord: true)
+      return false
+    }
+    return true
   }
 
   /// The time passed on `clock` since this call, read each time the result is called.

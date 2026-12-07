@@ -281,6 +281,15 @@ struct ResumableStore: Sendable {
     }
   }
 
+  /// Removes `record` only while the record on disk is still `record`. A prune that read a
+  /// stale record must not delete one that replaced it since, such as one a recreate wrote.
+  func removeIfUnchanged(_ record: ResumableUploadRecord) {
+    guard let data = try? Data(contentsOf: recordURL(fingerprint: record.fingerprint)),
+      (try? Self.decoder.decode(ResumableUploadRecord.self, from: data)) == record
+    else { return }
+    remove(record)
+  }
+
   /// Deletes the record file and the sandbox copy, if any, for `fingerprint`.
   func removeFiles(fingerprint: Fingerprint) {
     try? FileManager.default.removeItem(at: recordURL(fingerprint: fingerprint))
