@@ -92,7 +92,7 @@ struct PostgrestErrorTests {
       "hint":"Try changing 'comments' to one of the following: 'comments!comments_todo_id_fkey'."}
       """)
 
-    #expect(error.code == "PGRST201")
+    #expect(error.code == .ambiguousEmbedding)
     #expect(error.serverError?.details?.contains("comments_todo_id_fkey using todos(id)") == true)
     #expect(error.serverError?.hint?.contains("comments!comments_todo_id_fkey") == true)
   }
@@ -111,6 +111,21 @@ struct PostgrestErrorTests {
     (.deadlockDetected, "40P01"),
     (.queryCanceled, "57014"),
     (.raiseException, "P0001"),
+    (.connectionPoolTimeout, "PGRST003"),
+    (.invalidQueryParameter, "PGRST100"),
+    (.invalidRequestBody, "PGRST102"),
+    (.invalidRange, "PGRST103"),
+    (.notExactlyOneRow, "PGRST116"),
+    (.maxAffectedExceeded, "PGRST124"),
+    (.relationshipNotFound, "PGRST200"),
+    (.ambiguousEmbedding, "PGRST201"),
+    (.functionNotFound, "PGRST202"),
+    (.ambiguousFunction, "PGRST203"),
+    (.columnNotFound, "PGRST204"),
+    (.tableNotFound, "PGRST205"),
+    (.invalidJWT, "PGRST301"),
+    (.anonymousAccessDisabled, "PGRST302"),
+    (.invalidJWTClaims, "PGRST303"),
   ]
 
   @Test(arguments: knownCodes)
