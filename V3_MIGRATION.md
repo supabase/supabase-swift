@@ -21,7 +21,9 @@ that apply to every module and to `SupabaseClient`; each module has its own file
 4. Fix the errors in [Changes in every module](#changes-in-every-module) and
    [SupabaseClient](#supabaseclient) first. Then fix the errors one module at a time with the
    [module guides](#module-guides). Use the "Renames and type changes" table in each file first;
-   most errors are a rename.
+   most errors are a rename. For the most common v2 names, such as `SupabaseClientOptions`,
+   `FileOptions`, `upload(_:data:)`, `RealtimeChannelV2`, `subscribeWithError()` and `AnyJSON`,
+   the error names the v3 replacement, and Xcode offers a fix-it for a rename.
 5. Read every "Silent changes" list, in this file and in each module guide you use. These
    changes compile but behave differently. Search your code for each one.
 6. Run your tests and test the app by hand.

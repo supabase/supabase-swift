@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 config="${1:-debug}"
 
-swift build -c "$config" --target PostgREST
+swift build -c "$config" --target Supabase
 bin="$(swift build -c "$config" --show-bin-path)"
 
 status=0
