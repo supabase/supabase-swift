@@ -395,6 +395,13 @@ called from the main actor stays on the main actor. Move heavy decoding off it w
 
 `@concurrent` needs a nonisolated `Decodable` conformance on `Todo`.
 
+Your app target does not need `NonisolatedNonsendingByDefault` for this. Without it, a
+`nonisolated async` function of yours still leaves the main actor, and the SDK runs on the same
+executor as that function. For example, an `async` method of a `nonisolated` repository struct
+already runs its SDK calls off the main actor. You need `@concurrent` only for SDK calls that you
+make directly from `@MainActor` code, or from a function that the setting makes run on the
+caller's executor.
+
 ## SupabaseClient
 
 ### Silent changes

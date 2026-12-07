@@ -4,6 +4,25 @@ This file covers the changes to `AuthClient`, sessions, MFA, OAuth, `AuthError` 
 from v2 to v3. See [the v3 migration overview](../../../V3_MIGRATION.md) for steps that apply to
 every module.
 
+## Start here
+
+This file is long because Auth has many features. If your app only signs in with an email and a
+password and observes the session, read these parts first:
+
+1. In "Silent changes": "Initial session can be expired", "The stored session loads
+   asynchronously", "Auth events are delivered asynchronously", and "`signOut()` signs out only
+   this device". The other entries are about the Keychain, the refresh internals, OAuth, OTP,
+   and MFA.
+2. [`signUp` returns `SignUpResult`](#signup-returns-signupresult).
+3. [`AuthError` is a struct](#autherror-is-a-struct).
+4. [`emitLocalSessionAsInitialSession` is removed](#emitlocalsessionasinitialsession-is-removed).
+5. [`authStateChanges` and `onAuthStateChange(_:)` are `events()`](#authstatechanges-and-onauthstatechange_-are-events).
+6. [`AuthModel` replaces a hand-written observable wrapper](#authmodel-replaces-a-hand-written-observable-wrapper),
+   if you wrote your own `@Observable` wrapper.
+
+Then fix what the compiler still reports with the
+[Renames and type changes](#renames-and-type-changes) table.
+
 ## Silent changes
 
 Changes that still compile but behave differently. Check each one by hand.
@@ -1145,6 +1164,25 @@ struct SignInView: View {
 supabase.auth.session` is the method `try await supabase.auth.session()` on the client, not on the
 model; use it when you need a session that is not expired. For iOS 16, see "Support iOS 16" in the DocC article "Observing auth state in
 SwiftUI".
+
+### An expired session in `.signedIn`
+
+`.signedIn(Session)` can carry an expired session, for example when the launch refresh fails
+because the device is offline (see "Initial session can be expired"). Show the signed-in UI for
+it. Do not hide it behind a spinner:
+
+- Each request that sends the access token calls `session()` first, which refreshes an expired
+  session before the request goes out. When that refresh fails for a network error, the request
+  throws, as any request does while the device is offline. Handle it as you handle a failed
+  request.
+- Auto refresh retries the failed refresh with a backoff, and again when the app returns to the
+  foreground. A successful refresh changes the status to `.signedIn` with the new session.
+- When the server rejects the refresh token, the status changes to `.signedOut(.sessionExpired)`
+  or `.signedOut(.sessionRevoked)`, and a `switch` on `auth.status` shows the sign-in UI.
+
+So a `switch` on `auth.status`, as in the example above, needs no extra case. If a screen must not
+show stale data, call `try await supabase.auth.session()` in its `.task` before it loads. The
+call returns a session that is not expired, or throws.
 
 ## `didChangeAuthStateNotification` is removed
 
