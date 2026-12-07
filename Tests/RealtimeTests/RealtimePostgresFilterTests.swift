@@ -198,6 +198,27 @@ struct RealtimePostgresFilterTests {
   }
 
   @Test
+  func inQuotesWhitespaceAndMixedUnsafeElements() {
+    let filter: RealtimePostgresFilter = .in("tag", values: [" a ", #"a,{"b"#, "plain"])
+
+    #expect(filter.value == #"tag=in.(" a ","a,{\"b",plain)"#)
+  }
+
+  @Test
+  func notInQuotesArrayLiteralUnsafeElements() {
+    let filter: RealtimePostgresFilter = .not(.in("tag", values: ["NULL", "a"]))
+
+    #expect(filter.value == #"tag=not.in.("NULL",a)"#)
+  }
+
+  @Test
+  func inDeduplicatesBeforeQuoting() {
+    let filter: RealtimePostgresFilter = .in("tag", values: ["", "", "a"])
+
+    #expect(filter.value == #"tag=in.("",a)"#)
+  }
+
+  @Test
   func reservedCharacterQuotingInList() {
     let filter: RealtimePostgresFilter = .in("tag", values: ["a,b", "c"])
 
