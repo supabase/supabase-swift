@@ -175,9 +175,7 @@ public enum RealtimePostgresFilter: Sendable {
     let raw = value.realtimeFilterValue
     guard postgrestFilterValueNeedsQuoting(raw) || postgrestArrayLiteralElementNeedsQuoting(raw)
     else { return raw }
-    let escaped = raw.replacingOccurrences(of: "\\", with: "\\\\")
-      .replacingOccurrences(of: "\"", with: "\\\"")
-    return "\"\(escaped)\""
+    return postgrestQuoted(raw)
   }
 
   private static func dedupe(_ values: [any RealtimePostgresFilterValue])
