@@ -61,7 +61,10 @@ It needs no network access and no checkout of `supabase/sdk`. It fails when:
 
 Only symbols declared under `Sources/` count, minus the files that
 `.sdk-parse-ignore` matches. Only Auth still has undeclared symbols
-(SDK-2091).
+(SDK-2091). A declaration marked `@available(*, unavailable, ...)`, such as
+a stub that points a v2 name to its v3 replacement, is not in the symbol
+graph. Do not declare it in `sdk-compliance.yaml`, or the check reports a
+stale entry.
 
 The symbol graph depends on the platform and the SDK. CI runs the check
 on macOS with Xcode 26.4 (Swift 6.3), so run it there too. Do not use
