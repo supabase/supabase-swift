@@ -142,9 +142,11 @@ too, so `execute()` reads an all-null object as no row when `Result` is an optio
 `single()` or `maybeSingle()` request could not tell it apart, since PostgREST counts the result as
 one row.
 
-postgrest-typegen lists result columns only for `RETURNS TABLE`, not for `OUT` parameters. From its
-document, a function with `OUT` parameters returns `_PostgresUnmapped?`, or `[_PostgresUnmapped?]`
-for a set, until it lists them.
+postgrest-typegen lists result columns only for `RETURNS TABLE`, not for `OUT` parameters. A function
+with one `OUT` parameter returns that parameter's type, so it maps as a scalar. From its document, a
+function with two or more `OUT` parameters returns `_PostgresUnmapped?`, or `[_PostgresUnmapped?]`
+for a set, until it lists them. Such a result is not an optional relation, so an all-null object
+decodes as a `_PostgresUnmapped` that holds it, not as `nil`.
 
 A `<Function>Row` struct names the function as its relation, so `client.from(_:)` accepts it but
 sends a request for a relation that does not exist: reach its rows through the function's method.
