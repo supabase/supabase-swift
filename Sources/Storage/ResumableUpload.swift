@@ -440,6 +440,9 @@ public actor ResumableUpload {
     var next = first
     var retries: Retries?
     var stalls = 0
+    // The highest offset the server has confirmed. A resync that finds a higher one shows that a
+    // `PATCH` whose response was lost did land.
+    var confirmed = start
     upload: while !pauseRequested, let record {
       // The signed-in user can change while the loop runs, or after a check that ran before an
       // `await`. Every request goes out with the token of the user signed in at that moment.
@@ -455,6 +458,15 @@ public actor ResumableUpload {
             fail(conflict, keepRecord: false)
             break upload
           }
+          if serverOffset > confirmed {
+            confirmed = serverOffset
+            retries = nil
+          } else if let retries,
+            retries.elapsed() >= api.configuration.resumable.retryTimeout
+          {
+            fail(retries.lastError, keepRecord: true)
+            break upload
+          }
           offset = serverOffset
           next = .append
         case .recreate:
@@ -463,6 +475,7 @@ public actor ResumableUpload {
         case .append:
           guard let more = try await append(at: offset) else { break upload }
           retries = nil
+          confirmed = max(confirmed, more)
           if more > offset {
             stalls = 0
           } else {
@@ -484,8 +497,9 @@ public actor ResumableUpload {
         next = .recreate
       } catch let error as StorageError where TusSession.isTransient(error) {
         guard await retried(after: error, &retries) else { break upload }
-        // A failed creation is tried again; a HEAD would only find the lost upload gone.
-        if case .recreate = next {} else { next = .resync(after: nil) }
+        // A failed `PATCH` resyncs. A failed resync keeps the 409 it may be checking, and a
+        // failed creation is tried again, since a HEAD would only find the lost upload gone.
+        if case .append = next { next = .resync(after: nil) }
       } catch {
         fail(storageError(error), keepRecord: false)
         break upload
@@ -500,6 +514,8 @@ public actor ResumableUpload {
     var delays: ArraySlice<Duration>
     /// The time since the chunk first failed.
     let elapsed: @Sendable () -> Duration
+    /// The error the upload fails with once a bound is reached.
+    var lastError: StorageError
   }
 
   /// Counts one retry and waits the next of ``ResumableUploadConfiguration/retryDelays`` before
@@ -515,7 +531,8 @@ public actor ResumableUpload {
       retries
       ?? Retries(
         delays: configuration.retryDelays[...],
-        elapsed: Self.stopwatch(api.configuration.clock))
+        elapsed: Self.stopwatch(api.configuration.clock), lastError: error)
+    left.lastError = error
     defer { retries = left }
     guard let delay = left.delays.popFirst(), left.elapsed() + delay < configuration.retryTimeout
     else {

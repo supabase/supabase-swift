@@ -670,6 +670,95 @@ struct ResumableUploadTests {
     #expect(try store.records().count == 1)
   }
 
+  /// A `PATCH` whose response is lost still landed when the resync finds the offset moved, so it
+  /// resets the bounds as a `PATCH` that answers does.
+  @Test
+  func aResyncThatFindsProgressResetsTheRetryBounds() async throws {
+    let script = Script([
+      Self.created(offset: 0), Self.transportFailure, Self.head(offset: 8), Self.transportFailure,
+      Self.head(offset: 16), Self.transportFailure, Self.head(offset: 20),
+    ])
+    let upload = try makeBucket(script, retryDelays: [.zero])
+      .resumableUpload(path: "video.mp4", fileURL: fileURL)
+
+    try await upload.start()
+    _ = try await upload.result
+
+    #expect(script.steps.value.isEmpty)
+  }
+
+  @Test
+  func aTransientHeadFailureAfterAConflictKeepsTheConflict() async throws {
+    let script = Script([
+      Self.created(offset: 0), Self.status(409), Self.status(503), Self.head(offset: 0),
+    ])
+    let upload = try makeBucket(script).resumableUpload(path: "video.mp4", fileURL: fileURL)
+
+    try await upload.start()
+    let error = await #expect(throws: StorageError.self) { try await upload.result }
+
+    #expect(error?.response?.status.code == 409)
+    #expect(script.log.value.count == 4)
+  }
+
+  /// A resync that ends past the budget without progress sends no further `PATCH`.
+  @Test
+  func noRequestStartsOnceTheRetryTimeoutHasPassed() async throws {
+    let clock = ImmediateClock()
+    let slowHead: Script.Step = { request, data in
+      try await clock.sleep(for: .seconds(70))
+      return try await Self.head(offset: 0)(request, data)
+    }
+    let script = Script([
+      Self.created(offset: 0), Self.status(503), slowHead, Self.appended(offset: 8),
+    ])
+    let upload = try makeBucket(
+      script, retryDelays: [.zero, .zero], retryTimeout: .seconds(60), clock: clock
+    )
+    .resumableUpload(path: "video.mp4", fileURL: fileURL)
+
+    try await upload.start()
+    let error = await #expect(throws: StorageError.self) { try await upload.result }
+
+    #expect(error?.response?.status.code == 503)
+    #expect(script.log.value.count == 3)
+    #expect(try store.records().count == 1)
+  }
+
+  /// `pending()` prunes expired records; it must not take the source of an upload that is
+  /// creating itself again in this process.
+  @Test
+  func pendingDuringARecreateLeavesTheLiveUploadsSource() async throws {
+    let storage = LockIsolated<StorageClient?>(nil)
+    let expired: Script.Step = { _, _ in
+      (
+        HTTPResponse(
+          status: .created,
+          headerFields: [
+            .location: "/storage/v1/upload/resumable/abc", .uploadOffset: "0",
+            .uploadExpires: "Thu, 01 Jan 2026 00:00:00 GMT",
+          ]),
+        Data()
+      )
+    }
+    let recreatedWhilePendingRuns: Script.Step = { request, data in
+      _ = try await storage.value?.resumableUploads.pending()
+      return try await Self.created(offset: 0)(request, data)
+    }
+    let script = Script([
+      expired, Self.status(404), recreatedWhilePendingRuns, Self.appended(offset: 8),
+      Self.appended(offset: 16), Self.appended(offset: 20, complete: true),
+    ])
+    let client = try makeStorage(script)
+    storage.setValue(client)
+    let upload = try client.from("bucket").resumableUpload(path: "video.mp4", fileURL: fileURL)
+
+    try await upload.start()
+    _ = try await upload.result
+
+    #expect(script.steps.value.isEmpty)
+  }
+
   @Test
   func resumeRetriesAStartThatFailedWithATransientStatus() async throws {
     let script = Script([
