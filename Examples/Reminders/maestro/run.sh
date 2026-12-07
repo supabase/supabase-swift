@@ -22,12 +22,13 @@ export MAESTRO_DRIVER_STARTUP_TIMEOUT="${MAESTRO_DRIVER_STARTUP_TIMEOUT-180000}"
 # Without SIMULATOR, pick the newest iPhone Pro of the newest iOS runtime.
 UDID="$(xcrun simctl list --json devices available \
   | jq -r --arg name "$SIMULATOR" '
-    [.devices | to_entries
-      | map(select(.key | contains(".iOS-")))
-      | sort_by(.key | capture("iOS-(?<v>[0-9-]+)$").v | split("-") | map(tonumber))
-      | .[].value[]
-      | select(if $name == "" then .name | test("^iPhone [0-9]+ Pro$") else .name == $name end)]
-    | sort_by(if $name == "" then (.name | capture("(?<n>[0-9]+)").n | tonumber) else 0 end)
+    [.devices | to_entries[]
+      | select(.key | test("\\.iOS-[0-9-]+$"))
+      | (.key | capture("iOS-(?<v>[0-9-]+)$").v | split("-") | map(tonumber)) as $runtime
+      | .value[]
+      | select(if $name == "" then .name | test("^iPhone [0-9]+ Pro$") else .name == $name end)
+      | {udid, key: ($runtime + [if $name == "" then (.name | capture("(?<n>[0-9]+)").n | tonumber) else 0 end])}]
+    | sort_by(.key)
     | last | .udid')"
 if [[ -z "$UDID" || "$UDID" == "null" ]]; then
   if [[ -n "$SIMULATOR" ]]; then
