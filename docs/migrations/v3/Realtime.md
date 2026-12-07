@@ -452,6 +452,10 @@ Changes and loads overlap, so the store must reconcile them:
   them by a value that both the snapshot rows and the changes carry and that the database sets,
   such as a version column that a trigger increments. Do not compare clock times that the app
   writes. If the rows have no such value, the store must define its own order.
+- A delete leaves no row to compare, so a reload that omits a deleted row cannot stop an older
+  buffered insert from bringing it back. Keep a tombstone with the version: delete rows softly,
+  with a `deleted` flag and the same version column, or let the store remember the version of
+  each row it deleted.
 - A reload can finish after a change that it does not contain. Count the changes that
   `apply(_:)` makes, and load again when the count moved while `load()` ran.
 
