@@ -725,6 +725,53 @@ struct ResumableUploadTests {
     #expect(try store.records().count == 1)
   }
 
+  /// A pause while a resync is in flight stays a pause when the resync ends past the timeout.
+  @Test
+  func aPauseDuringAResyncThatEndsPastTheTimeoutIsNotTurnedIntoAFailure() async throws {
+    let clock = ImmediateClock()
+    let (gate, open) = AsyncStream<Void>.makeStream()
+    let slowHead: Script.Step = { request, data in
+      for await _ in gate { break }
+      try await clock.sleep(for: .seconds(70))
+      return try await Self.head(offset: 0)(request, data)
+    }
+    let script = Script([Self.created(offset: 0), Self.status(503), slowHead])
+    let upload = try makeBucket(
+      script, retryDelays: [.zero, .zero], retryTimeout: .seconds(60), clock: clock
+    )
+    .resumableUpload(path: "video.mp4", fileURL: fileURL)
+    try await upload.start()
+    try #require(await waitUntil { script.log.value.count >= 3 })
+
+    await upload.pause()
+    open.yield()
+    try #require(await waitUntil { await !upload.isRunning })
+
+    guard case .paused = await upload.status else {
+      Issue.record("expected paused, got \(await upload.status)")
+      return
+    }
+    #expect(try store.records().count == 1)
+  }
+
+  /// Progress is measured within each upload: a resync after a recreate compares against the
+  /// new upload's offset, not the old upload's.
+  @Test
+  func aResyncAfterARecreateMeasuresProgressOnTheNewUpload() async throws {
+    let script = Script([
+      Self.created(offset: 0), Self.appended(offset: 8), Self.appended(offset: 16),
+      Self.status(404), Self.created(offset: 0), Self.transportFailure, Self.head(offset: 8),
+      Self.transportFailure, Self.head(offset: 16), Self.appended(offset: 20, complete: true),
+    ])
+    let upload = try makeBucket(script, retryDelays: [.zero])
+      .resumableUpload(path: "video.mp4", fileURL: fileURL)
+
+    try await upload.start()
+    _ = try await upload.result
+
+    #expect(script.steps.value.isEmpty)
+  }
+
   /// `pending()` prunes expired records; it must not take the source of an upload that is
   /// creating itself again in this process.
   @Test

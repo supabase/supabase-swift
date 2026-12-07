@@ -440,8 +440,8 @@ public actor ResumableUpload {
     var next = first
     var retries: Retries?
     var stalls = 0
-    // The highest offset the server has confirmed. A resync that finds a higher one shows that a
-    // `PATCH` whose response was lost did land.
+    // The highest offset the server has confirmed for the current upload. A resync that finds a
+    // higher one shows that a `PATCH` whose response was lost did land.
     var confirmed = start
     upload: while !pauseRequested, let record {
       // The signed-in user can change while the loop runs, or after a check that ran before an
@@ -464,13 +464,14 @@ public actor ResumableUpload {
           } else if let retries,
             retries.elapsed() >= api.configuration.resumable.retryTimeout
           {
-            fail(retries.lastError, keepRecord: true)
+            if !pauseRequested { fail(retries.lastError, keepRecord: true) }
             break upload
           }
           offset = serverOffset
           next = .append
         case .recreate:
           offset = try await recreate(record).lastKnownOffset
+          confirmed = offset
           next = .append
         case .append:
           guard let more = try await append(at: offset) else { break upload }
