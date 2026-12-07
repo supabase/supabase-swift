@@ -96,6 +96,9 @@ struct FilePlan {
     enum Result {
       /// The rows of a relation or a function result type, filterable through its columns.
       case rows(String)
+      /// One row of a relation or a function result type, or `nil` when the function returns
+      /// `NULL`, which PostgREST answers with an object whose every field is `null`.
+      case row(String)
       /// A scalar, or an array of scalars for a set. A scalar is optional, because PostgREST
       /// answers `null` for a function that finds nothing, and so is each element of a set.
       case value(SwiftType)
@@ -370,11 +373,6 @@ extension FilePlan {
           } else if !isBody && overload.arguments.contains(where: \.name.isEmpty) {
             "it has an unnamed parameter, which PostgREST only passes as the whole body of a "
               + "function whose sole parameter is json or jsonb"
-          } else if !overload.isSetReturning
-            && (overload.returnsRelationRows || overload.columns != nil)
-          {
-            "it returns one row, which a typed call cannot yet tell from the all-null row "
-              + "PostgREST answers with when it finds none"
           } else if overload.returnsRelationRows,
             overload.returnRelation.map(generated.contains) != true
           {
@@ -414,12 +412,10 @@ extension FilePlan {
     }
 
     let result: FunctionPlan.Result
-    if let resultTypeName {
-      result = .rows(resultTypeName)
-    } else if overload.returnsRelationRows, let target = overload.returnRelation,
-      let relationTypeName = relationTypeNames[target]
-    {
-      result = .rows(relationTypeName)
+    let relationTypeName =
+      overload.returnsRelationRows ? overload.returnRelation.flatMap { relationTypeNames[$0] } : nil
+    if let rowTypeName = resultTypeName ?? relationTypeName {
+      result = overload.isSetReturning ? .rows(rowTypeName) : .row(rowTypeName)
     } else if overload.returnType?.name == QualifiedName(schema: "pg_catalog", name: "void") {
       result = .nothing
     } else {
@@ -880,6 +876,7 @@ extension FilePlan {
   private func resultType(of function: FunctionPlan) -> String? {
     switch function.result {
     case .rows(let row): "[\(row)]"
+    case .row(let row): "\(row)?"
     case .value(let type): type.syntax.description
     case .nothing: nil
     }

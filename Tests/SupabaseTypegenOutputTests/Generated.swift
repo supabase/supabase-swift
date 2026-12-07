@@ -216,6 +216,12 @@ public struct GetUsernameAndStatusFunction {
   public var nameParam: String
 }
 
+@Function("message_by_id")
+public struct MessageByIdFunction {
+  public typealias Result = Messages?
+  public var messageID: Int
+}
+
 @Function("message_ids")
 public struct MessageIdsFunction {
   public typealias Result = [Int?]
@@ -278,6 +284,10 @@ extension _PostgrestFunctions {
     [GetUsernameAndStatusRow]
   > {
     try call(GetUsernameAndStatusFunction(nameParam: nameParam))
+  }
+
+  public func messageByID(messageID: Int) throws -> _PostgrestFunctionQuery<Messages?> {
+    try call(MessageByIdFunction(messageID: messageID))
   }
 
   public func messageIDs(statuses: [UserStatus]) throws -> _PostgrestFunctionQuery<[Int?]> {

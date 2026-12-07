@@ -47,6 +47,23 @@ struct PostgrestRpcTests {
     var done: Bool
   }
 
+  /// A function that is not set-returning and returns a row: `RETURNS todos`.
+  struct TodoByID: _PostgrestFunction {
+    typealias Result = Todo?
+    static let functionName = "todo_by_id"
+    var id: Int
+  }
+
+  /// A value that is not a relation's row, such as a `json` result decoded into a struct.
+  struct Note: Decodable, Sendable {
+    var text: String?
+  }
+
+  struct LatestNote: _PostgrestFunction {
+    typealias Result = Note?
+    static let functionName = "latest_note"
+  }
+
   /// No `Result`, so it defaults to `Void`; no arguments, so it encodes as `{}`.
   struct Ping: _PostgrestFunction {
     static let functionName = "ping"
@@ -180,6 +197,48 @@ struct PostgrestRpcTests {
     let count = try await capture.client.rpc(CountTodos(done: true)).execute().value
     #expect(count == 3)
     #expect(capture.bodyString == #"{"done":true}"#)
+  }
+
+  @Test
+  func aOneRowResultDecodesTheRow() async throws {
+    let capture = try QueryCapture(body: #"{"id":1,"is_done":true}"#)
+    let todo = try await capture.client.rpc(TodoByID(id: 1)).execute().value
+    #expect(todo?.id == 1)
+    #expect(todo?.isDone == true)
+  }
+
+  /// PostgREST answers a function that returns a NULL row with an object whose every field is
+  /// null, since Postgres expands the NULL to one row of NULL columns. With its nulls stripped the
+  /// object is empty.
+  @Test(arguments: [
+    #"{"id":null,"is_done":null}"#,
+    #" { "id" : null , "is_done" : null } "#,
+    "{}",
+    "null",
+  ])
+  func noRowDecodesAsNil(body: String) async throws {
+    let posted = try QueryCapture(body: body)
+    #expect(try await posted.client.rpc(TodoByID(id: 2)).execute().value == nil)
+
+    let read = try QueryCapture(body: body)
+    #expect(try await read.client.rpc(TodoByID(id: 2)).readOnly().execute().value == nil)
+  }
+
+  /// Only a relation's row means "no row" when every field is null; any other value keeps them.
+  @Test
+  func aValueThatIsNotARowKeepsItsNullFields() async throws {
+    let capture = try QueryCapture(body: #"{"text":null}"#)
+    let note = try await capture.client.rpc(LatestNote()).execute().value
+    #expect(note != nil)
+    #expect(note?.text == nil)
+  }
+
+  @Test
+  func aRowWithSomeNullFieldsIsNotNil() async throws {
+    let capture = try QueryCapture(body: #"{"id":3,"is_done":null}"#)
+    await #expect(throws: PostgrestError.self) {
+      try await capture.client.rpc(TodoByID(id: 3)).execute()
+    }
   }
 
   @Test
