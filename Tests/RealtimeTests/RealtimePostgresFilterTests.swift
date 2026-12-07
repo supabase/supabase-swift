@@ -180,6 +180,23 @@ struct RealtimePostgresFilterTests {
     )
   }
 
+  @Test(
+    arguments: [
+      ("", #"tag=in.("",c)"#),
+      ("NULL", #"tag=in.("NULL",c)"#),
+      ("null", #"tag=in.("null",c)"#),
+      ("a{b", #"tag=in.("a{b",c)"#),
+      ("a}b", #"tag=in.("a}b",c)"#),
+      ("a(b", #"tag=in.("a(b",c)"#),
+      ("a)b", #"tag=in.("a)b",c)"#),
+    ]
+  )
+  func inQuotesArrayLiteralUnsafeElements(element: String, expected: String) {
+    let filter: RealtimePostgresFilter = .in("tag", values: [element, "c"])
+
+    #expect(filter.value == expected)
+  }
+
   @Test
   func reservedCharacterQuotingInList() {
     let filter: RealtimePostgresFilter = .in("tag", values: ["a,b", "c"])
