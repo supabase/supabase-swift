@@ -396,7 +396,11 @@ An app that builds state from Postgres changes follows four steps:
 ```swift
 // v3
 func sync() async throws {
-  let channel = await supabase.channel("todos-sync")
+  // subscribe() returns only when the Postgres changes bindings are live, so no write falls
+  // between the load and the first change.
+  let channel = await supabase.channel("todos-sync") { config in
+    config.postgresChanges.waitsForSubscription = true
+  }
   let changes = await channel.postgresChanges(of: Todo.self, table: "todos")
   let events = await channel.events()
   let statuses = await channel.statusChanges()
@@ -409,16 +413,23 @@ func sync() async throws {
         for await change in changes { await store.apply(change) }
       }
       group.addTask {
-        for await event in events where event == .resubscribed { try await store.load() }
+        for await event in events {
+          switch event {
+          case .resubscribed: try await store.load()
+          // The channel stays subscribed, but no change comes. End the sync.
+          case .postgresChangesFailed(let reason): throw SyncError.postgresChanges(reason)
+          default: break
+          }
+        }
       }
       group.addTask {
         for await status in statuses {
           if case .failed(let error) = status { throw error }
         }
       }
-      // The first task to end stops the others.
-      try await group.next()
-      group.cancelAll()
+      // A task that throws cancels the others. Waiting for all of them keeps a status
+      // failure when a stream of a closed channel ends first.
+      try await group.waitForAll()
     }
   } catch {
     await supabase.removeChannel(channel)
@@ -428,13 +439,17 @@ func sync() async throws {
 }
 ```
 
-A failed join, a failed load, and a channel that becomes `.failed` end the sync, remove the
-channel, and reach the caller.
+A failed join, a failed load, a failed Postgres changes setup, and a channel that becomes
+`.failed` end the sync, remove the channel, and reach the caller.
 
-`store.apply(_:)` and `store.load()` run in separate tasks, so a change can arrive while a reload
-waits for the server. Make `load()` keep it: for example, count the changes that `apply(_:)`
-makes, and load again when the count moved while `load()` ran. Otherwise the reload writes an
-older snapshot over the newer row.
+Changes and loads overlap, so the store must reconcile them:
+
+- A change can be in both a snapshot and the stream. Make `apply(_:)` idempotent: write inserts
+  and updates as upserts by row ID, and ignore a delete for a row that is not there.
+- A change and a load can arrive in either order. Keep the newest version of each row: drop a
+  change whose `commitTimestamp` is older than the row's `updated_at` column, for example.
+- A reload can finish after a change that it does not contain. Count the changes that
+  `apply(_:)` makes, and load again when the count moved while `load()` ran.
 
 ### A channel that becomes `.failed`
 

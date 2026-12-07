@@ -1185,7 +1185,9 @@ it. Do not hide it behind a spinner:
   `.accessToken` and that `AuthError` in `underlyingError`. See
   [`autoRefreshToken` is `autoRefresh`](#autorefreshtoken-is-autorefresh).
 - With `.automatic`, the default, auto refresh retries the failed refresh with a backoff, and
-  again when the app returns to the foreground. With `.manual`, the client does not retry on its
+  again when the app returns to the foreground if `observesAppLifecycle` is `true`, the default.
+  With `observesAppLifecycle: false`, call `refreshSessionIfNeeded()` from your own scene-phase
+  handler. With `.manual`, the client does not retry on its
   own: the next refresh comes when a request calls `session()` or when you call
   `refreshSessionIfNeeded()`, for example from a `BGAppRefreshTask`. An idle screen does not
   recover by itself. A successful refresh changes the status to `.signedIn` with the new session.
