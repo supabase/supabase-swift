@@ -402,40 +402,50 @@ func sync() async {
   let events = await channel.events()
   let statuses = await channel.statusChanges()
   let sessionChanges = supabase.auth.events()
-  do {
-    try await channel.subscribe()
-    try await store.load()
-    await withTaskGroup(of: Void.self) { group in
-      group.addTask {
-        for await change in changes { await store.apply(change) }
-      }
-      group.addTask {
-        for await event in events where event == .resubscribed {
-          // A failed reload ends this sync, so the caller can report it and start again.
-          do { try await store.load() } catch { return }
-        }
-      }
-      group.addTask {
-        var session = sessionChanges.makeAsyncIterator()
-        for await status in statuses {
-          guard case .failed(let error) = status else { continue }
-          // Only a refused token can heal. Anything else ends this sync.
-          guard error.kind == .unauthorized else { return }
-          // Wait for a new session. The stream was opened before subscribe(), so it holds a
-          // change that came while the join failed.
-          while let change = await session.next(),
-            change.event != .signedIn && change.event != .tokenRefreshed {}
-          try? await channel.subscribe()
-        }
-      }
-      // The first task to end stops the others.
-      await group.next()
-      group.cancelAll()
+  await withTaskGroup(of: Void.self) { group in
+    group.addTask {
+      for await change in changes { await store.apply(change) }
     }
-  } catch {
-    // subscribe() or load() failed, or the task was cancelled. On a first join that
-    // throws .unauthorized, wait for a session change as the status task does, then start
-    // again.
+    group.addTask {
+      for await event in events where event == .resubscribed {
+        // A failed reload ends this sync, so the caller can report it and start again.
+        do { try await store.load() } catch { return }
+      }
+    }
+    group.addTask {
+      var status = statuses.makeAsyncIterator()
+      var session = sessionChanges.makeAsyncIterator()
+      while true {
+        do {
+          try await channel.subscribe()
+          try await store.load()
+          // Joined and loaded. Wait until the channel fails for good. Skip the statuses
+          // from before this join.
+          var joined = false
+          while let next = await status.next() {
+            if case .subscribed = next { joined = true }
+            if joined, case .failed(let error) = next { throw error }
+          }
+          return  // The channel was removed.
+        } catch let error as RealtimeError where error.kind == .unauthorized {
+          // Only a refused token can heal. Wait for a new session, then join again. The
+          // stream was opened first, so it holds a change that came during the join.
+          var renewed = false
+          while let change = await session.next() {
+            if change.event == .signedIn || change.event == .tokenRefreshed {
+              renewed = true
+              break
+            }
+          }
+          guard renewed else { return }
+        } catch {
+          return  // Another failure, a failed load, or cancellation ends this sync.
+        }
+      }
+    }
+    // The first task to end stops the others.
+    await group.next()
+    group.cancelAll()
   }
   await supabase.removeChannel(channel)
 }
@@ -453,8 +463,9 @@ errors, rate limits, socket drops, and one expired token. So `.failed` means tha
 will fail again. Do not call `subscribe()` again in a loop. Fix the cause first:
 
 - `.unauthorized`: the token or an RLS policy refused the join. `subscribe()` on the same channel
-  is allowed. Call it once after the session changes, as the sample does. If the policy refuses
-  the user, it fails again and waits for the next session change, so it does not loop.
+  is allowed. Call it once after the session changes, as the sample does for the first join and
+  for a rejoin. If the policy refuses the user, it fails again and waits for the next session
+  change, so it does not loop.
 - `.channelClosed`: the server shut the channel down, for example on the messages-per-second
   limit. The channel is spent, and `subscribe()` throws `.channelRemoved`. Remove it, and start
   again later with a new channel.
