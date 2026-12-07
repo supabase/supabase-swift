@@ -11,6 +11,8 @@
 #   a main-actor caller reaches those with `await` too. Members of a type nested in the actor, or
 #   of an extension of such a type, are not isolated to the actor, so the check skips them.
 #
+# It skips declarations marked `@available(*, unavailable, ...)`, because no caller can call them.
+#
 # It matches by name only: a new overload, or a new member whose name the file already calls on
 # another type, passes without a call, so add those calls by hand. It does not see async
 # initializers.
@@ -38,6 +40,7 @@ members=$(
         local $/;
         my $src = <$fh>;
         $src =~ s{^\s*//.*$}{}mg;
+        $src =~ s{(\@available\s*(\((?:[^()]++|(?-1))*\))\s*)public\b}{index($2, "unavailable") >= 0 ? "$1unavailable" : "$1public"}ge;
         $files{$file} = $src;
         $actors{$1} = 1 while $src =~ /\bpublic\s+(?:final\s+)?actor\s+(\w+)/g;
       }
