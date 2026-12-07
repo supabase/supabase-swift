@@ -124,7 +124,7 @@ public enum RealtimePostgresFilter: Sendable {
       return (column, "lte.\(Self.serialize(value))")
     case .in(let column, let values):
       let items = Self.dedupe(values)
-        .map { Self.serialize($0) }
+        .map { Self.serializeListElement($0) }
         .joined(separator: ",")
       return (column, "in.(\(items))")
     case .like(let column, let value):
@@ -167,6 +167,15 @@ public enum RealtimePostgresFilter: Sendable {
 
   private static func serialize(_ value: any RealtimePostgresFilterValue) -> String {
     escapePostgRESTFilterValue(value.realtimeFilterValue)
+  }
+
+  /// The server turns `in.(…)` into a Postgres array literal verbatim, so an element is quoted
+  /// when it is unsafe either in a filter value or as an array-literal element.
+  private static func serializeListElement(_ value: any RealtimePostgresFilterValue) -> String {
+    let raw = value.realtimeFilterValue
+    guard postgrestFilterValueNeedsQuoting(raw) || postgrestArrayLiteralElementNeedsQuoting(raw)
+    else { return raw }
+    return postgrestQuoted(raw)
   }
 
   private static func dedupe(_ values: [any RealtimePostgresFilterValue])

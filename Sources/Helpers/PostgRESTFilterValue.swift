@@ -1,5 +1,12 @@
 import Foundation
 
+/// Double-quotes `raw`, backslash-escaping `\` and `"`.
+package func postgrestQuoted(_ raw: String) -> String {
+  let escaped = raw.replacingOccurrences(of: "\\", with: "\\\\")
+    .replacingOccurrences(of: "\"", with: "\\\"")
+  return "\"\(escaped)\""
+}
+
 private let postgrestReservedCharacters: Set<Character> = [",", "(", ")", "\"", "\\"]
 
 /// Whether `value` must be double-quoted when embedded in a PostgREST filter,
@@ -14,9 +21,7 @@ package func postgrestFilterValueNeedsQuoting(_ value: String) -> Bool {
 /// or surrounding whitespace are double-quoted, with `\` and `"` backslash-escaped.
 package func escapePostgRESTFilterValue(_ raw: String) -> String {
   guard postgrestFilterValueNeedsQuoting(raw) else { return raw }
-  let escaped = raw.replacingOccurrences(of: "\\", with: "\\\\")
-    .replacingOccurrences(of: "\"", with: "\\\"")
-  return "\"\(escaped)\""
+  return postgrestQuoted(raw)
 }
 
 private let postgrestArrayLiteralReservedCharacters: Set<Character> = [
@@ -38,9 +43,7 @@ package func postgrestArrayLiteralElementNeedsQuoting(_ element: String) -> Bool
 /// `\` and `"` backslash-escaped.
 package func escapePostgRESTArrayLiteralElement(_ raw: String) -> String {
   guard postgrestArrayLiteralElementNeedsQuoting(raw) else { return raw }
-  let escaped = raw.replacingOccurrences(of: "\\", with: "\\\\")
-    .replacingOccurrences(of: "\"", with: "\\\"")
-  return "\"\(escaped)\""
+  return postgrestQuoted(raw)
 }
 
 /// A type that knows how to encode itself as an element of a PostgREST array

@@ -180,6 +180,44 @@ struct RealtimePostgresFilterTests {
     )
   }
 
+  @Test(
+    arguments: [
+      ("", #"tag=in.("",c)"#),
+      ("NULL", #"tag=in.("NULL",c)"#),
+      ("null", #"tag=in.("null",c)"#),
+      ("a{b", #"tag=in.("a{b",c)"#),
+      ("a}b", #"tag=in.("a}b",c)"#),
+      ("a(b", #"tag=in.("a(b",c)"#),
+      ("a)b", #"tag=in.("a)b",c)"#),
+    ]
+  )
+  func inQuotesArrayLiteralUnsafeElements(element: String, expected: String) {
+    let filter: RealtimePostgresFilter = .in("tag", values: [element, "c"])
+
+    #expect(filter.value == expected)
+  }
+
+  @Test
+  func inQuotesWhitespaceAndMixedUnsafeElements() {
+    let filter: RealtimePostgresFilter = .in("tag", values: [" a ", #"a,{"b"#, "plain"])
+
+    #expect(filter.value == #"tag=in.(" a ","a,{\"b",plain)"#)
+  }
+
+  @Test
+  func notInQuotesArrayLiteralUnsafeElements() {
+    let filter: RealtimePostgresFilter = .not(.in("tag", values: ["NULL", "a"]))
+
+    #expect(filter.value == #"tag=not.in.("NULL",a)"#)
+  }
+
+  @Test
+  func inDeduplicatesBeforeQuoting() {
+    let filter: RealtimePostgresFilter = .in("tag", values: ["", "", "a"])
+
+    #expect(filter.value == #"tag=in.("",a)"#)
+  }
+
   @Test
   func reservedCharacterQuotingInList() {
     let filter: RealtimePostgresFilter = .in("tag", values: ["a,b", "c"])
