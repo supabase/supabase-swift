@@ -92,6 +92,23 @@ sits in a file listed in `release-please-config.json` `extra-files`, with an
 `x-release-please-version` marker. The README library list matches the
 `.library` products in `Package.swift`.
 
+## Spec Tests
+
+A capability spec in `supabase/sdk` ends with scenarios, and every SDK tests the same ones. Here
+they are the tests in `Tests/IntegrationTests/Spec`: one file per capability, and one
+`@Test(.spec("<id>"))` per scenario. The link above a test leads to its scenario.
+
+```bash
+# Add a test file for each capability and a stub for each new scenario
+./scripts/spec-tests.sh
+```
+
+A stub is marked `.notImplemented`, so it is skipped. To write its body, read the scenario behind
+the link, write the test, and remove the marker. Mark a test `.notApplicable("<reason>")` when Swift
+cannot express the scenario, and `.pending("<issue>")` when the SDK fails it today.
+
+See [tools/spec-tests/README.md](tools/spec-tests/README.md) for the setup and the details.
+
 ## Common Tasks
 
 ### Supabase service compatibility

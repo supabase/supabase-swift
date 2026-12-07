@@ -1,0 +1,16 @@
+{
+  "name": "supabase-swift-spec-tests",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The Swift generator and reader of the spec tests in Tests/IntegrationTests/Spec. Never published.",
+  "type": "module",
+  "scripts": {
+    "preinstall": "test -f ../../../sdk/packages/spec-test-sync/dist/cli.js || { echo 'error: there is no built checkout of supabase/sdk next to this repository. See Setup in tools/spec-tests/README.md.' >&2; exit 1; }",
+    "sync": "spec-tests sync",
+    "check": "spec-tests check",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "@supabase/spec-test-sync": "file:../../../sdk/packages/spec-test-sync"
+  }
+}
