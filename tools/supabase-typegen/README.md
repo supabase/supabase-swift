@@ -130,9 +130,9 @@ The return type decides the struct's `Result`:
 | Postgres result | `Result` |
 | --------------- | -------- |
 | `SETOF` a generated relation | `[Relation]`, filterable through its columns |
-| `RETURNS TABLE` or `SETOF` `OUT` parameters | `[<Function>Row]`, a read-only `@Table` struct, filterable through its columns |
+| `RETURNS TABLE`, or `SETOF` `OUT` parameters whose columns the document lists | `[<Function>Row]`, a read-only `@Table` struct, filterable through its columns |
 | a generated relation's row, not `SETOF` | `Relation?` |
-| `OUT` parameters, not `SETOF` | `<Function>Row?` |
+| `OUT` parameters whose columns the document lists, not `SETOF` | `<Function>Row?` |
 | a scalar, an array, or a set of scalars | `T?`, or `[T?]` for a set |
 | `void` | none, so `Void` |
 
@@ -141,6 +141,10 @@ answers that with an object whose every field is `null`, and Postgres counts suc
 too, so `execute()` reads an all-null object as no row when `Result` is an optional relation. A
 `single()` or `maybeSingle()` request could not tell it apart, since PostgREST counts the result as
 one row.
+
+postgrest-typegen lists result columns only for `RETURNS TABLE`, not for `OUT` parameters. From its
+document, a function with `OUT` parameters returns `_PostgresUnmapped?`, or `[_PostgresUnmapped?]`
+for a set, until it lists them.
 
 A `<Function>Row` struct names the function as its relation, so `client.from(_:)` accepts it but
 sends a request for a relation that does not exist: reach its rows through the function's method.
