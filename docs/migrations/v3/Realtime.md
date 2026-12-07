@@ -433,16 +433,18 @@ func sync() async throws {
       // not end the sync, so a later status failure still reaches the caller.
       while try await group.next() != nil {}
     }
+    // Every stream ended without an error: the server closed the channel with no reason.
+    try Task.checkCancellation()
+    throw SyncError.channelClosed
   } catch {
     await supabase.removeChannel(channel)
     throw error
   }
-  await supabase.removeChannel(channel)
 }
 ```
 
-A failed join, a failed load, a failed Postgres changes setup, and a channel that becomes
-`.failed` end the sync, remove the channel, and reach the caller.
+A failed join, a failed load, a failed Postgres changes setup, a channel that becomes `.failed`,
+and a channel that the server closes end the sync, remove the channel, and reach the caller.
 
 Changes and loads overlap, so the store must reconcile them:
 
@@ -450,7 +452,9 @@ Changes and loads overlap, so the store must reconcile them:
   and updates as upserts by row ID, and ignore a delete for a row that is not there.
 - A change and a load can arrive in either order. Keep the newest version of each row. Order
   them by a value that both the snapshot rows and the changes carry and that the database sets,
-  such as a version column that a trigger increments. Do not compare clock times that the app
+  such as a version column that a trigger fills from one sequence for the whole table. A shared
+  sequence keeps growing when a row is deleted and inserted again with the same ID; a counter
+  per row starts again and can lose to the tombstone. Do not compare clock times that the app
   writes. If the rows have no such value, the store must define its own order.
 - A delete leaves no row to compare, so a reload that omits a deleted row cannot stop an older
   buffered insert from bringing it back. Keep a tombstone with the version: delete rows softly,
