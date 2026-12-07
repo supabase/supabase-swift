@@ -27,7 +27,7 @@ UDID="$(xcrun simctl list --json devices available \
       | (.key | capture("iOS-(?<v>[0-9-]+)$").v | split("-") | map(tonumber)) as $runtime
       | .value[]
       | select(if $name == "" then .name | test("^iPhone [0-9]+ Pro$") else .name == $name end)
-      | {udid, key: ($runtime + [if $name == "" then (.name | capture("(?<n>[0-9]+)").n | tonumber) else 0 end])}]
+      | {udid, key: [$runtime, (if $name == "" then (.name | capture("(?<n>[0-9]+)").n | tonumber) else 0 end)]}]
     | sort_by(.key)
     | last | .udid')"
 if [[ -z "$UDID" || "$UDID" == "null" ]]; then
