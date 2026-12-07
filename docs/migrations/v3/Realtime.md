@@ -396,56 +396,58 @@ An app that builds state from Postgres changes follows four steps:
 
 ```swift
 // v3
-func sync() async {
+func sync() async throws {
   let channel = await supabase.channel("todos-sync")
   let changes = await channel.postgresChanges(of: Todo.self, table: "todos")
   let events = await channel.events()
   let statuses = await channel.statusChanges()
   let sessionChanges = supabase.auth.events()
-  await withTaskGroup(of: Void.self) { group in
-    group.addTask {
-      for await change in changes { await store.apply(change) }
-    }
-    group.addTask {
-      for await event in events where event == .resubscribed {
-        // A failed reload ends this sync, so the caller can report it and start again.
-        do { try await store.load() } catch { return }
+  do {
+    try await withThrowingTaskGroup(of: Void.self) { group in
+      group.addTask {
+        for await change in changes { await store.apply(change) }
       }
-    }
-    group.addTask {
-      var status = statuses.makeAsyncIterator()
-      var session = sessionChanges.makeAsyncIterator()
-      while true {
-        do {
-          try await channel.subscribe()
-          try await store.load()
-          // Joined and loaded. Wait until the channel fails for good. Skip the statuses
-          // from before this join.
-          var joined = false
-          while let next = await status.next() {
-            if case .subscribed = next { joined = true }
-            if joined, case .failed(let error) = next { throw error }
-          }
-          return  // The channel was removed.
-        } catch let error as RealtimeError where error.kind == .unauthorized {
-          // Only a refused token can heal. Wait for a new session, then join again. The
-          // stream was opened first, so it holds a change that came during the join.
-          var renewed = false
-          while let change = await session.next() {
-            if change.event == .signedIn || change.event == .tokenRefreshed {
-              renewed = true
-              break
+      group.addTask {
+        // A failed reload ends this sync and reaches the caller.
+        for await event in events where event == .resubscribed { try await store.load() }
+      }
+      group.addTask {
+        var status = statuses.makeAsyncIterator()
+        var session = sessionChanges.makeAsyncIterator()
+        // Any other error, a failed load, or cancellation ends this sync and reaches the caller.
+        while true {
+          do {
+            try await channel.subscribe()
+            try await store.load()
+            // Joined and loaded. Wait until the channel fails for good. Skip the statuses
+            // from before this join.
+            var joined = false
+            while let next = await status.next() {
+              if case .subscribed = next { joined = true }
+              if joined, case .failed(let error) = next { throw error }
             }
+            return  // The channel was removed.
+          } catch let error as RealtimeError where error.kind == .unauthorized {
+            // Only a refused token can heal. Wait for a new session, then join again. The
+            // stream was opened first, so it holds a change that came during the join.
+            var renewed = false
+            while let change = await session.next() {
+              if change.event == .signedIn || change.event == .tokenRefreshed {
+                renewed = true
+                break
+              }
+            }
+            guard renewed else { throw error }
           }
-          guard renewed else { return }
-        } catch {
-          return  // Another failure, a failed load, or cancellation ends this sync.
         }
       }
+      // The first task to end stops the others.
+      try await group.next()
+      group.cancelAll()
     }
-    // The first task to end stops the others.
-    await group.next()
-    group.cancelAll()
+  } catch {
+    await supabase.removeChannel(channel)
+    throw error
   }
   await supabase.removeChannel(channel)
 }
@@ -487,7 +489,7 @@ code. Cancel the running sync and wait for it to end before the next one starts:
   previous?.cancel()
   syncTask = Task {
     await previous?.value
-    await sync()
+    do { try await sync() } catch { report(error) }
   }
 }
 ```
