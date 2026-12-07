@@ -397,7 +397,8 @@ An app that builds state from Postgres changes follows four steps:
 // v3
 func sync() async throws {
   // subscribe() returns only when the Postgres changes bindings are live, so no write falls
-  // between the load and the first change.
+  // between the load and the first change. The topic belongs to this sync: a channel that
+  // other code makes first for it keeps its own configuration.
   let channel = await supabase.channel("todos-sync") { config in
     config.postgresChanges.waitsForSubscription = true
   }
@@ -427,9 +428,10 @@ func sync() async throws {
           if case .failed(let error) = status { throw error }
         }
       }
-      // A task that throws cancels the others. Waiting for all of them keeps a status
-      // failure when a stream of a closed channel ends first.
-      try await group.waitForAll()
+      // next() rethrows the first error at once, and leaving the group cancels the other
+      // tasks. A task that ends without an error, such as a stream of a closed channel, does
+      // not end the sync, so a later status failure still reaches the caller.
+      while try await group.next() != nil {}
     }
   } catch {
     await supabase.removeChannel(channel)
@@ -446,8 +448,10 @@ Changes and loads overlap, so the store must reconcile them:
 
 - A change can be in both a snapshot and the stream. Make `apply(_:)` idempotent: write inserts
   and updates as upserts by row ID, and ignore a delete for a row that is not there.
-- A change and a load can arrive in either order. Keep the newest version of each row: drop a
-  change whose `commitTimestamp` is older than the row's `updated_at` column, for example.
+- A change and a load can arrive in either order. Keep the newest version of each row. Order
+  them by a value that both the snapshot rows and the changes carry and that the database sets,
+  such as a version column that a trigger increments. Do not compare clock times that the app
+  writes. If the rows have no such value, the store must define its own order.
 - A reload can finish after a change that it does not contain. Count the changes that
   `apply(_:)` makes, and load again when the count moved while `load()` ran.
 
