@@ -14,7 +14,18 @@ The Supabase SDK for Swift (Auth, PostgREST, Realtime, Storage, Functions). It m
   `npm ci --prefix tools/node` once per worktree.
 - `supabase start` in a project under `Tests/IntegrationTests` adds lines to its `.gitignore`
   and leaves `supabase.lock`. Before you commit, remove the lines it added (keep your own) and
-  delete `supabase.lock`.
+  delete `supabase.lock` and `.supabase.lock.lease`.
+- `./scripts/test-integration.sh` stops at the first project with a failing test, so the
+  secure-email-change and EdDSA projects do not run. Re-run them by hand after such a failure.
+  To run one suite by hand, set `SUPABASE_URL` and `MAILPIT_URL` from `./scripts/stack-env.sh`
+  explicitly. `claimsVerifiesEdDSALocallyAgainstJWKS` can fail when the EdDSA project runs twice
+  in a row, because the second run makes a new key.
+- On a macOS 28 host, `./scripts/check-compile-failures.sh` fails for every fixture. Check one
+  fixture by hand: `swiftc -typecheck -target arm64-apple-macosx14.0 -sdk
+  $DEVELOPER_DIR/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -I
+  "$(swift build --show-bin-path)/Modules" <fixture>`.
+- After a change to a public type that tests use, the test build can fail to link with undefined
+  symbols from stale integration-test objects. `touch` those test files and build again.
 - A stopped test run can leave `swiftpm-testing-helper` holding the `.build` lock. Find it with
   `pgrep -fl swiftpm-testing-helper` and stop only the one under this worktree's path
   (`kill <pid>`), since other worktrees' test runs use the same helper.
