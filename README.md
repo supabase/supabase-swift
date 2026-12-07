@@ -236,16 +236,20 @@ it from supabase-swift's source with your own `git` and Swift 6.2 (Xcode 26) or 
 per commit. The build needs network access to github.com. By default, the CLI builds the
 supabase-swift version that your `Package.resolved` pins. To choose another source, pass
 `--swift-typegen-source` with a version, a branch, a full commit SHA, or a local checkout. Before
-the build, the CLI checks that the commit is supabase-swift's own: the version tag must point at it,
-or it must be on the upstream branch. It does not build a commit from a fork or a pull request.
-Windows is not supported.
+it builds a version, a branch or a commit, the CLI checks that the commit is supabase-swift's own:
+the version tag must point at it, or it must be on the upstream branch. It does not build a commit
+from a fork or a pull request. A local checkout skips this check, because the CLI builds that
+working tree as it is, with any uncommitted changes. Windows is not supported.
 
 The first run for a commit builds the generator and takes a few minutes, mostly to compile
 swift-syntax: about 5.5 minutes on an Apple M3 with Swift 6.4, and 4.5 to 5.3 minutes on Linux
 aarch64 with Swift 6.2.4 in Docker. The CLI prints a line to standard error when the build starts.
-Later runs for the same commit use the cache and run no `git` or `swift` command. A new
-supabase-swift commit in your `Package.resolved` builds again. To avoid a build on a CI machine,
-keep the cache directory (`$XDG_CACHE_HOME/supabase/typegen`, or `~/Library/Caches/supabase/typegen`
+When the commit comes from your `Package.resolved` or from a full SHA, later runs use the cache and
+run no `git` or `swift` command. A version, a branch or the latest release is resolved with
+`git ls-remote` on every run, which needs network access, and then uses the cache when it holds
+that commit. A local checkout is never cached: it runs `swift build` on every run, which is
+incremental after the first. A new supabase-swift commit in your `Package.resolved` builds again.
+To avoid a build on a CI machine, keep the cache directory (`$XDG_CACHE_HOME/supabase/typegen`, or `~/Library/Caches/supabase/typegen`
 on macOS and `~/.cache/supabase/typegen` elsewhere) between runs.
 
 supabase-swift 2.x has no generator. When your `Package.resolved` pins a 2.x version, the build
