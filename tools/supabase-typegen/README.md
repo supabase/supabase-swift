@@ -7,6 +7,21 @@ swift-format dependency would reach every app that depends on `Supabase` and pin
 swift-syntax to one major. Its `CamelToSnake.swift` is a symlink to the `@Table` macro's source, so
 the generator decides `@Column` with the macro's own function.
 
+## Running it on an app
+
+An app does not build or install this package. `supabase gen types --lang swift` (Supabase CLI
+3.3.0 and later) builds it from the supabase-swift commit in the app's `Package.resolved`, with the
+app's own `git` and Swift 6.2 (Xcode 26) or newer, and needs network access to github.com. The first
+run for a commit takes a few minutes, about 5.5 minutes on an Apple M3 with Swift 6.4, and 4.5 to
+5.3 minutes on Linux aarch64 with Swift 6.2.4 in Docker, mostly for swift-syntax. It caches the
+binary per commit, and later runs reuse it. supabase-swift 2.x has no generator, so a 2.x pin fails
+with a request to update to 3.0.0-alpha.1 or newer. To run a build of your own, such as a change to
+the generator, pass `--swift-typegen-source ./path/to/supabase-swift`: it builds in that
+checkout's `.build` folder, so later runs are incremental. See "Generate database types" in the
+[README](../../README.md#generate-database-types).
+
+## Building and testing it
+
 Run these from the repository root:
 
 ```bash
