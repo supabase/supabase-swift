@@ -387,8 +387,7 @@ status of `statusChanges()`, `.failed`, not from `events()`.
 
 An app that builds state from Postgres changes follows four steps:
 
-1. Open the `postgresChanges` streams, `events()`, and `statusChanges()`. To recover from a
-   refused token, also open `auth.events()`, so that no session change is missed.
+1. Open the `postgresChanges` streams, `events()`, and `statusChanges()`.
 2. Call `subscribe()`.
 3. Load the state.
 4. Load it again each time `events()` emits `.resubscribed`, because the changes sent while the
@@ -401,44 +400,20 @@ func sync() async throws {
   let changes = await channel.postgresChanges(of: Todo.self, table: "todos")
   let events = await channel.events()
   let statuses = await channel.statusChanges()
-  let sessionChanges = supabase.auth.events()
   do {
+    try await channel.subscribe()
+    try await store.load()
+    // The streams buffer what came during the first load, so the loads run one at a time.
     try await withThrowingTaskGroup(of: Void.self) { group in
       group.addTask {
         for await change in changes { await store.apply(change) }
       }
       group.addTask {
-        // A failed reload ends this sync and reaches the caller.
         for await event in events where event == .resubscribed { try await store.load() }
       }
       group.addTask {
-        var status = statuses.makeAsyncIterator()
-        var session = sessionChanges.makeAsyncIterator()
-        // Any other error, a failed load, or cancellation ends this sync and reaches the caller.
-        while true {
-          do {
-            try await channel.subscribe()
-            try await store.load()
-            // Joined and loaded. Wait until the channel fails for good. Skip the statuses
-            // from before this join.
-            var joined = false
-            while let next = await status.next() {
-              if case .subscribed = next { joined = true }
-              if joined, case .failed(let error) = next { throw error }
-            }
-            return  // The channel was removed.
-          } catch let error as RealtimeError where error.kind == .unauthorized {
-            // Only a refused token can heal. Wait for a new session, then join again. The
-            // stream was opened first, so it holds a change that came during the join.
-            var renewed = false
-            while let change = await session.next() {
-              if change.event == .signedIn || change.event == .tokenRefreshed {
-                renewed = true
-                break
-              }
-            }
-            guard renewed else { throw error }
-          }
+        for await status in statuses {
+          if case .failed(let error) = status { throw error }
         }
       }
       // The first task to end stops the others.
@@ -453,6 +428,9 @@ func sync() async throws {
 }
 ```
 
+A failed join, a failed load, and a channel that becomes `.failed` end the sync, remove the
+channel, and reach the caller.
+
 `store.apply(_:)` and `store.load()` run in separate tasks, so a change can arrive while a reload
 waits for the server. Make `load()` keep it: for example, count the changes that `apply(_:)`
 makes, and load again when the count moved while `load()` ran. Otherwise the reload writes an
@@ -462,15 +440,17 @@ older snapshot over the newer row.
 
 The client already retries every join failure that a retry can fix: timeouts, transient server
 errors, rate limits, socket drops, and one expired token. So `.failed` means that the same join
-will fail again. Do not call `subscribe()` again in a loop. Fix the cause first:
+will fail again. Do not call `subscribe()` again in a loop. Fix the cause, then start the sync
+again:
 
-- `.unauthorized`: the token or an RLS policy refused the join. `subscribe()` on the same channel
-  is allowed. Call it once after the session changes, as the sample does for the first join and
-  for a rejoin. If the policy refuses the user, it fails again and waits for the next session
-  change, so it does not loop.
+- `.unauthorized`: the token or an RLS policy refused the join. Start the sync again when the
+  session changes, from the code that already observes auth, such as a `.task(id:)` keyed on
+  `auth.session?.accessToken`. `SupabaseClient` passes a new token to Realtime in a task of its
+  own, so call `await supabase.realtime.setAuth(session.accessToken)` first to make the join
+  use it. If the policy still refuses the user, the sync fails again and waits for the next
+  session change, so it does not loop.
 - `.channelClosed`: the server shut the channel down, for example on the messages-per-second
-  limit. The channel is spent, and `subscribe()` throws `.channelRemoved`. Remove it, and start
-  again later with a new channel.
+  limit. Start again later; the sync makes a new channel.
 - `.decoding`, `.invalidRequest`, and other kinds: a bug or a configuration problem. Report it.
 
 ### Two starts that overlap
@@ -489,7 +469,13 @@ code. Cancel the running sync and wait for it to end before the next one starts:
   previous?.cancel()
   syncTask = Task {
     await previous?.value
-    do { try await sync() } catch { report(error) }
+    do {
+      try await sync()
+    } catch is CancellationError {
+      // A restart cancelled this sync. That is not a failure.
+    } catch {
+      report(error)
+    }
   }
 }
 ```

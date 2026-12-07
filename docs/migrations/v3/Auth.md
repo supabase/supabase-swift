@@ -11,8 +11,9 @@ password and observes the session, read these parts first:
 
 1. In "Silent changes": "`Session`, `User`, `UserIdentity` and `Factor` encode with snake_case
    keys" (if your app caches these values with its own coder), "Free-form keys are no longer
-   rewritten" (if your app sends `userMetadata` or other JSON of its own), "Initial session can
-   be expired", "The stored session loads asynchronously", "Auth events are delivered
+   rewritten" (if your app sends `userMetadata` or other JSON of its own), "Network, decoding
+   and encoding errors are wrapped" (if your app catches `URLError`), "Initial session can be
+   expired", "The stored session loads asynchronously", "Auth events are delivered
    asynchronously", and "`signOut()` signs out only this device". The other entries are about the
    Keychain, the refresh internals, OAuth, OTP, and MFA.
 2. [`signUp` returns `SignUpResult`](#signup-returns-signupresult).
@@ -1173,18 +1174,21 @@ SwiftUI".
 because the device is offline (see "Initial session can be expired"). Show the signed-in UI for
 it. Do not hide it behind a spinner:
 
-- Each request that sends the access token calls `session()` first. With `autoRefresh:
-  .automatic` or `.manual`, `session()` refreshes an expired session before the request goes
-  out. When that refresh fails for a network error, the request throws, as any request does
-  while the device is offline. Handle it as you handle a failed request. With `.disabled`,
-  `session()` does not refresh and throws `AuthError` of kind `.refreshDisabled`. The request
-  then throws its module's error, such as `StorageError`, with kind `.accessToken` and that
-  `AuthError` in `underlyingError`. See
+- A request that uses the current session, such as a PostgREST, Storage, or Functions request
+  or `auth.user()`, calls `session()` first. A call that takes a token you pass, such as
+  `auth.user(jwt:)`, does not. With `autoRefresh: .automatic` or `.manual`, `session()`
+  refreshes an expired session before the request goes out. When that refresh fails for a
+  network error, the request throws, as any request does while the device is offline. Handle it
+  as you handle a failed request. With `.disabled`, `session()` does not refresh and throws
+  `AuthError` of kind `.refreshDisabled`. An Auth call throws that error as it is. A PostgREST,
+  Storage, or Functions request throws its module's error, such as `StorageError`, with kind
+  `.accessToken` and that `AuthError` in `underlyingError`. See
   [`autoRefreshToken` is `autoRefresh`](#autorefreshtoken-is-autorefresh).
 - With `.automatic`, the default, auto refresh retries the failed refresh with a backoff, and
-  again when the app returns to the foreground. With `.manual`, nothing retries it until a
-  request calls `session()`, so an idle screen does not recover on its own. A successful refresh
-  changes the status to `.signedIn` with the new session.
+  again when the app returns to the foreground. With `.manual`, the client does not retry on its
+  own: the next refresh comes when a request calls `session()` or when you call
+  `refreshSessionIfNeeded()`, for example from a `BGAppRefreshTask`. An idle screen does not
+  recover by itself. A successful refresh changes the status to `.signedIn` with the new session.
 - When the server rejects the refresh token of an expired session, the status changes to
   `.signedOut(.sessionExpired)` or `.signedOut(.sessionRevoked)`, and a `switch` on
   `auth.status` shows the sign-in UI. A rejection while the access token is still valid keeps
