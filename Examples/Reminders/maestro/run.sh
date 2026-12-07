@@ -4,23 +4,37 @@
 # Usage: maestro/run.sh [flow.yaml ...]     (default: every flow in maestro/flows)
 #
 # Env vars (all optional):
-#   SIMULATOR   Simulator name (default: iPhone 18 Pro)
+#   SIMULATOR   Simulator name (default: the newest available iPhone Pro)
 #   SKIP_BUILD  Set to 1 to reuse the last build
 #   SKIP_RESET  Set to 1 to keep the database as it is
+#   MAESTRO_DRIVER_STARTUP_TIMEOUT  Milliseconds to wait for the XCUITest driver (default: 180000)
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 PROJECT="$(cd "$HERE/.." && pwd)"
 ROOT="$(cd "$PROJECT/../.." && pwd)"
-SIMULATOR="${SIMULATOR-iPhone 18 Pro}"
+SIMULATOR="${SIMULATOR-}"
 DERIVED_DATA="$ROOT/.build/reminders"
 APP="$DERIVED_DATA/Build/Products/Debug-iphonesimulator/Reminders.app"
+# The XCUITest driver often needs more than Maestro's default time to start on a cold simulator.
+export MAESTRO_DRIVER_STARTUP_TIMEOUT="${MAESTRO_DRIVER_STARTUP_TIMEOUT-180000}"
 
+# Without SIMULATOR, pick the newest iPhone Pro of the newest iOS runtime.
 UDID="$(xcrun simctl list --json devices available \
-  | jq -r --arg name "$SIMULATOR" \
-    '[.devices | to_entries | sort_by(.key) | .[].value[] | select(.name == $name)] | last | .udid')"
+  | jq -r --arg name "$SIMULATOR" '
+    [.devices | to_entries
+      | map(select(.key | contains(".iOS-")))
+      | sort_by(.key | capture("iOS-(?<v>[0-9-]+)$").v | split("-") | map(tonumber))
+      | .[].value[]
+      | select(if $name == "" then .name | test("^iPhone [0-9]+ Pro$") else .name == $name end)]
+    | sort_by(if $name == "" then (.name | capture("(?<n>[0-9]+)").n | tonumber) else 0 end)
+    | last | .udid')"
 if [[ -z "$UDID" || "$UDID" == "null" ]]; then
-  echo "No available simulator named '$SIMULATOR'." >&2
+  if [[ -n "$SIMULATOR" ]]; then
+    echo "No available simulator named '$SIMULATOR'." >&2
+  else
+    echo "No available iPhone Pro simulator. Set SIMULATOR to a simulator name." >&2
+  fi
   exit 1
 fi
 
