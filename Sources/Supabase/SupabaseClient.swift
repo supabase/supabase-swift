@@ -257,6 +257,7 @@ public final class SupabaseClient: Sendable {
       autoRefresh: configuration.auth.accessToken == nil
         ? configuration.auth.autoRefresh : .disabled,
       observesAppLifecycle: configuration.auth.observesAppLifecycle,
+      initialRefreshTimeout: configuration.auth.initialRefreshTimeout,
       http: Self.resolveHTTP(
         global: configuration.global.http
       ),

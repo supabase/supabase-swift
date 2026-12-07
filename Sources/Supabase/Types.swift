@@ -105,6 +105,12 @@ extension SupabaseClient {
       /// ``AuthClient/Configuration/observesAppLifecycle``.
       public var observesAppLifecycle: Bool
 
+      /// How long the Auth client waits, when it starts with an expired stored session, for one
+      /// refresh of that session before it delivers ``AuthEvent/initialSession``. Defaults to
+      /// 5 seconds. A value of zero or less turns the start-up refresh off. See
+      /// ``AuthClient/Configuration/initialRefreshTimeout``.
+      public var initialRefreshTimeout: Duration
+
       /// Whether to automatically retry transient Auth errors on `GET` requests. Defaults to
       /// `true`. See ``AuthClient/Configuration/retryEnabled``.
       public var retryEnabled: Bool
@@ -129,6 +135,8 @@ extension SupabaseClient {
       ///   - storageKey: The storage key for the session. `nil` derives it from the project.
       ///   - autoRefresh: When the client refreshes the session.
       ///   - observesAppLifecycle: Whether auto refresh follows the app's foreground state.
+      ///   - initialRefreshTimeout: How long to wait for the refresh of an expired stored session
+      ///     before ``AuthEvent/initialSession``. Defaults to 5 seconds.
       ///   - retryEnabled: Whether to retry transient errors on `GET` requests.
       ///   - accessToken: A third-party token source. When set, ``SupabaseClient/auth`` cannot be
       ///     used.
@@ -139,6 +147,7 @@ extension SupabaseClient {
         storageKey: String? = nil,
         autoRefresh: AuthClient.AutoRefreshPolicy = .automatic,
         observesAppLifecycle: Bool = true,
+        initialRefreshTimeout: Duration = .seconds(5),
         retryEnabled: Bool = true,
         accessToken: (@Sendable () async throws -> String?)? = nil
       ) {
@@ -148,6 +157,7 @@ extension SupabaseClient {
         self.storageKey = storageKey
         self.autoRefresh = autoRefresh
         self.observesAppLifecycle = observesAppLifecycle
+        self.initialRefreshTimeout = initialRefreshTimeout
         self.retryEnabled = retryEnabled
         self.accessToken = accessToken
       }
