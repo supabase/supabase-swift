@@ -3,6 +3,24 @@
 This file covers the changes to the `Realtime` module from v2 to v3. See
 [the v3 migration overview](../../../V3_MIGRATION.md) for steps that apply to every module.
 
+## Start here
+
+Most of this file is about presence, broadcast, and pushes. If your app only listens to Postgres
+changes, read these parts first:
+
+1. In "Silent changes": "A rejoin misses events", "`subscribe()` has no attempt limit", "A socket
+   drop does not stop `subscribe()`", "A `subscribe()` that gives up leaves the channel
+   `.failed`", "A removed channel is spent", "`removeChannel(_:)` also leaves a channel that is
+   joining", and "A `postgresChanges` stream opened after `subscribe()` works".
+2. [`RealtimeClient` is an actor, and channel reads are `async`](#realtimeclient-is-an-actor-and-channel-reads-are-async).
+3. [Streams replace callbacks](#streams-replace-callbacks) and
+   [Broadcast and Postgres change payloads](#broadcast-and-postgres-change-payloads).
+4. [Keep Postgres changes state in sync](#keep-postgres-changes-state-in-sync), the full pattern.
+5. [`RealtimeError` is a struct](#realtimeerror-is-a-struct).
+
+Then fix what the compiler still reports with the
+[Renames and type changes](#renames-and-type-changes) table.
+
 ## Silent changes
 
 Changes that still compile but behave differently. Check each one by hand.
@@ -32,6 +50,12 @@ Changes that still compile but behave differently. Check each one by hand.
 - **Reconnect stops on a refused upgrade.** A reconnect attempt that the server refuses with HTTP
   401, 403 or 404 ends in `.disconnected` instead of retrying forever. Fix the key or token, then
   call `connect()` again.
+- **A rejoin misses events.** After a socket drop, a `disconnect()` and `connect()`, a server
+  error on the channel, or a new `postgresChanges` stream, the channel joins again on its own and
+  `events()` emits `.resubscribed`. The server does not replay the changes it sent while the
+  channel was away. An app that builds state from Postgres changes must load that state again on
+  `.resubscribed`. See
+  [Keep Postgres changes state in sync](#keep-postgres-changes-state-in-sync).
 - **`subscribe()` has no attempt limit.** It retries until the join succeeds, fails for good, or
   its task is cancelled. After a timeout or a transient server error it rejoins after 1, 2 and
   5 s, then every 10 s. After a rate limit it waits 30 s. An expired token gets one rejoin at once
@@ -89,9 +113,14 @@ Changes that still compile but behave differently. Check each one by hand.
   `channel(_:configure:)`. Search for `removeChannel(`.
 - **`removeChannel(_:)` also leaves a channel that is joining.** v2 left only a subscribed
   channel. The call returns when the leave ends. A new channel for the same topic can subscribe
-  at once, while that leave runs. A second `removeChannel(_:)` for the same channel, made while
-  the first runs, returns at once. Search for `removeChannel(` followed by `channel(` for the
-  same topic.
+  at once, while that leave runs. The client routes the join and leave replies and the close and
+  error frames by their join reference, so the old channel's leave never ends the new channel's
+  join. Broadcast and Postgres changes frames go to the live channel of the topic, so the new
+  channel can get a change that the old join was sent just before its leave. A second `removeChannel(_:)` for the
+  same channel, made while the first runs, returns at once. A random topic per start, which v2
+  apps used to get a fresh channel, is no longer needed. Search for `removeChannel(` followed by
+  `channel(` for the same topic. If two starts of your code can overlap, see
+  [Keep Postgres changes state in sync](#keep-postgres-changes-state-in-sync).
 - **Channel actions need a live client.** A channel holds its client weakly. After the
   `RealtimeClient` is released, `subscribe()`, `broadcast`, `track`, `untrack` and `httpSend`
   throw `RealtimeError` with `kind == .notConnected`, and
@@ -116,8 +145,11 @@ Changes that still compile but behave differently. Check each one by hand.
   `.connecting` for the whole reconnect. Code that waits for `.connecting` after a drop must
   also accept `.reconnecting`.
 - **A `subscribe()` that gives up leaves the channel `.failed`.** v2 moved it back to
-  `.unsubscribed`. A server close during the join also ends in `.failed`. A first join that its
-  caller cancels, or that `disconnect()` stops, still ends in `.unsubscribed`.
+  `.unsubscribed`. A server close during the join also ends in `.failed`. An automatic rejoin
+  that the server refuses for good ends in `.failed` the same way, with no `subscribe()` call to
+  throw. A first join that its caller cancels, or that `disconnect()` stops, still ends in
+  `.unsubscribed`. See [Keep Postgres changes state in sync](#keep-postgres-changes-state-in-sync)
+  for how to handle `.failed`.
 - **`SupabaseClient` uses the global logger and HTTP settings for Realtime.**
   `SupabaseClient.Configuration.Realtime` has no `logger` or `http`. Realtime uses
   `Configuration.Global.logger` and `Configuration.Global.http`. See
@@ -350,6 +382,133 @@ from them. With `broadcast.waitsForReplication` on, it emits `.replicationReady`
 error announces a shutdown, so any shutdown before `.replicationReady` emits
 `.replicationFailed(_:)` with its reason. Read the reason of a later shutdown from the last
 status of `statusChanges()`, `.failed`, not from `events()`.
+
+## Keep Postgres changes state in sync
+
+An app that builds state from Postgres changes follows four steps:
+
+1. Open the `postgresChanges` streams, `events()`, and `statusChanges()`.
+2. Call `subscribe()`.
+3. Load the state.
+4. Load it again each time `events()` emits `.resubscribed`, because the changes sent while the
+   channel was away are lost.
+
+```swift
+// v3
+func sync() async throws {
+  // subscribe() returns only when the Postgres changes bindings are live, so no write falls
+  // between the load and the first change. The topic belongs to this sync: a channel that
+  // other code makes first for it keeps its own configuration.
+  let channel = await supabase.channel("todos-sync") { config in
+    config.postgresChanges.waitsForSubscription = true
+  }
+  let changes = await channel.postgresChanges(of: Todo.self, table: "todos")
+  let events = await channel.events()
+  let statuses = await channel.statusChanges()
+  do {
+    try await channel.subscribe()
+    try await store.load()
+    // The streams buffer what came during the first load, so the loads run one at a time.
+    try await withThrowingTaskGroup(of: Void.self) { group in
+      group.addTask {
+        for await change in changes { await store.apply(change) }
+      }
+      group.addTask {
+        for await event in events {
+          switch event {
+          case .resubscribed: try await store.load()
+          // The channel stays subscribed, but no change comes. End the sync.
+          case .postgresChangesFailed(let reason): throw SyncError.postgresChanges(reason)
+          default: break
+          }
+        }
+      }
+      group.addTask {
+        for await status in statuses {
+          if case .failed(let error) = status { throw error }
+        }
+      }
+      // next() rethrows the first error at once, and leaving the group cancels the other
+      // tasks. A task that ends without an error, such as a stream of a closed channel, does
+      // not end the sync, so a later status failure still reaches the caller.
+      while try await group.next() != nil {}
+    }
+    // Every stream ended without an error: the server closed the channel with no reason.
+    try Task.checkCancellation()
+    throw SyncError.channelClosed
+  } catch {
+    await supabase.removeChannel(channel)
+    throw error
+  }
+}
+```
+
+A failed join, a failed load, a failed Postgres changes setup, a channel that becomes `.failed`,
+and a channel that the server closes end the sync, remove the channel, and reach the caller.
+
+Changes and loads overlap, so the store must reconcile them:
+
+- A change can be in both a snapshot and the stream. Make `apply(_:)` idempotent: write inserts
+  and updates as upserts by row ID, and ignore a delete for a row that is not there.
+- A change and a load can arrive in either order. Keep the newest version of each row. Order
+  them by a value that both the snapshot rows and the changes carry and that the database sets,
+  such as a version column that a trigger fills from one sequence for the whole table. A shared
+  sequence keeps growing when a row is deleted and inserted again with the same ID; a counter
+  per row starts again and can lose to the tombstone. Do not compare clock times that the app
+  writes. If the rows have no such value, the store must define its own order.
+- A delete leaves no row to compare, so a reload that omits a deleted row cannot stop an older
+  buffered insert from bringing it back. Keep the tombstone in the database: delete rows softly,
+  with a `deleted` flag and the same version column, and make the reload return those rows too.
+  A tombstone that only the store keeps does not cover a delete made while the channel was
+  away.
+- A reload can finish after a change that it does not contain. Count the changes that
+  `apply(_:)` makes, and load again when the count moved while `load()` ran.
+
+### A channel that becomes `.failed`
+
+The client already retries every join failure that a retry can fix: timeouts, transient server
+errors, rate limits, socket drops, and one expired token. So `.failed` means that the same join
+will fail again. Do not call `subscribe()` again in a loop. Fix the cause, then start the sync
+again:
+
+- `.unauthorized`: the token or an RLS policy refused the join. Start the sync again when the
+  session changes, from the code that already observes auth, such as a `.task(id:)` keyed on
+  `auth.session?.accessToken`. `SupabaseClient` passes a new token to Realtime in a task of its
+  own, so call `await supabase.realtime.setAuth(session.accessToken)` first to make the join
+  use it. If the policy still refuses the user, the sync fails again and waits for the next
+  session change, so it does not loop.
+- `.channelClosed`: the server shut the channel down, for example on the messages-per-second
+  limit. Start again later; the sync makes a new channel.
+- `.decoding`, `.invalidRequest`, and other kinds: a bug or a configuration problem. Report it.
+
+### Two starts that overlap
+
+`channel(_:configure:)` returns the same channel for a topic until you remove it. So when two
+starts of your sync overlap, for example on a network change and a scene-phase change at once,
+they can share one channel, and the `removeChannel(_:)` of one ends the streams of the other.
+The SDK side is safe: a new channel for a topic can subscribe while the old one leaves (see
+"`removeChannel(_:)` also leaves a channel that is joining"). Keep one sync at a time in your
+code. Cancel the running sync and wait for it to end before the next one starts:
+
+```swift
+// v3
+@MainActor func restartSync() {
+  let previous = syncTask
+  previous?.cancel()
+  syncTask = Task {
+    await previous?.value
+    do {
+      try await sync()
+    } catch is CancellationError {
+      // A restart cancelled this sync. That is not a failure.
+    } catch {
+      report(error)
+    }
+  }
+}
+```
+
+With this, a fixed topic is enough. You do not need a random topic for each start.
 
 ## Streams replace callbacks
 
