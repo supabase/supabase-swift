@@ -190,7 +190,7 @@ struct PostgrestBuilderTests {
     let error = await #expect(throws: PostgrestError.self) {
       let _: User? = try await sut.from("users").select().maybeSingle().execute().value
     }
-    #expect(error?.code == "PGRST116")
+    #expect(error?.code == .notExactlyOneRow)
   }
 
   @Test

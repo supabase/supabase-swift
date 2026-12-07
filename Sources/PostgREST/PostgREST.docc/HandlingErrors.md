@@ -35,8 +35,9 @@ do {
 }
 ```
 
-- ``PostgrestError/Code-swift.struct`` has static members for common PostgreSQL codes. Compare
-  any other code with a string literal: `error.code == "PGRST116"`. It is an open set, so keep a
+- ``PostgrestError/Code-swift.struct`` has static members for common PostgreSQL and PostgREST
+  codes, such as ``PostgrestError/Code-swift.struct/notExactlyOneRow`` for `PGRST116`. Compare
+  any other code with a string literal: `error.code == "PGRST129"`. It is an open set, so keep a
   fallback branch.
 - ``PostgrestError/serverError`` is the rest of the body: `message`, `details` and `hint`. It is
   `nil` when the body was not a PostgREST error payload, for example a page from a proxy.
@@ -46,7 +47,7 @@ do {
 ### No row, or more than one
 
 ``PostgrestRequestBuilder/single()`` throws when the result is not exactly one row. The code is
-`PGRST116`. To get `nil` for no row, use ``PostgrestRequestBuilder/maybeSingle()`` and decode
+`PGRST116`, ``PostgrestError/Code-swift.struct/notExactlyOneRow``. To get `nil` for no row, use ``PostgrestRequestBuilder/maybeSingle()`` and decode
 an optional. More than one row still throws `PGRST116`, on the typed and untyped APIs alike.
 
 ```swift

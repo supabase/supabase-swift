@@ -283,6 +283,21 @@ supporting_symbols:
   - PostgrestError.Code.deadlockDetected
   - PostgrestError.Code.queryCanceled
   - PostgrestError.Code.raiseException
+  - PostgrestError.Code.connectionPoolTimeout
+  - PostgrestError.Code.invalidQueryParameter
+  - PostgrestError.Code.invalidRequestBody
+  - PostgrestError.Code.invalidRange
+  - PostgrestError.Code.notExactlyOneRow
+  - PostgrestError.Code.maxAffectedExceeded
+  - PostgrestError.Code.relationshipNotFound
+  - PostgrestError.Code.ambiguousEmbedding
+  - PostgrestError.Code.functionNotFound
+  - PostgrestError.Code.ambiguousFunction
+  - PostgrestError.Code.columnNotFound
+  - PostgrestError.Code.tableNotFound
+  - PostgrestError.Code.invalidJWT
+  - PostgrestError.Code.anonymousAccessDisabled
+  - PostgrestError.Code.invalidJWTClaims
   - PostgrestError.ServerError
   - PostgrestError.ServerError.init
   - PostgrestError.ServerError.message
