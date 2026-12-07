@@ -179,6 +179,7 @@ pkce
 PKCE
 pkcs
 pkey
+pkill
 plainto
 plfts
 pointfreeco
