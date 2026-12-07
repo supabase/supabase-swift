@@ -107,8 +107,11 @@ extension SupabaseClient {
 
       /// How long the Auth client waits, when it starts with an expired stored session, for one
       /// refresh of that session before it delivers ``AuthEvent/initialSession``. Defaults to
-      /// 5 seconds. A value of zero or less turns the start-up refresh off. See
-      /// ``AuthClient/Configuration/initialRefreshTimeout``.
+      /// 5 seconds. A value of zero or less turns the start-up refresh off.
+      ///
+      /// The client refreshes at start-up only under ``AuthClient/AutoRefreshPolicy/automatic``.
+      /// With `.manual` or `.disabled`, or when ``accessToken`` is set, this value has no effect.
+      /// See ``AuthClient/Configuration/initialRefreshTimeout``.
       public var initialRefreshTimeout: Duration
 
       /// Whether to automatically retry transient Auth errors on `GET` requests. Defaults to
