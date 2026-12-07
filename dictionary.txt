@@ -179,7 +179,6 @@ pkce
 PKCE
 pkcs
 pkey
-pkill
 plainto
 plfts
 pointfreeco
@@ -398,6 +397,7 @@ significand
 swiftlint
 simctl
 pgdelta
+pgrep
 borderless
 xcrun
 xcodegen
