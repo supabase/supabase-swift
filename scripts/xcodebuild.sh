@@ -67,6 +67,20 @@ if [[ -n "$XCODEBUILD_ARGUMENT" ]]; then
 fi
 XCODEBUILD_ARGS+=("${XCODEBUILD_FLAGS[@]}")
 
+# A test that hangs fails after this many seconds instead of stalling the job until its timeout.
+# The allowance covers Swift Testing tests too.
+if [[ "$XCODEBUILD_ARGUMENT" == test ]]; then
+  XCODEBUILD_ARGS+=(
+    -test-timeouts-enabled YES
+    -default-test-execution-time-allowance "${TEST_TIME_ALLOWANCE-120}"
+    -maximum-test-execution-time-allowance "${TEST_TIME_ALLOWANCE-120}"
+  )
+fi
+
+# Without this, xcodebuild buffers its output when it writes to a pipe, so a log stops kilobytes
+# before the test that is running.
+export NSUnbufferedIO=YES
+
 if command -v xcbeautify >/dev/null 2>&1; then
   xcodebuild "${XCODEBUILD_ARGS[@]}" | xcbeautify
 else
