@@ -221,9 +221,13 @@ struct ResumableStore: Sendable {
   /// touched, since ``directory`` can be a folder the app shares, such as an app group
   /// container.
   ///
+  /// A stale record goes to `prune`, which removes it unless told otherwise.
+  ///
   /// - Throws: The file system's error when the record exists but cannot be read, for example
   ///   while data protection locks it. The record is kept.
-  func record(fingerprint: Fingerprint) throws -> ResumableUploadRecord? {
+  func record(
+    fingerprint: Fingerprint, prune: ((ResumableUploadRecord) -> Void)? = nil
+  ) throws -> ResumableUploadRecord? {
     let url = recordURL(fingerprint: fingerprint)
     let data: Data
     do {
@@ -238,18 +242,21 @@ struct ResumableStore: Sendable {
       return nil
     }
     guard !isStale(record) else {
-      remove(record)
+      (prune ?? remove)(record)
       return nil
     }
     return record
   }
 
   /// Every live record, oldest first. Stale and corrupt ones are removed on the way (see
-  /// ``record(fingerprint:)``); one that cannot be read is skipped and kept. Files whose name
-  /// does not parse as a ``Fingerprint`` are not the store's, and are ignored.
+  /// ``record(fingerprint:prune:)``), a stale one through `prune`; one that cannot be read is
+  /// skipped and kept. Files whose name does not parse as a ``Fingerprint`` are not the
+  /// store's, and are ignored.
   ///
   /// - Throws: ``StorageError`` when the directory cannot be read.
-  func records() throws -> [ResumableUploadRecord] {
+  func records(
+    prune: ((ResumableUploadRecord) -> Void)? = nil
+  ) throws -> [ResumableUploadRecord] {
     guard FileManager.default.fileExists(atPath: directory.path) else { return [] }
     let names: [String]
     do {
@@ -263,7 +270,7 @@ struct ResumableStore: Sendable {
     return
       names
       .compactMap(Fingerprint.init(recordFileName:))
-      .compactMap { try? record(fingerprint: $0) }
+      .compactMap { try? record(fingerprint: $0, prune: prune) }
       .sorted { $0.createdAt < $1.createdAt }
   }
 
@@ -272,6 +279,15 @@ struct ResumableStore: Sendable {
     if record.source == .sandboxCopy {
       try? FileManager.default.removeItem(at: sandboxCopyURL(fingerprint: record.fingerprint))
     }
+  }
+
+  /// Removes `record` only while the record on disk is still `record`. A prune that read a
+  /// stale record must not delete one that replaced it since, such as one a recreate wrote.
+  func removeIfUnchanged(_ record: ResumableUploadRecord) {
+    guard let data = try? Data(contentsOf: recordURL(fingerprint: record.fingerprint)),
+      (try? Self.decoder.decode(ResumableUploadRecord.self, from: data)) == record
+    else { return }
+    remove(record)
   }
 
   /// Deletes the record file and the sandbox copy, if any, for `fingerprint`.

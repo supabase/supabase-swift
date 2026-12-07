@@ -397,6 +397,7 @@ significand
 swiftlint
 simctl
 pgdelta
+pgrep
 borderless
 xcrun
 xcodegen

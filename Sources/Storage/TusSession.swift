@@ -42,6 +42,18 @@ struct TusSession: Sendable {
   let api: StorageAPI
   let options: UploadOptions
 
+  /// Whether `error` is worth a resync and another attempt: a network failure, or an HTTP 408,
+  /// 429 or any 5xx, as the resumable upload spec lists them. Storage answers a stalled `PATCH`
+  /// body with 408 and a held upload lock with 503. Wider than `RetryPolicy.retryableStatuses`,
+  /// which also asks a 429 for `Retry-After`: every tus retry starts with a `HEAD` for the
+  /// server's offset, so replaying a chunk is always safe. Reads the HTTP status, since a
+  /// gateway's error page carries no Storage error body.
+  static func isTransient(_ error: StorageError) -> Bool {
+    if error.kind == .transport { return true }
+    guard let status = error.response?.status.code else { return false }
+    return status == 408 || status == 429 || (500..<600).contains(status)
+  }
+
   func create(
     bucket: String, key: ObjectKey, length: Int64, firstChunk: Data? = nil
   ) async throws -> Created {
@@ -71,10 +83,13 @@ struct TusSession: Sendable {
       expiresAt: head.headerFields[.uploadExpires].flatMap(DownloadResponse.httpDate))
   }
 
-  func offset(of uploadURL: URL) async throws -> Int64 {
+  /// The server's offset for `uploadURL`. With `retried` set to `false`, the HTTP layer sends the
+  /// `HEAD` once, for a caller that retries on its own delays.
+  func offset(of uploadURL: URL, retried: Bool = true) async throws -> Int64 {
     try check(uploadURL)
-    let (head, body) = try await send(
-      api.requests.tusOffset(of: uploadURL, upsert: options.upsert), conflictIsOffset: false)
+    var request = api.requests.tusOffset(of: uploadURL, upsert: options.upsert)
+    request.retried = retried
+    let (head, body) = try await send(request, conflictIsOffset: false)
     try await drain(body)
     return try uploadOffset(of: head)
   }

@@ -50,30 +50,36 @@ final class StorageResumableIntegrationTests {
   }
 
   private func client(
-    transport: FailingTransport? = nil, retryTimeout: Duration = .seconds(60)
+    transport: FailingTransport? = nil,
+    retryDelays: [Duration] = ResumableUploadConfiguration().retryDelays
   ) throws -> StorageClient {
     var configuration = StorageClient.Configuration(
       url: StorageIntegration.url,
       headers: [.authorization: "Bearer \(DotEnv.supabaseSecretKey)"])
     if let transport { configuration.http = .init(transport: transport.transport) }
     configuration.resumable = ResumableUploadConfiguration(
-      retryTimeout: retryTimeout, directory: directory)
+      retryDelays: retryDelays, directory: directory)
     return try StorageClient(configuration: configuration)
   }
 
   /// Sends requests to the local stack. Fails each request whose method is in `failing` as a
-  /// dropped connection would, since a live server cannot drop one on cue, and holds each `HEAD`
-  /// while `holdHead` is set.
+  /// dropped connection would, answers the next request of a method in `statuses` with the first
+  /// status queued for it, since a live server cannot drop a connection or time out a lock on cue,
+  /// and holds each `HEAD` while `holdHead` is set.
   private final class FailingTransport: Sendable {
     let failing = LockIsolated<Set<HTTPRequest.Method>>([])
+    let statuses = LockIsolated<[HTTPRequest.Method: ArraySlice<Int>]>([:])
     let sent = LockIsolated<[HTTPRequest.Method]>([])
     let holdHead = LockIsolated<AsyncStream<Void>?>(nil)
 
     var transport: ClosureTransport {
       let base = URLSessionTransport()
-      return ClosureTransport { [failing, sent, holdHead] request, body in
+      return ClosureTransport { [failing, statuses, sent, holdHead] request, body in
         sent.withValue { $0.append(request.method) }
         if failing.value.contains(request.method) { throw URLError(.networkConnectionLost) }
+        if let status = statuses.withValue({ $0[request.method]?.popFirst() }) {
+          return (HTTPResponse(status: .init(code: status)), HTTPBody(Data("unavailable".utf8)))
+        }
         if request.method == .head, let gate = holdHead.value {
           for await _ in gate { break }
         }
@@ -228,7 +234,7 @@ final class StorageResumableIntegrationTests {
   func aRecordMovedToAnotherHostIsSkippedAndSendsNothing() async throws {
     // A failed PATCH ends the upload loop, so no write of the record races the edit below.
     let failing = FailingTransport()
-    let first = try client(transport: failing, retryTimeout: .zero)
+    let first = try client(transport: failing, retryDelays: [])
     let upload = try bucket(first).resumableUpload(path: "moved-host.bin", fileURL: fileURL)
     failing.failing.setValue([.patch])
     try await upload.start()
@@ -251,6 +257,23 @@ final class StorageResumableIntegrationTests {
     #expect(FileManager.default.fileExists(atPath: recordURL.path))
   }
 
+  /// Storage answers a `PATCH` with 503 when the upload's lock times out. The upload resyncs
+  /// with the live server and finishes, with no `resume()`.
+  @Test
+  func aPatchAnsweredWithA503ResyncsAndFinishes() async throws {
+    let transport = FailingTransport()
+    let client = try client(transport: transport, retryDelays: [.zero, .zero])
+    transport.statuses.setValue([.patch: [503, 503]])
+    let upload = try bucket(client).resumableUpload(path: "unavailable.bin", fileURL: fileURL)
+
+    try await upload.start()
+    _ = try await upload.result
+
+    #expect(transport.count(.head) == 2)
+    try await expectObject(client, path: "unavailable.bin")
+    #expect(try await client.resumableUploads.pending().isEmpty)
+  }
+
   @Test
   func resumeAfterAFailedStartCreatesTheUpload() async throws {
     let transport = FailingTransport()
@@ -271,7 +294,7 @@ final class StorageResumableIntegrationTests {
   @Test
   func cancelOnAPendingHandleLeavesTheUploadAnotherHandleResumes() async throws {
     let transport = FailingTransport()
-    let client = try client(transport: transport, retryTimeout: .zero)
+    let client = try client(transport: transport, retryDelays: [])
     let upload = try bucket(client).resumableUpload(path: "shared-record.bin", fileURL: fileURL)
     transport.failing.setValue([.patch])
     try await upload.start()

@@ -194,6 +194,28 @@ struct ResumableStoreTests {
     #expect(FileManager.default.fileExists(atPath: other.path))
   }
 
+  /// A prune that read a stale record leaves alone a record that replaced it since, such as one
+  /// a recreate wrote, and that record's sandbox copy.
+  @Test
+  func removingARecordThatWasReplacedKeepsTheReplacement() throws {
+    let stale = record(fingerprint: .repeating("d"), source: .sandboxCopy, expiresAt: .distantPast)
+    var replacement = stale
+    replacement.uploadURL = URL(string: "http://localhost/upload/resumable/xyz")!
+    replacement.expiresAt = .distantFuture
+    try store.save(replacement)
+    try Data("abc".utf8).write(to: storeFile(.repeating("d"), "bin"))
+
+    store.removeIfUnchanged(stale)
+
+    #expect(FileManager.default.fileExists(atPath: storeFile(.repeating("d"), "json").path))
+    #expect(FileManager.default.fileExists(atPath: storeFile(.repeating("d"), "bin").path))
+
+    store.removeIfUnchanged(replacement)
+
+    #expect(!FileManager.default.fileExists(atPath: storeFile(.repeating("d"), "json").path))
+    #expect(!FileManager.default.fileExists(atPath: storeFile(.repeating("d"), "bin").path))
+  }
+
   @Test
   func aCorruptRecordIsRemovedWithItsSandboxCopyAndSkipped() throws {
     _ = try writeFile("video.mp4", in: container)
