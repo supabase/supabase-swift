@@ -113,8 +113,10 @@ Changes that still compile but behave differently. Check each one by hand.
   `channel(_:configure:)`. Search for `removeChannel(`.
 - **`removeChannel(_:)` also leaves a channel that is joining.** v2 left only a subscribed
   channel. The call returns when the leave ends. A new channel for the same topic can subscribe
-  at once, while that leave runs. The client routes each server frame by its join reference, so
-  the old channel's leave never ends the new channel's join. A second `removeChannel(_:)` for the
+  at once, while that leave runs. The client routes the join and leave replies and the close and
+  error frames by their join reference, so the old channel's leave never ends the new channel's
+  join. Broadcast and Postgres changes frames go to the live channel of the topic, so the new
+  channel can get a change that the old join was sent just before its leave. A second `removeChannel(_:)` for the
   same channel, made while the first runs, returns at once. A random topic per start, which v2
   apps used to get a fresh channel, is no longer needed. Search for `removeChannel(` followed by
   `channel(` for the same topic. If two starts of your code can overlap, see
@@ -406,7 +408,10 @@ func sync() async {
         for await change in changes { await store.apply(change) }
       }
       group.addTask {
-        for await event in events where event == .resubscribed { try? await store.load() }
+        for await event in events where event == .resubscribed {
+          // A failed reload ends this sync, so the caller can report it and start again.
+          do { try await store.load() } catch { return }
+        }
       }
       group.addTask {
         for await status in statuses {
@@ -423,11 +428,18 @@ func sync() async {
       group.cancelAll()
     }
   } catch {
-    // subscribe() or load() failed, or the task was cancelled.
+    // subscribe() or load() failed, or the task was cancelled. On a first join that
+    // throws .unauthorized, wait for a session change as the status task does, then start
+    // again.
   }
   await supabase.removeChannel(channel)
 }
 ```
+
+`store.apply(_:)` and `store.load()` run in separate tasks, so a change can arrive while a reload
+waits for the server. Make `load()` keep it: for example, count the changes that `apply(_:)`
+makes, and load again when the count moved while `load()` ran. Otherwise the reload writes an
+older snapshot over the newer row.
 
 ### A channel that becomes `.failed`
 

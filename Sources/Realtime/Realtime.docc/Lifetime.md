@@ -75,8 +75,10 @@ channel and its streams stay, and ``RealtimeChannel/subscribe()`` joins again.
 A removed handle is spent. Its actions throw ``RealtimeError/Kind-swift.struct/channelRemoved``,
 its status reads ``RealtimeChannelStatus/unsubscribed``, its presence state is empty, and a new
 stream on it ends at once. Ask the client for a new channel instead. The new handle can
-subscribe at once, even while the old one still leaves the topic: the client routes each server
-frame by its join, so the old leave does not end the new join. A fixed topic is safe to reuse.
+subscribe at once, even while the old one still leaves the topic: the client routes join and
+leave replies by their join, so the old leave does not end the new join. A fixed topic is safe
+to reuse. Broadcast and Postgres changes frames go to the live channel of the topic, so the new
+channel can get a change that reached the old join just before it left.
 
 Two tasks that ask for the same topic at the same time get the same handle, so one task's
 ``RealtimeClient/removeChannel(_:)`` ends the other task's streams. Let one task at a time own a
