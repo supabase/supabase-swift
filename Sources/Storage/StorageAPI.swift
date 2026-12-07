@@ -101,7 +101,7 @@ struct StorageAPI: Sendable {
   /// Sends `request` with the client's default headers and returns the response body.
   ///
   /// Only `GET`, `HEAD` and ``StorageRequest/replayable`` requests are retried, and only when
-  /// ``StorageClient/Configuration/retryEnabled`` is `true`.
+  /// ``StorageClient/Configuration/retryEnabled`` and ``StorageRequest/retried`` are `true`.
   @discardableResult
   func execute(_ request: StorageRequest) async throws -> Data {
     guard let body = try await stream(request).body else { return Data() }
@@ -112,7 +112,7 @@ struct StorageAPI: Sendable {
   /// arrives, with the body still streaming. A non-2xx response throws its ``StorageError``
   /// before returning. A network failure while the body streams throws the same errors.
   func stream(_ request: StorageRequest) async throws -> (head: HTTPResponse, body: HTTPBody?) {
-    var policy = configuration.retryEnabled ? RetryPolicy.default : .disabled
+    var policy = configuration.retryEnabled && request.retried ? RetryPolicy.default : .disabled
     if request.replayable { policy.retryableMethods.insert(request.head.method) }
     let retry = RetryRequestInterceptor(policy: policy, clock: configuration.clock)
     let http = HTTPClient(

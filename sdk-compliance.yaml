@@ -2707,6 +2707,7 @@ features:
       - ResumableUploadConfiguration.init
       - ResumableUploadConfiguration.chunkSize
       - ResumableUploadConfiguration.directory
+      - ResumableUploadConfiguration.retryDelays
       - ResumableUploadConfiguration.retryTimeout
       - StorageClient.Configuration.resumable
       - SupabaseClient.Configuration.Storage.resumable

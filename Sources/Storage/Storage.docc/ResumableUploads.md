@@ -67,14 +67,16 @@ await upload.cancel()
 | Afterwards | `resume()` continues from the server's offset | `result` throws `CancellationError` |
 
 `resume()` also continues a failed upload whose record is still on disk. When `start()` failed
-with a network error before the upload existed on the server, `resume()` creates it again.
+with a network error, or an HTTP 408, 429 or 5xx, before the upload existed on the server,
+`resume()` creates it again.
 
 ### Failures and retries
 
-After a network failure the upload asks the server for its offset and retries, with growing
-waits. When the waits add up to more than `retryTimeout` (60 seconds by default), the upload
-fails with a ``StorageError`` of kind `transport`. Its record stays, so you can call `resume()`
-later, in this process or the next.
+After a network failure, or an HTTP 408, 429 or 5xx, the upload asks the server for its offset
+and retries. It waits each of `retryDelays` in turn (0, 3, 5, 10 and 20 seconds by default) and
+stops when the list runs out or when `retryTimeout` (120 seconds by default) has passed since the
+chunk first failed. Then it fails with the last error. Its record stays, so you can call
+`resume()` later, in this process or the next. A chunk that lands resets both bounds.
 
 A server rejection, such as a file over the bucket's size limit, fails the upload and removes
 its record. Retrying would fail the same way.
@@ -115,7 +117,8 @@ removed the next time it is read.
 
 - `chunkSize` is the bytes per request. Hosted Supabase accepts exactly 6 MiB, the default, for
   every chunk but the last. Change it only for a self-hosted Storage set up for another size.
-- `retryTimeout` is how long the upload retries after a network failure before it fails.
+- `retryDelays` is the wait before each retry of a chunk. An empty list turns retries off.
+- `retryTimeout` is how long a chunk may keep retrying, counted from its first failure.
 - `directory` is where records and copies live. The default is `Application Support`. Pass an
   app group container to share uploads with an app extension.
 

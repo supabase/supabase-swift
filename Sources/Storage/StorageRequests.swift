@@ -13,12 +13,14 @@ import IssueReporting
   import FoundationNetworking
 #endif
 
-/// One request to send: the head, an optional body, and whether a non-idempotent method is still
-/// safe to replay (a list is a `POST` that only reads).
+/// One request to send: the head, an optional body, whether a non-idempotent method is still
+/// safe to replay (a list is a `POST` that only reads), and whether the HTTP layer retries it at
+/// all (`false` when the caller runs its own retries).
 struct StorageRequest: Sendable {
   var head: HTTPRequest
   var body: HTTPBody?
   var replayable = false
+  var retried = true
 }
 
 /// Builds the request for each Storage route, so every URL, header and body is spelled in one
