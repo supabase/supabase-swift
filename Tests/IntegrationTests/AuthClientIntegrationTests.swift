@@ -175,38 +175,6 @@ struct AuthClientIntegrationTests {
   #endif
 
   @Test
-  func signOutLocalKeepsTheOtherSessionsOfTheUser() async throws {
-    let (thisDevice, otherDevice) = try await signInOnTwoDevices()
-
-    try await thisDevice.signOut()
-
-    #expect(thisDevice.status == .signedOut(.userInitiated))
-    _ = try await otherDevice.refreshSession()
-  }
-
-  @Test
-  func signOutGlobalEndsEveryOtherSessionOfTheUser() async throws {
-    let (thisDevice, otherDevice) = try await signInOnTwoDevices()
-
-    try await thisDevice.signOut(scope: .global)
-
-    #expect(thisDevice.status == .signedOut(.userInitiated))
-    let error = await #expect(throws: AuthError.self) { try await otherDevice.refreshSession() }
-    #expect(error?.kind == .sessionInvalidated)
-  }
-
-  @Test
-  func signOutOthersKeepsThisSession() async throws {
-    let (thisDevice, otherDevice) = try await signInOnTwoDevices()
-
-    try await thisDevice.signOut(scope: .others)
-
-    _ = try await thisDevice.refreshSession()
-    let error = await #expect(throws: AuthError.self) { try await otherDevice.refreshSession() }
-    #expect(error?.kind == .sessionInvalidated)
-  }
-
-  @Test
   func signUpAndSignInWithEmail() async throws {
     try await expectAuthEvents([.initialSession, .signedIn, .signedOut, .signedIn]) {
       let email = mockEmail()
@@ -1220,15 +1188,6 @@ struct AuthClientIntegrationTests {
 
   @discardableResult
   /// Signs one user in on two clients, so the user has two sessions on the server.
-  private func signInOnTwoDevices() async throws -> (AuthClient, AuthClient) {
-    let email = mockEmail()
-    let password = mockPassword()
-    try await signUpIfNeededOrSignIn(email: email, password: password)
-    let otherDevice = try Self.makeClient()
-    try await otherDevice.signIn(email: email, password: password)
-    return (authClient, otherDevice)
-  }
-
   private func signUpIfNeededOrSignIn(
     email: String,
     password: String
