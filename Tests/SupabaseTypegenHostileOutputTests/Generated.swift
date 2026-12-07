@@ -182,6 +182,13 @@ public struct WeIrdName {
   public var id: Int
 }
 
+@Table("report", readOnly: true)
+public struct ReportRow {
+  @Column("columns") public var columnsColumn: Int?
+  public var mood: Mood?
+  @Column("self") public var selfColumn: String?
+}
+
 @Function("today", schema: DateSchema.self)
 public struct DateTodayFunction {
   public typealias Result = Date?
@@ -227,6 +234,11 @@ public struct PickFunction {
 public struct PickFunction2 {
   public typealias Result = Int?
   @Column("userId") public var userId: Int
+}
+
+@Function("report")
+public struct ReportFunction {
+  public typealias Result = ReportRow?
 }
 
 @Function("rows")
@@ -275,6 +287,10 @@ extension _PostgrestFunctions {
 
   public func pick(userId: Int) throws -> _PostgrestFunctionQuery<Int?> {
     try call(PickFunction2(userId: userId))
+  }
+
+  public func report() throws -> _PostgrestFunctionQuery<ReportRow?> {
+    try call(ReportFunction())
   }
 
   public func rows() throws -> _PostgrestFunctionQuery<Int?> {

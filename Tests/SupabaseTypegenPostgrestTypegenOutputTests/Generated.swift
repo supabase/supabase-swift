@@ -320,6 +320,11 @@ public struct AddIntervalToDurationFunction {
   public var baseDuration: _PostgresInterval
 }
 
+@Function("function_returning_row")
+public struct FunctionReturningRowFunction {
+  public typealias Result = Users?
+}
+
 @Function("function_returning_set_of_rows")
 public struct FunctionReturningSetOfRowsFunction {
   public typealias Result = [Users]
@@ -457,6 +462,10 @@ extension _PostgrestFunctions {
     try call(
       AddIntervalToDurationFunction(
         additionalInterval: additionalInterval, baseDuration: baseDuration))
+  }
+
+  public func functionReturningRow() throws -> _PostgrestFunctionQuery<Users?> {
+    try call(FunctionReturningRowFunction())
   }
 
   public func functionReturningSetOfRows() throws -> _PostgrestFunctionQuery<[Users]> {

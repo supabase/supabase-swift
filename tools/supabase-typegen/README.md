@@ -130,9 +130,17 @@ The return type decides the struct's `Result`:
 | Postgres result | `Result` |
 | --------------- | -------- |
 | `SETOF` a generated relation | `[Relation]`, filterable through its columns |
-| `RETURNS TABLE` or `OUT` parameters | `[<Function>Row]`, a read-only `@Table` struct, filterable through its columns |
+| `RETURNS TABLE` or `SETOF` `OUT` parameters | `[<Function>Row]`, a read-only `@Table` struct, filterable through its columns |
+| a generated relation's row, not `SETOF` | `Relation?` |
+| `OUT` parameters, not `SETOF` | `<Function>Row?` |
 | a scalar, an array, or a set of scalars | `T?`, or `[T?]` for a set |
 | `void` | none, so `Void` |
+
+A function that returns one row, not a set, decodes as `nil` when it returns `NULL`. PostgREST
+answers that with an object whose every field is `null`, and Postgres counts such a row as `NULL`
+too, so `execute()` reads an all-null object as no row when `Result` is an optional relation. A
+`single()` or `maybeSingle()` request could not tell it apart, since PostgREST counts the result as
+one row.
 
 A `<Function>Row` struct names the function as its relation, so `client.from(_:)` accepts it but
 sends a request for a relation that does not exist: reach its rows through the function's method.
@@ -145,11 +153,9 @@ the ones after it.
 A function whose sole parameter is an unnamed `json` or `jsonb` takes the whole body as
 `_ body: JSONValue`; its struct is written out by hand instead of with `@Function`, because the
 body is not an object. An overload PostgREST cannot resolve, one with another unnamed parameter,
-one that takes a row, one that returns a single row, and one that returns the rows of a relation
-the file does not declare get no method, only a note on standard error. A single row is skipped
-because PostgREST answers a function that finds none with an object whose every field is `null`,
-which a typed call cannot yet decode as `nil`; a computed field is left to its relation's `Columns`
-without a note. A document without `rpcFunctions` still generates, with a note and no function
+one that takes a row, and one that returns the rows of a relation the file does not declare get no
+method, only a note on standard error; a computed field is left to its relation's `Columns` without
+a note. A document without `rpcFunctions` still generates, with a note and no function
 calls.
 
 ## Releasing the typegen binary

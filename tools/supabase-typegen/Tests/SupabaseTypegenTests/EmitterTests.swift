@@ -122,8 +122,6 @@ struct EmitterTests {
       "function public.conflict(a text) is not generated: \(conflict)",
       "function public.elsewhere_rows() is not generated: "
         + "it returns inventory.books, which is not generated",
-      "function public.report() is not generated: it returns one row, which a typed call "
-        + "cannot yet tell from the all-null row PostgREST answers with when it finds none",
       "function public.takes_row(h row1) is not generated: "
         + "it takes a row of row1, which has no Encodable Swift type",
       "function public.unnamed_text(text) is not generated: it has an unnamed parameter, which "
@@ -175,6 +173,8 @@ struct EmitterTests {
         + "MySchemaRestockFunction2: another type is also named MySchemaRestockFunction",
       "function public.pick(userId int4) arguments is named PickFunction2: "
         + "another type is also named PickFunction",
+      "public.report.columns is named columnsColumn: @Table reserves columns",
+      "public.report.self is named selfColumn: @Table reserves self",
       "function public.my_schema_restock is named mySchemaRestock2: "
         + "another call is also named mySchemaRestock(self:in:)",
     ]
@@ -354,15 +354,33 @@ struct EmitterTests {
     }
   }
 
-  /// A function that returns one row is left out with a note: PostgREST answers one that finds no
-  /// row with an object whose every field is `null`, which a typed call cannot yet decode as `nil`.
+  /// A function that returns one row, not a set, results in an optional row: PostgREST answers one
+  /// that returns `NULL` with an object whose every field is `null`, which decodes as `nil`.
   @Test
-  func aFunctionReturningOneRowGetsNoCall() {
+  func aFunctionReturningOneRowResultsInAnOptionalRow() {
     let result = run(arguments: []) { Fixture.integration }
-    #expect(!result.standardOutput.contains("messageById"))
-    #expect(
-      result.standardError.contains(
-        "function public.message_by_id(message_id int4) is not generated: it returns one row"))
+    #expect(result.exitCode == 0)
+    #expect(!result.standardError.contains("message_by_id"), "\(result.standardError)")
+    for expected in [
+      """
+      @Function("message_by_id")
+      struct MessageByIdFunction {
+        typealias Result = Messages?
+      """,
+      "func messageByID(messageID: Int) throws -> _PostgrestFunctionQuery<Messages?>",
+    ] {
+      #expect(result.standardOutput.contains(expected), "\(expected)")
+    }
+  }
+
+  /// A function with `OUT` parameters that is not set-returning results in its optional row type.
+  @Test
+  func aFunctionReturningOneRecordResultsInItsOptionalRowType() {
+    let result = run(arguments: GoldenCase.hostile.arguments) { Fixture.data("hostile_metadata") }
+    #expect(result.exitCode == 0)
+    #expect(!result.standardError.contains("public.report()"), "\(result.standardError)")
+    #expect(result.standardOutput.contains("typealias Result = ReportRow?"))
+    #expect(result.standardOutput.contains("-> _PostgrestFunctionQuery<ReportRow?>"))
   }
 
   /// Overloads PostgREST tells apart by argument names are Swift overloads told apart by labels.
