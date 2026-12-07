@@ -617,6 +617,7 @@ supporting_symbols:
   - SupabaseClient.Configuration.Auth.redirectTo
   - SupabaseClient.Configuration.Auth.storageKey
   - SupabaseClient.Configuration.Auth.retryEnabled
+  - SupabaseClient.Configuration.Auth.initialRefreshTimeout
   - SupabaseClient.Configuration.Auth.init
   - SupabaseClient.Configuration.Global
   - SupabaseClient.Configuration.Global.init
