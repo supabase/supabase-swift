@@ -7,7 +7,14 @@ The Supabase SDK for Swift (Auth, PostgREST, Realtime, Storage, Functions). It m
 - Test: `./scripts/swift-test.sh [--filter <Suite>]`. Plain `swift test` does not compile the
   tests on macOS.
 - Before you commit: `./scripts/precommit.sh`. It formats, lints, and checks docs and the public
-  API against `sdk-compliance.yaml`. Use Xcode 26.x (Swift 6.3), not Xcode 27.
+  API against `sdk-compliance.yaml`. Use Xcode 26.x (Swift 6.3), not Xcode 27: set
+  `DEVELOPER_DIR=/Applications/Xcode-26.x.app/Contents/Developer` and put its toolchain's
+  `usr/bin` first on `PATH`, since a swiftly 6.4 toolchain drops SPI symbols. Run
+  `npm ci --prefix tools/node` once per worktree.
+- `supabase start` in a project under `Tests/IntegrationTests` edits its `.gitignore` and
+  leaves `supabase.lock`. Revert both before you commit.
+- A stopped test run can leave `swiftpm-testing-helper` holding the `.build` lock. Run
+  `pkill -f swiftpm-testing-helper` before you run the tests again.
 
 ## Rules that no check catches
 
