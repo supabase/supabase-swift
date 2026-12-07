@@ -387,7 +387,8 @@ status of `statusChanges()`, `.failed`, not from `events()`.
 
 An app that builds state from Postgres changes follows four steps:
 
-1. Open the `postgresChanges` streams, `events()`, and `statusChanges()`.
+1. Open the `postgresChanges` streams, `events()`, and `statusChanges()`. To recover from a
+   refused token, also open `auth.events()`, so that no session change is missed.
 2. Call `subscribe()`.
 3. Load the state.
 4. Load it again each time `events()` emits `.resubscribed`, because the changes sent while the
@@ -400,6 +401,7 @@ func sync() async {
   let changes = await channel.postgresChanges(of: Todo.self, table: "todos")
   let events = await channel.events()
   let statuses = await channel.statusChanges()
+  let sessionChanges = supabase.auth.events()
   do {
     try await channel.subscribe()
     try await store.load()
@@ -414,12 +416,15 @@ func sync() async {
         }
       }
       group.addTask {
+        var session = sessionChanges.makeAsyncIterator()
         for await status in statuses {
           guard case .failed(let error) = status else { continue }
           // Only a refused token can heal. Anything else ends this sync.
           guard error.kind == .unauthorized else { return }
-          for await change in supabase.auth.events()
-          where change.event == .signedIn || change.event == .tokenRefreshed { break }
+          // Wait for a new session. The stream was opened before subscribe(), so it holds a
+          // change that came while the join failed.
+          while let change = await session.next(),
+            change.event != .signedIn && change.event != .tokenRefreshed {}
           try? await channel.subscribe()
         }
       }

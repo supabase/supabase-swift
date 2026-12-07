@@ -1177,7 +1177,9 @@ it. Do not hide it behind a spinner:
   .automatic` or `.manual`, `session()` refreshes an expired session before the request goes
   out. When that refresh fails for a network error, the request throws, as any request does
   while the device is offline. Handle it as you handle a failed request. With `.disabled`,
-  `session()` does not refresh: the request throws `AuthError` of kind `.refreshDisabled`. See
+  `session()` does not refresh and throws `AuthError` of kind `.refreshDisabled`. The request
+  then throws its module's error, such as `StorageError`, with kind `.accessToken` and that
+  `AuthError` in `underlyingError`. See
   [`autoRefreshToken` is `autoRefresh`](#autorefreshtoken-is-autorefresh).
 - With `.automatic`, the default, auto refresh retries the failed refresh with a backoff, and
   again when the app returns to the foreground. With `.manual`, nothing retries it until a
