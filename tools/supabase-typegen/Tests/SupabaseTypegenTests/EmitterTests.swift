@@ -406,13 +406,13 @@ struct EmitterTests {
         """
         @Function("today", schema: DateSchema.self)
         public struct DateTodayFunction {
-          public typealias Result = Date?
+          public typealias Result = _PostgresDate?
         }
         """))
     #expect(
       result.standardOutput.contains(
         """
-          public func dateToday() throws -> _PostgrestFunctionQuery<Date?> {
+          public func dateToday() throws -> _PostgrestFunctionQuery<_PostgresDate?> {
             try call(DateTodayFunction())
           }
         """))
@@ -555,7 +555,8 @@ struct EmitterTests {
       ("numeric", "pg_catalog", "Decimal"),
       ("timestamptz", "pg_catalog", "Date"),
       ("timestamp", "pg_catalog", "Date"),
-      ("date", "pg_catalog", "Date"),
+      ("date", "pg_catalog", "_PostgresDate"),
+      ("_date", "pg_catalog", "[_PostgresDate]"),
       ("json", "pg_catalog", "JSONValue"),
       ("jsonb", "pg_catalog", "JSONValue"),
       ("inet", "pg_catalog", "String"),

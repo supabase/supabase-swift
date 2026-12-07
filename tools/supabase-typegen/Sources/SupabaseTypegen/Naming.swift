@@ -46,8 +46,9 @@ enum Naming {
     "_PostgrestEmbed", "_PostgrestComputedField", "_PostgrestToOneRelation",
     "_PostgrestToManyRelation",
     "_PostgresRange", "_Int4Range", "_Int8Range", "_NumRange", "_TSRange", "_TSTZRange",
-    "_DateRange", "_PostgresInterval", "_PostgresTime", "_PostgresBytes", "_PostgresUnmapped",
-    "_PostgresDateWrite", "_PostgresDateWritable",
+    "_DateRange", "_PostgresDate", "_PostgresInterval", "_PostgresTime", "_PostgresBytes",
+    "_PostgresUnmapped",
+    "_PostgresDateWrite", "_PostgresDateWritable", "_PostgresDayWrite", "_PostgresDayWritable",
     "Void", "Result", "Function", "_PostgrestFunction", "_PostgrestFunctions",
     "_PostgrestFunctionQuery",
   ]

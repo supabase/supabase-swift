@@ -109,7 +109,7 @@ public struct Hostile {
   public var price: Decimal
   public var ratio: Double
   public var tiny: Int
-  public var born: Date
+  public var born: _PostgresDate
   public var at: Date
   public var code: String
   public var label: String
@@ -191,7 +191,7 @@ public struct ReportRow {
 
 @Function("today", schema: DateSchema.self)
 public struct DateTodayFunction {
-  public typealias Result = Date?
+  public typealias Result = _PostgresDate?
 }
 
 @Function("restock", schema: MySchema.self)
@@ -253,7 +253,7 @@ public struct SelfAndArgumentFunction {
 }
 
 extension _PostgrestFunctions {
-  public func dateToday() throws -> _PostgrestFunctionQuery<Date?> {
+  public func dateToday() throws -> _PostgrestFunctionQuery<_PostgresDate?> {
     try call(DateTodayFunction())
   }
 

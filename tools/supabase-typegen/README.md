@@ -81,6 +81,7 @@ value is encoded, and a plain Swift type otherwise:
 | -------- | ----- |
 | `json`, `jsonb` | `JSONValue`, and nothing else is |
 | `int4range`, `int8range` / `numrange` / `tsrange`, `tstzrange`, `daterange` | `_PostgresRange<_Int4Range>`, `<_Int8Range>` / `<_NumRange>` / `<_TSRange>`, `<_TSTZRange>`, `<_DateRange>`: one bound marker per range type, so a filter operand must be the column's own range type |
+| `date` | `_PostgresDate`, a calendar day with no time zone: `year`, `month`, `day`, and `infinity` |
 | `interval` | `_PostgresInterval`, the text PostgREST sends, not parsed (it depends on `IntervalStyle`) |
 | `time`, `timetz` | `_PostgresTime` |
 | `bytea` | `_PostgresBytes`, `Data` in the `\x…` hex form, not base64 |
@@ -91,8 +92,10 @@ value is encoded, and a plain Swift type otherwise:
 unchanged, so one such column never stops generation, and the generator writes a note naming the
 column on standard error. It has no filters: Postgres has no equality for a composite or a `point`.
 
-A Postgres `date` becomes `Date`, read and written as midnight UTC. A caller who builds "today" at
-local midnight east of UTC writes the previous day; build the value in a UTC calendar.
+A Postgres `date` becomes `_PostgresDate`, not `Date`, because it names a day and not an instant.
+`_PostgresDate(Date(), in: .current)` is today on the device, and `day.date(in: .current)` is the
+start of that day. A `Draft` takes a `_PostgresDate` or `.serverTime` for a `date` column, but not a
+`Date`.
 
 To let the database server's clock set a `date`, `timestamp`, `timestamptz`, `time` or `timetz`
 column, write `.serverTime` in a `Draft` or an update: `Event.Draft(startsAt: .serverTime)`,
