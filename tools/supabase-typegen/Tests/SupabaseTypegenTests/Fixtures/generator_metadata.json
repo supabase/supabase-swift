@@ -188,6 +188,19 @@
       "comment": null
     },
     {
+      "id": 17878,
+      "schema": "public",
+      "name": "trigger_filled",
+      "rls_enabled": false,
+      "rls_forced": false,
+      "replica_identity": "DEFAULT",
+      "bytes": 8192,
+      "size": "8192 bytes",
+      "live_rows_estimate": 0,
+      "dead_rows_estimate": 0,
+      "comment": null
+    },
+    {
       "id": 16639,
       "schema": "public",
       "name": "users",
@@ -243,7 +256,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": false
     },
     {
       "table_id": 16816,
@@ -264,7 +278,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": false
     },
     {
       "table_id": 17867,
@@ -285,7 +300,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": false
     },
     {
       "table_id": 17867,
@@ -306,7 +322,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": false
     },
     {
       "table_id": 17867,
@@ -327,7 +344,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": false
     },
     {
       "table_id": 16662,
@@ -348,7 +366,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": true
     },
     {
       "table_id": 16662,
@@ -369,7 +388,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": false
     },
     {
       "table_id": 16761,
@@ -390,7 +410,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": false
     },
     {
       "table_id": 16761,
@@ -411,7 +432,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": true
     },
     {
       "table_id": 16761,
@@ -432,7 +454,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": false
     },
     {
       "table_id": 16712,
@@ -453,7 +476,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": true
     },
     {
       "table_id": 16712,
@@ -474,7 +498,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": false
     },
     {
       "table_id": 16712,
@@ -495,7 +520,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": false
     },
     {
       "table_id": 16689,
@@ -516,7 +542,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": false
     },
     {
       "table_id": 16689,
@@ -537,7 +564,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": false
     },
     {
       "table_id": 16671,
@@ -558,7 +586,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": false
     },
     {
       "table_id": 16671,
@@ -579,7 +608,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": false
     },
     {
       "table_id": 16671,
@@ -600,7 +630,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": true
     },
     {
       "table_id": 16671,
@@ -621,7 +652,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": false
     },
     {
       "table_id": 16671,
@@ -642,7 +674,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": false
     },
     {
       "table_id": 16785,
@@ -658,12 +691,13 @@
       "is_identity": false,
       "identity_generation": null,
       "is_generated": false,
-      "is_nullable": true,
+      "is_nullable": false,
       "is_updatable": true,
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": false
     },
     {
       "table_id": 16785,
@@ -684,7 +718,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": false
     },
     {
       "table_id": 16785,
@@ -700,12 +735,13 @@
       "is_identity": false,
       "identity_generation": null,
       "is_generated": false,
-      "is_nullable": true,
+      "is_nullable": false,
       "is_updatable": true,
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": false
     },
     {
       "table_id": 16777,
@@ -726,7 +762,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": false
     },
     {
       "table_id": 16777,
@@ -747,7 +784,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": true
     },
     {
       "table_id": 16795,
@@ -768,7 +806,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": false
     },
     {
       "table_id": 16795,
@@ -789,7 +828,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": false
     },
     {
       "table_id": 16795,
@@ -810,7 +850,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": false
     },
     {
       "table_id": 16795,
@@ -831,7 +872,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": false
     },
     {
       "table_id": 16795,
@@ -852,7 +894,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": false
     },
     {
       "table_id": 16795,
@@ -873,7 +916,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": false
     },
     {
       "table_id": 16795,
@@ -894,7 +938,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": false
     },
     {
       "table_id": 16795,
@@ -915,7 +960,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": false
     },
     {
       "table_id": 16795,
@@ -936,7 +982,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": false
     },
     {
       "table_id": 16795,
@@ -957,7 +1004,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": false
     },
     {
       "table_id": 16795,
@@ -978,7 +1026,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": false
     },
     {
       "table_id": 16795,
@@ -999,7 +1048,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": false
     },
     {
       "table_id": 16795,
@@ -1020,7 +1070,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": false
     },
     {
       "table_id": 16795,
@@ -1041,7 +1092,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": false
     },
     {
       "table_id": 16795,
@@ -1062,7 +1114,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": false
     },
     {
       "table_id": 16795,
@@ -1083,7 +1136,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": false
     },
     {
       "table_id": 16795,
@@ -1104,7 +1158,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": false
     },
     {
       "table_id": 16795,
@@ -1125,7 +1180,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": false
     },
     {
       "table_id": 16721,
@@ -1146,7 +1202,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": true
     },
     {
       "table_id": 16721,
@@ -1167,7 +1224,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": false
     },
     {
       "table_id": 16721,
@@ -1188,7 +1246,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": true
     },
     {
       "table_id": 16721,
@@ -1209,7 +1268,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": false
     },
     {
       "table_id": 16721,
@@ -1230,7 +1290,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": true
     },
     {
       "table_id": 16742,
@@ -1251,7 +1312,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": true
     },
     {
       "table_id": 16742,
@@ -1272,7 +1334,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": false
     },
     {
       "table_id": 16742,
@@ -1293,7 +1356,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": true
     },
     {
       "table_id": 16742,
@@ -1314,7 +1378,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": false
     },
     {
       "table_id": 16771,
@@ -1335,7 +1400,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": false
     },
     {
       "table_id": 16771,
@@ -1356,7 +1422,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": false
     },
     {
       "table_id": 16771,
@@ -1377,7 +1444,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": false
     },
     {
       "table_id": 16771,
@@ -1398,7 +1466,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": false
     },
     {
       "table_id": 16650,
@@ -1419,7 +1488,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": true
     },
     {
       "table_id": 16650,
@@ -1440,7 +1510,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": false
     },
     {
       "table_id": 16650,
@@ -1461,7 +1532,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": true
     },
     {
       "table_id": 16650,
@@ -1482,7 +1554,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": true
     },
     {
       "table_id": 16650,
@@ -1503,7 +1576,96 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": true
+    },
+    {
+      "table_id": 17878,
+      "schema": "public",
+      "table": "trigger_filled",
+      "id": "17878.2",
+      "ordinal_position": 2,
+      "name": "amount",
+      "default_value": null,
+      "data_type": "integer",
+      "format": "int4",
+      "type_schema": "pg_catalog",
+      "is_identity": false,
+      "identity_generation": null,
+      "is_generated": false,
+      "is_nullable": false,
+      "is_updatable": true,
+      "is_unique": false,
+      "check": null,
+      "enums": [],
+      "comment": null,
+      "has_default": false
+    },
+    {
+      "table_id": 17878,
+      "schema": "public",
+      "table": "trigger_filled",
+      "id": "17878.4",
+      "ordinal_position": 4,
+      "name": "contribution",
+      "default_value": null,
+      "data_type": "integer",
+      "format": "int4",
+      "type_schema": "pg_catalog",
+      "is_identity": false,
+      "identity_generation": null,
+      "is_generated": false,
+      "is_nullable": false,
+      "is_updatable": true,
+      "is_unique": false,
+      "check": null,
+      "enums": [],
+      "comment": "amount * rate unless sent.\n@hasDefault",
+      "has_default": true
+    },
+    {
+      "table_id": 17878,
+      "schema": "public",
+      "table": "trigger_filled",
+      "id": "17878.1",
+      "ordinal_position": 1,
+      "name": "id",
+      "default_value": null,
+      "data_type": "integer",
+      "format": "int4",
+      "type_schema": "pg_catalog",
+      "is_identity": true,
+      "identity_generation": "ALWAYS",
+      "is_generated": false,
+      "is_nullable": false,
+      "is_updatable": true,
+      "is_unique": false,
+      "check": null,
+      "enums": [],
+      "comment": null,
+      "has_default": false
+    },
+    {
+      "table_id": 17878,
+      "schema": "public",
+      "table": "trigger_filled",
+      "id": "17878.3",
+      "ordinal_position": 3,
+      "name": "rate",
+      "default_value": null,
+      "data_type": "integer",
+      "format": "int4",
+      "type_schema": "pg_catalog",
+      "is_identity": false,
+      "identity_generation": null,
+      "is_generated": false,
+      "is_nullable": false,
+      "is_updatable": true,
+      "is_unique": false,
+      "check": null,
+      "enums": [],
+      "comment": "@hasDefault",
+      "has_default": true
     },
     {
       "table_id": 16696,
@@ -1524,7 +1686,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": false
     },
     {
       "table_id": 16696,
@@ -1545,7 +1708,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": false
     },
     {
       "table_id": 16639,
@@ -1566,7 +1730,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": false
     },
     {
       "table_id": 16639,
@@ -1587,7 +1752,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": false
     },
     {
       "table_id": 16639,
@@ -1608,7 +1774,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": false
     },
     {
       "table_id": 16639,
@@ -1629,7 +1796,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": false
     },
     {
       "table_id": 16639,
@@ -1650,7 +1818,8 @@
       "is_unique": false,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": true
     },
     {
       "table_id": 16639,
@@ -1674,7 +1843,8 @@
         "ONLINE",
         "OFFLINE"
       ],
-      "comment": null
+      "comment": null,
+      "has_default": true
     },
     {
       "table_id": 16639,
@@ -1695,7 +1865,8 @@
       "is_unique": true,
       "check": null,
       "enums": [],
-      "comment": null
+      "comment": null,
+      "has_default": false
     }
   ],
   "primaryKeys": [
@@ -1775,6 +1946,12 @@
       "table_id": 16650,
       "schema": "public",
       "table_name": "todos",
+      "name": "id"
+    },
+    {
+      "table_id": 17878,
+      "schema": "public",
+      "table_name": "trigger_filled",
       "name": "id"
     },
     {
@@ -1883,13 +2060,15 @@
           "mode": "table",
           "name": "channel_id",
           "type_id": 23,
-          "has_default": null
+          "has_default": null,
+          "is_nullable": true
         },
         {
           "mode": "table",
           "name": "message_count",
           "type_id": 20,
-          "has_default": null
+          "has_default": null,
+          "is_nullable": true
         },
         {
           "mode": "in",
@@ -1901,7 +2080,8 @@
           "mode": "table",
           "name": "slug",
           "type_id": 25,
-          "has_default": null
+          "has_default": null,
+          "is_nullable": true
         }
       ],
       "argument_types": "min_messages integer DEFAULT 0",
@@ -2090,13 +2270,15 @@
           "mode": "table",
           "name": "status",
           "type_id": 16634,
-          "has_default": null
+          "has_default": null,
+          "is_nullable": true
         },
         {
           "mode": "table",
           "name": "username",
           "type_id": 25,
-          "has_default": null
+          "has_default": null,
+          "is_nullable": true
         }
       ],
       "argument_types": "name_param text",
@@ -9060,6 +9242,16 @@
       "type_relation_id": null
     },
     {
+      "id": 17879,
+      "name": "_trigger_filled",
+      "schema": "public",
+      "format": "trigger_filled[]",
+      "enums": [],
+      "attributes": [],
+      "comment": null,
+      "type_relation_id": null
+    },
+    {
       "id": 16697,
       "name": "_updatable_view",
       "schema": "public",
@@ -9229,6 +9421,16 @@
       "type_relation_id": 16650
     },
     {
+      "id": 17880,
+      "name": "trigger_filled",
+      "schema": "public",
+      "format": "trigger_filled",
+      "enums": [],
+      "attributes": [],
+      "comment": null,
+      "type_relation_id": 17878
+    },
+    {
       "id": 16698,
       "name": "updatable_view",
       "schema": "public",
@@ -9330,19 +9532,22 @@
                 "name": "channel_id",
                 "type_id": 23,
                 "format": "int4",
-                "type_schema": "pg_catalog"
+                "type_schema": "pg_catalog",
+                "is_nullable": true
               },
               {
                 "name": "message_count",
                 "type_id": 20,
                 "format": "int8",
-                "type_schema": "pg_catalog"
+                "type_schema": "pg_catalog",
+                "is_nullable": true
               },
               {
                 "name": "slug",
                 "type_id": 25,
                 "format": "text",
-                "type_schema": "pg_catalog"
+                "type_schema": "pg_catalog",
+                "is_nullable": true
               }
             ]
           },
@@ -9387,7 +9592,7 @@
             "is_setof_return": true
           },
           "computed_field_of": 16662,
-          "error": null
+          "error": "the function public.channel_messages with parameter or with a single unnamed json/jsonb parameter, but no matches were found in the schema cache"
         }
       ]
     },
@@ -9478,7 +9683,7 @@
             "is_setof_return": false
           },
           "computed_field_of": 16662,
-          "error": null
+          "error": "the function public.first_message with parameter or with a single unnamed json/jsonb parameter, but no matches were found in the schema cache"
         }
       ]
     },
@@ -9582,13 +9787,15 @@
                 "name": "status",
                 "type_id": 16634,
                 "format": "user_status",
-                "type_schema": "public"
+                "type_schema": "public",
+                "is_nullable": true
               },
               {
                 "name": "username",
                 "type_id": 25,
                 "format": "text",
-                "type_schema": "pg_catalog"
+                "type_schema": "pg_catalog",
+                "is_nullable": true
               }
             ]
           },

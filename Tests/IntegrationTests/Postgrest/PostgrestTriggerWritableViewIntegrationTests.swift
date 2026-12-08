@@ -22,7 +22,7 @@ struct PostgrestTriggerWritableViewIntegrationTests {
   func insertGoesThroughTheTrigger() async throws {
     let inserted = try await client.from(NoteSummaries.self)
       .insert(NoteSummaries.Draft(body: "hello")).returning().single().execute().value
-    let id = try #require(inserted.id)
+    let id = inserted.id
     #expect(inserted.body == "hello")
     #expect(inserted.bodyLength == 5)
 

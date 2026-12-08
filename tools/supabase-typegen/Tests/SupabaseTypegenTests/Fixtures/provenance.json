@@ -1,5 +1,5 @@
 {
-  "postgrestTypegenVersion": "0.5.0",
-  "sdkCommit": "2210264ddb397dbc724cecedfee9da6512b74fc4",
+  "postgrestTypegenVersion": "0.9.0",
+  "sdkCommit": "e2c1fc6607b5934fb67049b7f7a09866af98e68b",
   "generatorMetadataVersion": 1
 }

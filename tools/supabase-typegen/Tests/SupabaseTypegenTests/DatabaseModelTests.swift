@@ -221,4 +221,48 @@ struct DatabaseModelTests {
 
     #expect(DatabaseModel(reversed) == (try model(document)))
   }
+
+  @Test
+  func hasDefaultIsTheDocumentsFieldElseANonNullDefaultValue() throws {
+    func column(_ name: String, defaultValue: Any, hasDefault: Bool?) -> [String: Any] {
+      var column: [String: Any] = [
+        "table_id": 1, "ordinal_position": 1, "name": name, "format": "int4",
+        "type_schema": "pg_catalog", "default_value": defaultValue,
+        "identity_generation": NSNull(), "is_generated": false, "is_nullable": false,
+      ]
+      column["has_default"] = hasDefault
+      return column
+    }
+    let data = Fixture.integration { object in
+      object["tables"] = [["id": 1, "schema": "public", "name": "t"]]
+      for key in ["views", "materializedViews", "foreignTables", "primaryKeys", "functions"] {
+        object[key] = [Any]()
+      }
+      object["columns"] = [
+        column("marked", defaultValue: NSNull(), hasDefault: true),
+        column("unmarked", defaultValue: NSNull(), hasDefault: false),
+        column("default_only", defaultValue: "0", hasDefault: nil),
+        column("neither", defaultValue: NSNull(), hasDefault: nil),
+        column("default_unmarked", defaultValue: "0", hasDefault: false),
+      ]
+    }
+    let columns = try relation(model(data), "public", "t").columns
+    #expect(
+      Dictionary(uniqueKeysWithValues: columns.map { ($0.name, $0.hasDefault) }) == [
+        "marked": true, "unmarked": false, "default_only": true, "neither": false,
+        "default_unmarked": false,
+      ])
+  }
+
+  @Test
+  func everyColumnOfAViewThatAcceptsInsertsHasADefault() throws {
+    let model = try model(Fixture.integration)
+    let view = try relation(model, "public", "note_summaries")
+    #expect(view.kind == .view(isInsertEnabled: true, isUpdateEnabled: false))
+    #expect(view.columns.map(\.hasDefault) == [true, true, true])
+
+    let readOnly = try relation(
+      self.model(Fixture.postgrestTypegen), "public", "user_todos_summary_view")
+    #expect(readOnly.columns.contains { !$0.hasDefault })
+  }
 }
