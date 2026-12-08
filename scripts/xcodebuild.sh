@@ -50,6 +50,11 @@ esac
 PLATFORM_ID=$(echo "$DESTINATION" | sed -E "s/.+,id=(.+)/\1/")
 if [[ -n "$PLATFORM_ID" ]]; then
   xcrun simctl boot "$PLATFORM_ID" && open -a Simulator --args -CurrentDeviceUDID "$PLATFORM_ID" || true
+  # `simctl boot` returns before the simulator's system services are up. A test that touches
+  # UIKit or SwiftUI before then can hang, so wait for the boot to finish.
+  if [[ "$DESTINATION" == *",id="* ]]; then
+    xcrun simctl bootstatus "$PLATFORM_ID" -b
+  fi
 fi
 
 XCODEBUILD_FLAGS=(
@@ -66,6 +71,20 @@ if [[ -n "$XCODEBUILD_ARGUMENT" ]]; then
   XCODEBUILD_ARGS+=("$XCODEBUILD_ARGUMENT")
 fi
 XCODEBUILD_ARGS+=("${XCODEBUILD_FLAGS[@]}")
+
+# A test that hangs fails after this many seconds instead of stalling the job until its timeout.
+# The allowance covers Swift Testing tests too.
+if [[ "$XCODEBUILD_ARGUMENT" == test ]]; then
+  XCODEBUILD_ARGS+=(
+    -test-timeouts-enabled YES
+    -default-test-execution-time-allowance "${TEST_TIME_ALLOWANCE-120}"
+    -maximum-test-execution-time-allowance "${TEST_TIME_ALLOWANCE-120}"
+  )
+fi
+
+# Without this, xcodebuild buffers its output when it writes to a pipe, so a log stops kilobytes
+# before the test that is running.
+export NSUnbufferedIO=YES
 
 if command -v xcbeautify >/dev/null 2>&1; then
   xcodebuild "${XCODEBUILD_ARGS[@]}" | xcbeautify
