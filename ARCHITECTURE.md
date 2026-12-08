@@ -17,8 +17,8 @@ This is the official Supabase SDK for Swift, mirroring the design of supabase-js
     reason it has no error type of its own: it throws `StorageError`, an exception to "one error
     per module" in CODE_STYLE.md
 - `Tests/`
-  - `CompileFailures/`: Fixtures that must fail to compile
-    (`./scripts/check-compile-failures.sh`)
+  - `CompilationTests/`: Code that must not compile, with the diagnostics it must give
+    (`assertCompilation` from swift-compilation-testing; macOS and Linux only)
   - `SupabaseTypegen*OutputTests/`: Compile and run code from `supabase-typegen` (see
     [tools/supabase-typegen/README.md](tools/supabase-typegen/README.md))
 - `tools/`: `supabase-typegen` (a separate SwiftPM package) and the Node tooling for spell checks

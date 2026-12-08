@@ -20,10 +20,6 @@ The Supabase SDK for Swift (Auth, PostgREST, Realtime, Storage, Functions). It m
   To run one suite by hand, set `SUPABASE_URL` and `MAILPIT_URL` from `./scripts/stack-env.sh`
   explicitly. `claimsVerifiesEdDSALocallyAgainstJWKS` can fail when the EdDSA project runs twice
   in a row, because the second run makes a new key.
-- On a macOS 28 host, `./scripts/check-compile-failures.sh` fails for every fixture. Check one
-  fixture by hand: `swiftc -typecheck -target arm64-apple-macosx14.0 -sdk
-  $DEVELOPER_DIR/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -I
-  "$(swift build --show-bin-path)/Modules" <fixture>`.
 - After a change to a public type that tests use, the test build can fail to link with undefined
   symbols from stale integration-test objects. `touch` those test files and build again.
 - A stopped test run can leave `swiftpm-testing-helper` holding the `.build` lock. Find it with
