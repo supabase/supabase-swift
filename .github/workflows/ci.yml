@@ -236,6 +236,9 @@ jobs:
             ${{ runner.os }}-spm-${{ matrix.config }}-${{ hashFiles('**/Package.resolved') }}-
             ${{ runner.os }}-spm-${{ matrix.config }}-
       - run: swift build -c ${{ matrix.config }}
+      - name: Run CompilationTests
+        if: matrix.config == 'debug'
+        run: ./scripts/swift-test.sh --filter CompilationTests
 
   # Each suite runs in its own job so the slow ones overlap instead of queueing behind one
   # another. The nightly toolchain only runs outside pull requests: it is allowed to fail, so
