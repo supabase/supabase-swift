@@ -672,13 +672,14 @@ extension FilePlan {
   fileprivate static let foundationScalarTypes = [
     "uuid": "UUID",
     "numeric": "Decimal",
-    "timestamptz": "Date", "timestamp": "Date", "date": "Date",
+    "timestamptz": "Date", "timestamp": "Date",
   ]
 
   /// One Swift type per Postgres type. A type with no plain Swift counterpart gets one of
   /// PostgREST's `_Postgres…` types when that changes what compiles or how a value is encoded: a
-  /// range gets the range filters, an `interval` or a `time` gets no `like`, a `bytea` is read in
-  /// hex. `JSONValue` is only ever `json`/`jsonb`, so it can stand for a JSON column.
+  /// range gets the range filters, a `date` is a calendar day and not an instant, an `interval` or
+  /// a `time` gets no `like`, a `bytea` is read in hex. `JSONValue` is only ever `json`/`jsonb`, so
+  /// it can stand for a JSON column.
   private static let scalarTypes: [String: SwiftType] =
     foundationScalarTypes
     .mapValues(SwiftType.named)
@@ -698,6 +699,7 @@ extension FilePlan {
         "tsrange": .generic("_PostgresRange", .named("_TSRange")),
         "tstzrange": .generic("_PostgresRange", .named("_TSTZRange")),
         "daterange": .generic("_PostgresRange", .named("_DateRange")),
+        "date": .named("_PostgresDate"),
         "interval": .named("_PostgresInterval"),
         "time": .named("_PostgresTime"), "timetz": .named("_PostgresTime"),
         "bytea": .named("_PostgresBytes"),

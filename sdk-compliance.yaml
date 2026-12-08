@@ -1722,7 +1722,7 @@ features:
       - SupabaseClient.from
   database.generated_types.server_time:
     status: implemented
-    note: "@_spi(Experimental). A `Date` field of a @Table Draft, and a `Date` column assigned in a typed update, accept `.serverTime`, which sends `now`. `time` and `timetz` columns take `_PostgresTime.serverTime`. The symbol graph omits `_`-prefixed types, so the typed from(_:) entry points stand in for them. `Date.now` is the `_PostgresDateWritable` member that keeps `Draft(startsAt: .now)` on the device's clock."
+    note: "@_spi(Experimental). A `Date` field of a @Table Draft, and a `Date` column assigned in a typed update, accept `.serverTime`, which sends `now`. A `date` column is a `_PostgresDate`, and its Draft field and typed update take a `_PostgresDate` or `.serverTime`, not a `Date`. `time` and `timetz` columns take `_PostgresTime.serverTime`. The symbol graph omits `_`-prefixed types, so the typed from(_:) entry points stand in for them. `Date.now` is the `_PostgresDateWritable` member that keeps `Draft(startsAt: .now)` on the device's clock."
     symbols:
       - Date.now
       - PostgrestClient.from

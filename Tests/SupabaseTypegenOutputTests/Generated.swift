@@ -134,7 +134,7 @@ public struct TemporalValues {
   @PrimaryKey @Generated public var id: Int
   public var atInstant: Date
   public var atLocal: Date
-  public var onDay: Date
+  public var onDay: _PostgresDate
 }
 
 @Table("todos")
