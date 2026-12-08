@@ -94,7 +94,8 @@ column on standard error. It has no filters: Postgres has no equality for a comp
 
 A Postgres `date` becomes `_PostgresDate`, not `Date`, because it names a day and not an instant.
 `_PostgresDate(Date(), in: .current)` is today on the device, and `day.date(in: .current)` is the
-start of that day. A `Draft` takes a `_PostgresDate` or `.serverTime` for a `date` column, but not a
+start of that day. `date(in:)` returns an optional: it is `nil` for `infinity` and `-infinity`,
+which a `date` column can hold, so handle those values. A `Draft` takes a `_PostgresDate` or `.serverTime` for a `date` column, but not a
 `Date`.
 
 To let the database server's clock set a `date`, `timestamp`, `timestamptz`, `time` or `timetz`

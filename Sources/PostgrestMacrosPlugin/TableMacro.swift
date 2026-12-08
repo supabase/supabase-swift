@@ -241,7 +241,7 @@ public struct TableMacro: ExtensionMacro {
       case "Date", "Foundation.Date":
         (write, writable, member) =
           ("_PostgresDateWrite", "_PostgresDateWritable", "_postgresDateWrite")
-      case "_PostgresDate", "PostgREST._PostgresDate":
+      case "_PostgresDate", "PostgREST._PostgresDate", "Supabase._PostgresDate":
         (write, writable, member) =
           ("_PostgresDayWrite", "_PostgresDayWritable", "_postgresDayWrite")
       default:
