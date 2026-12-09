@@ -142,8 +142,26 @@ the test runs: keep it when you write the body. A scenario never gains or loses 
 id: one that moves to the local stack arrives as a new stub, and the old test is retired.
 
 Internal API, through `@testable import Auth`, is for setup only: a `Given` that has no public
-form, such as an expired stored access token. The call under test and everything the test asserts
-use public API.
+form. The call under test and everything the test asserts use public API. The sign-out tests need
+no internal API. Their one test hook is the time the client reads (`@_spi(Testing)`), for an
+expired stored access token.
+
+[`SpecSupport.swift`](../../Tests/IntegrationTests/Spec/SpecSupport.swift) holds what the bodies
+share. A `SpecDevice` is a device of the scenarios: a client with a storage of its own.
+
+| Step of a scenario                    | In a body                                                    |
+| ------------------------------------- | ------------------------------------------------------------ |
+| "A signed-in user"                    | `SpecDevice.signedIn()`, or `signedInMocked()` under `.mock` |
+| "A user signed in on two devices"     | `SpecDevice.signedInOnTwoDevices()`                          |
+| "No session is stored"                | `SpecDevice.onStack()`                                       |
+| "The stored access token has expired" | `device.expireStoredAccessToken()`                           |
+| "The server answers … with …"         | `device.network.answerLogout(with:)`, and the like           |
+| "The logout request is held"          | `device.network.holdLogoutRequests()`                        |
+| "The logout request contains …"       | `device.network.logoutRequests`                              |
+| "The sign-out event is emitted …"     | `device.recordEvents()`, then `ended()`                      |
+
+A scenario template has one test for each row of its `Examples`. Each of them calls one function
+for the template, at the end of the test file, with the values of its row.
 
 ## The generator and the reader
 
