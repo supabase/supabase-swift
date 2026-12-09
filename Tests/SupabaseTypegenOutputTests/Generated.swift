@@ -18,20 +18,20 @@ public enum UserStatus: String, Codable, Hashable, Sendable, PostgrestFilterValu
 }
 
 @Table("notes", schema: Personal.self)
-public struct PersonalNotes {
+public struct PersonalNotes: Hashable {
   @PrimaryKey @Default public var id: Int
   public var body: String
 }
 
 @Table("places", schema: Personal.self)
-public struct PersonalPlaces {
+public struct PersonalPlaces: Hashable {
   @PrimaryKey public var id: Int
   public var name: String
   public var location: _PostgresUnmapped
 }
 
 @Table("channels")
-public struct Channels {
+public struct Channels: Hashable {
   @PrimaryKey @Default public var id: Int
   public var slug: String
 }
@@ -49,27 +49,27 @@ nonisolated extension Channels.Columns {
 }
 
 @Table("counters")
-public struct Counters {
+public struct Counters: Hashable {
   @PrimaryKey @Generated public var id: Int
   public var count: Int
   @Generated public var doubled: Int?
 }
 
 @Table("discussions")
-public struct Discussions {
+public struct Discussions: Hashable {
   @PrimaryKey @Default public var id: Int
   public var title: String
   public var pinnedPostID: Int?
 }
 
 @Table("key_value_storage")
-public struct KeyValueStorage {
+public struct KeyValueStorage: Hashable {
   @PrimaryKey public var key: String
   public var value: JSONValue?
 }
 
 @Table("messages")
-public struct Messages {
+public struct Messages: Hashable {
   @PrimaryKey @Default public var id: Int
   public var channelID: Int?
   public var data: JSONValue?
@@ -78,20 +78,20 @@ public struct Messages {
 }
 
 @Table("note_summaries")
-public struct NoteSummaries {
+public struct NoteSummaries: Hashable {
   public var id: Int?
   public var body: String?
   public var bodyLength: Int?
 }
 
 @Table("notes")
-public struct Notes {
+public struct Notes: Hashable {
   @PrimaryKey @Default public var id: Int
   public var body: String
 }
 
 @Table("postgres_values")
-public struct PostgresValues {
+public struct PostgresValues: Hashable {
   @PrimaryKey @Generated public var id: Int
   public var intSpan: _PostgresRange<_Int4Range>?
   public var bigSpan: _PostgresRange<_Int8Range>?
@@ -113,7 +113,7 @@ public struct PostgresValues {
 }
 
 @Table("posts")
-public struct Posts {
+public struct Posts: Hashable {
   @PrimaryKey @Default public var id: Int
   public var discussionID: Int
   public var author: String
@@ -122,7 +122,7 @@ public struct Posts {
 }
 
 @Table("replies")
-public struct Replies {
+public struct Replies: Hashable {
   @PrimaryKey @Default public var id: Int
   public var postID: Int
   public var body: String
@@ -130,7 +130,7 @@ public struct Replies {
 }
 
 @Table("temporal_values")
-public struct TemporalValues {
+public struct TemporalValues: Hashable {
   @PrimaryKey @Generated public var id: Int
   public var atInstant: Date
   public var atLocal: Date
@@ -138,7 +138,7 @@ public struct TemporalValues {
 }
 
 @Table("todos")
-public struct Todos {
+public struct Todos: Hashable {
   @PrimaryKey @Default public var id: UUID
   public var description: String
   @Default public var isComplete: Bool
@@ -147,13 +147,13 @@ public struct Todos {
 }
 
 @Table("updatable_view")
-public struct UpdatableView {
+public struct UpdatableView: Hashable {
   public var username: String?
   public var nonUpdatableColumn: Int?
 }
 
 @Table("users")
-public struct Users {
+public struct Users: Hashable {
   @PrimaryKey @Default public var id: UUID
   public var email: String?
   public var username: String?
@@ -164,14 +164,14 @@ public struct Users {
 }
 
 @Table("channel_message_counts", readOnly: true)
-public struct ChannelMessageCountsRow {
+public struct ChannelMessageCountsRow: Hashable {
   public var channelID: Int?
   public var messageCount: Int?
   public var slug: String?
 }
 
 @Table("get_username_and_status", readOnly: true)
-public struct GetUsernameAndStatusRow {
+public struct GetUsernameAndStatusRow: Hashable {
   public var status: UserStatus?
   public var username: String?
 }

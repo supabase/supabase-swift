@@ -25,6 +25,11 @@ The Supabase SDK for Swift (Auth, PostgREST, Realtime, Storage, Functions). It m
 - A stopped test run can leave `swiftpm-testing-helper` holding the `.build` lock. Find it with
   `pgrep -fl swiftpm-testing-helper` and stop only the one under this worktree's path
   (`kill <pid>`), since other worktrees' test runs use the same helper.
+- A test run in the root package rewrites the root `Package.resolved`. A run inside
+  `tools/supabase-typegen` does not, but it can update that package's own tracked
+  `Package.resolved`. Before you commit, run `git diff` and `git diff --cached` from the repository
+  root, with both paths (`Package.resolved` and `tools/supabase-typegen/Package.resolved`). Revert
+  one only if the change is not an intended dependency update.
 
 ## Rules that no check catches
 
