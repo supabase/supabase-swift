@@ -15,8 +15,6 @@ jobs:
     with:
       # Also syncs the spec tests in Tests/IntegrationTests/Spec. See tools/spec-tests/README.md.
       spec-tests-project: tools/spec-tests
-      # TODO: remove before this branch is merged. Trial only: sync this branch instead of `main`.
-      base-branch: feature/test-generator
     secrets:
       client-id: ${{ secrets.APP_ID }}
       private-key: ${{ secrets.PRIVATE_KEY }}
