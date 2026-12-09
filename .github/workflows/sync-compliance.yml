@@ -10,7 +10,11 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    uses: supabase/sdk/.github/workflows/sync-sdk-compliance.yml@94614aedc4a208c3489b5d3cec13f636540bd497 # capability-matrix/v2.6.0
+    # TODO: pin a commit of supabase/sdk `main` once supabase/sdk#422 is merged.
+    uses: supabase/sdk/.github/workflows/sync-sdk-compliance.yml@feature/test-generator
+    with:
+      # Also syncs the spec tests in Tests/IntegrationTests/Spec. See tools/spec-tests/README.md.
+      spec-tests-project: tools/spec-tests
     secrets:
       client-id: ${{ secrets.APP_ID }}
       private-key: ${{ secrets.PRIVATE_KEY }}

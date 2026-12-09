@@ -79,6 +79,16 @@ and does not fail it. With `--baseline <file>`, where the file is the output of
 `./scripts/spec-tests.sh --check --json` on the base branch, what the base branch does not have
 fails too. So deleting a spec test fails the check of that change.
 
+## In CI
+
+The workflow [`sync-compliance.yml`](../../.github/workflows/sync-compliance.yml) runs the sync
+every Monday, after it adds new capability ids to `sdk-compliance.yaml`. When either changes a
+file, it opens one pull request with both. The description holds the output of the sync.
+
+- The specs are those of the supabase/sdk commit on the `uses:` line of the workflow.
+- The run syncs the files of `main` and opens its pull request against `main`.
+- Every run replaces the branch of that pull request. Write the bodies in later pull requests.
+
 ## The test file
 
 One file per capability. `auth.session.sign_out` is `AuthSessionSignOutSpecTests.swift`.
