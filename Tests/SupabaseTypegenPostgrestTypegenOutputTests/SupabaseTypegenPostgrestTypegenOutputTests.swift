@@ -21,6 +21,11 @@ struct UserWithTodos {
   @Relationship(computed: \Users.Columns.functionUsingTableReturns) var firstTodo: Todos?
 }
 
+/// Fails to compile when the row's `Equatable` or `Hashable` conformance is main-actor isolated.
+nonisolated func compareRows(_ rows: [Users]) -> (areEqual: Bool, distinct: Int) {
+  (rows.first == rows.last, Set(rows).count)
+}
+
 @Suite
 struct SupabaseTypegenPostgrestTypegenOutputTests {
   @Test
@@ -67,5 +72,13 @@ struct SupabaseTypegenPostgrestTypegenOutputTests {
         "/rpc/get_todos_from_user",
       ]
     )
+  }
+
+  @Test
+  func rowsAreEquatableAndHashableFromANonisolatedContext() {
+    let row = Users(id: 1, name: "a", status: nil, decimal: nil, userUuid: nil)
+    let other = Users(id: 2, name: "b", status: .active, decimal: 1.5, userUuid: nil)
+    #expect(compareRows([row, row]) == (true, 1))
+    #expect(compareRows([row, other]) == (false, 2))
   }
 }

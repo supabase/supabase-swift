@@ -25,36 +25,36 @@ public enum UserStatus: String, Codable, Hashable, Sendable, PostgrestFilterValu
 }
 
 @Table("items", schema: Inventory.self)
-public struct InventoryItems {
+public struct InventoryItems: Hashable {
   @PrimaryKey @Default public var id: Int
   public var ownerID: Int
   @Default public var status: InventoryUserStatus
 }
 
 @Table("users", schema: Inventory.self)
-public struct InventoryUsers {
+public struct InventoryUsers: Hashable {
   @PrimaryKey @Default public var id: Int
   @Default public var status: InventoryUserStatus?
   public var publicUserID: Int?
 }
 
 @Table("a_view")
-public struct AView {
+public struct AView: Hashable {
   public var id: Int?
 }
 
 @Table("category")
-public struct Category {
+public struct Category: Hashable {
   @PrimaryKey @Default public var id: Int
   public var name: String
 }
 
 @Table("empty")
-public struct Empty {
+public struct Empty: Hashable {
 }
 
 @Table("events")
-public struct Events {
+public struct Events: Hashable {
   @PrimaryKey @Default public var id: Int
   @PrimaryKey @Default public var createdAt: Date
   public var eventType: String?
@@ -68,7 +68,7 @@ nonisolated extension Events.Columns {
 }
 
 @Table("events_2024")
-public struct Events2024 {
+public struct Events2024: Hashable {
   @PrimaryKey public var id: Int
   @PrimaryKey @Default public var createdAt: Date
   public var eventType: String?
@@ -76,7 +76,7 @@ public struct Events2024 {
 }
 
 @Table("events_2025")
-public struct Events2025 {
+public struct Events2025: Hashable {
   @PrimaryKey public var id: Int
   @PrimaryKey @Default public var createdAt: Date
   public var eventType: String?
@@ -84,7 +84,7 @@ public struct Events2025 {
 }
 
 @Table("foreign_table", readOnly: true)
-public struct ForeignTable {
+public struct ForeignTable: Hashable {
   public var id: Int
   public var name: String?
   public var status: UserStatus?
@@ -97,7 +97,7 @@ nonisolated extension ForeignTable.Columns {
 }
 
 @Table("interval_test")
-public struct IntervalTest {
+public struct IntervalTest: Hashable {
   @PrimaryKey @Default public var id: Int
   public var durationRequired: _PostgresInterval
   public var durationOptional: _PostgresInterval?
@@ -110,7 +110,7 @@ nonisolated extension IntervalTest.Columns {
 }
 
 @Table("memes")
-public struct Memes {
+public struct Memes: Hashable {
   @PrimaryKey @Default public var id: Int
   public var name: String
   public var category: Int?
@@ -120,7 +120,7 @@ public struct Memes {
 }
 
 @Table("scalar_type_test")
-public struct ScalarTypeTest {
+public struct ScalarTypeTest: Hashable {
   @PrimaryKey @Default public var id: Int
   public var flag: Bool
   public var smallInt: Int?
@@ -129,19 +129,19 @@ public struct ScalarTypeTest {
 }
 
 @Table("table_with_other_tables_row_type")
-public struct TableWithOtherTablesRowType {
+public struct TableWithOtherTablesRowType: Hashable {
   public var col1: _PostgresUnmapped?
   public var col2: _PostgresUnmapped?
 }
 
 @Table("table_with_primary_key_other_than_id")
-public struct TableWithPrimaryKeyOtherThanId {
+public struct TableWithPrimaryKeyOtherThanId: Hashable {
   @PrimaryKey @Default public var otherID: Int
   public var name: String?
 }
 
 @Table("todos")
-public struct Todos {
+public struct Todos: Hashable {
   @PrimaryKey @Default public var id: Int
   public var details: String?
   @Column("user-id") public var userID: Int
@@ -178,7 +178,7 @@ nonisolated extension Todos.Columns {
 }
 
 @Table("todos_matview", readOnly: true)
-public struct TodosMatview {
+public struct TodosMatview: Hashable {
   public var id: Int?
   public var details: String?
   @Column("user-id") public var userID: Int?
@@ -194,7 +194,7 @@ nonisolated extension TodosMatview.Columns {
 }
 
 @Table("todos_view")
-public struct TodosView {
+public struct TodosView: Hashable {
   public var id: Int?
   public var details: String?
   @Column("user-id") public var userID: Int?
@@ -210,13 +210,13 @@ nonisolated extension TodosView.Columns {
 }
 
 @Table("user_details")
-public struct UserDetails {
+public struct UserDetails: Hashable {
   @PrimaryKey public var userID: Int
   public var details: String?
 }
 
 @Table("user_todos_summary_view", readOnly: true)
-public struct UserTodosSummaryView {
+public struct UserTodosSummaryView: Hashable {
   public var userID: Int?
   public var userName: String?
   public var userStatus: UserStatus?
@@ -225,7 +225,7 @@ public struct UserTodosSummaryView {
 }
 
 @Table("users")
-public struct Users {
+public struct Users: Hashable {
   @PrimaryKey @Default public var id: Int
   public var name: String?
   @Default public var status: UserStatus?
@@ -261,7 +261,7 @@ nonisolated extension Users.Columns {
 }
 
 @Table("users_audit")
-public struct UsersAudit {
+public struct UsersAudit: Hashable {
   @Default public var id: Int
   @Default public var createdAt: Date?
   public var userID: Int?
@@ -275,7 +275,7 @@ nonisolated extension UsersAudit.Columns {
 }
 
 @Table("users_view")
-public struct UsersView {
+public struct UsersView: Hashable {
   public var id: Int?
   public var name: String?
   public var status: UserStatus?
@@ -294,7 +294,7 @@ nonisolated extension UsersView.Columns {
 }
 
 @Table("users_view_with_multiple_refs_to_users", readOnly: true)
-public struct UsersViewWithMultipleRefsToUsers {
+public struct UsersViewWithMultipleRefsToUsers: Hashable {
   public var initialID: Int?
   public var initialName: String?
   public var secondID: Int?
@@ -302,13 +302,13 @@ public struct UsersViewWithMultipleRefsToUsers {
 }
 
 @Table("function_returning_table", readOnly: true)
-public struct FunctionReturningTableRow {
+public struct FunctionReturningTableRow: Hashable {
   public var id: Int?
   public var name: String?
 }
 
 @Table("function_returning_table_with_args", readOnly: true)
-public struct FunctionReturningTableWithArgsRow {
+public struct FunctionReturningTableWithArgsRow: Hashable {
   public var id: Int?
   public var name: String?
 }

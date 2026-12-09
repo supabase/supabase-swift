@@ -63,6 +63,12 @@ generated enum mirrors the app's own schema instead, so the app regenerates its 
 schema changes, as it does for a new column. Until it does, a label added to the Postgres enum
 fails to decode.
 
+Every generated row, whether it is a table, a view or a `<Function>Row`, declares `Hashable`, and so
+`Equatable`. Swift synthesizes both only where the struct is declared, so an app that holds a row in
+its own `Equatable` model cannot add them from another file. Every column type conforms, so the
+conformance is not conditional. A row that the app already makes `Equatable` or `Hashable` in an
+extension needs that extension removed when the app regenerates.
+
 Generated code names PostgREST types that start with an underscore: the `_Postgres…` value types
 below, `_PostgrestComputedField`, `_PostgrestToOneRelation`, `_PostgrestToManyRelation`,
 `_PostgrestFunctions` and `_PostgrestFunctionQuery`. They are public only so that generated code

@@ -94,6 +94,21 @@ struct EmitterTests {
     )
   }
 
+  /// An app model that holds a row needs `Equatable`, and Swift synthesizes it only where the type
+  /// is declared, so an extension in the app cannot add it.
+  @Test(arguments: GoldenCase.all)
+  func everyRowDeclaresHashable(_ golden: GoldenCase) {
+    let result = run(arguments: golden.arguments) { Fixture.data(golden.fixture) }
+    let lines = result.standardOutput.split(separator: "\n", omittingEmptySubsequences: false)
+    var rows = 0
+    for (index, line) in lines.enumerated() where line.hasPrefix("@Table(") {
+      let declaration = lines[index...].first { $0.contains("struct ") }.map(String.init) ?? ""
+      rows += 1
+      #expect(declaration.hasSuffix(": Hashable {"), "\(declaration)")
+    }
+    #expect(rows > 0)
+  }
+
   @Test(arguments: GoldenCase.all)
   func columnAttributeFollowsTheMacroConversion(_ golden: GoldenCase) throws {
     let model = DatabaseModel(
@@ -344,7 +359,7 @@ struct EmitterTests {
       """,
       """
       @Table("get_username_and_status", readOnly: true)
-      struct GetUsernameAndStatusRow {
+      struct GetUsernameAndStatusRow: Hashable {
         var status: UserStatus?
         var username: String?
       }
@@ -509,7 +524,7 @@ struct EmitterTests {
     }
     let result = run(arguments: []) { input }
     #expect(result.exitCode == 0, "\(result.standardError)")
-    #expect(result.standardOutput.contains("@Table(\"t\")\nstruct T {"))
+    #expect(result.standardOutput.contains("@Table(\"t\")\nstruct T: Hashable {"))
     #expect(result.standardOutput.components(separatedBy: "@Table(").count == 2)
   }
 

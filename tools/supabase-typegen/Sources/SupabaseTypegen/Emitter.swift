@@ -800,10 +800,12 @@ extension FilePlan {
       }
 
       for relation in relations + functionResults {
+        // Declared here because Swift synthesizes `Equatable` only where the type is declared;
+        // the app cannot add it from its own file.
         try StructDeclSyntax(
           """
           \(tableAttribute(relation))
-          \(access) struct \(TokenSyntax.identifier(relation.typeName))
+          \(access) struct \(TokenSyntax.identifier(relation.typeName)): Hashable
           """
         ) {
           for property in relation.properties {

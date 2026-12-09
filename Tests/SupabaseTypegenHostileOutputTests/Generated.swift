@@ -48,37 +48,37 @@ public enum UserProfiles3: String, Codable, Hashable, Sendable, PostgrestFilterV
 }
 
 @Table("class", schema: MySchema.self)
-public struct MySchemaClass {
+public struct MySchemaClass: Hashable {
   public var id: Int
 }
 
 @Table("UserProfiles")
-public struct UserProfiles {
+public struct UserProfiles: Hashable {
   public var id: Int
 }
 
 @Table("coding_keys")
-public struct CodingKeysTable {
+public struct CodingKeysTable: Hashable {
   public var id: Int
 }
 
 @Table("columns")
-public struct ColumnsTable {
+public struct ColumnsTable: Hashable {
   public var id: Int
 }
 
 @Table("date")
-public struct DateTable {
+public struct DateTable: Hashable {
   public var id: Int
 }
 
 @Table("draft")
-public struct DraftTable {
+public struct DraftTable: Hashable {
   public var id: Int
 }
 
 @Table("hostile")
-public struct Hostile {
+public struct Hostile: Hashable {
   @PrimaryKey public var id: Int
   @Column("class") public var `class`: Int
   @Column("default") public var `default`: String?
@@ -163,27 +163,27 @@ nonisolated extension Hostile.Columns {
 }
 
 @Table("inventory_books")
-public struct InventoryBooks {
+public struct InventoryBooks: Hashable {
   public var id: Int
 }
 
 @Table("type")
-public struct TypeTable {
+public struct TypeTable: Hashable {
   public var id: Int
 }
 
 @Table("user_profiles")
-public struct UserProfiles2 {
+public struct UserProfiles2: Hashable {
   public var id: Int
 }
 
 @Table(#"we"ird\name"#)
-public struct WeIrdName {
+public struct WeIrdName: Hashable {
   public var id: Int
 }
 
 @Table("report", readOnly: true)
-public struct ReportRow {
+public struct ReportRow: Hashable {
   @Column("columns") public var columnsColumn: Int?
   public var mood: Mood?
   @Column("self") public var selfColumn: String?
