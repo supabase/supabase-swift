@@ -14,7 +14,12 @@ The Supabase SDK for Swift (Auth, PostgREST, Realtime, Storage, Functions). It m
   `npm ci --prefix tools/node` once per worktree.
 - `supabase start` in a project under `Tests/IntegrationTests` adds lines to its `.gitignore`
   and leaves `supabase.lock`. Before you commit, remove the lines it added (keep your own) and
-  delete `supabase.lock` and `.supabase.lock.lease`.
+  delete `supabase.lock`. `Tests/IntegrationTests/supabase/.supabase.lock.lease` is a tracked
+  file: restore it with `git checkout --` and do not delete it.
+- `./scripts/refresh-typegen-fixtures.sh` introspects with the postgrest-typegen in `SDK_DIR` as
+  it is. It writes that commit into `provenance.json` and pulls every postgrest-typegen change
+  since the last refresh into the goldens. Refresh from a merged `supabase/sdk` commit before a
+  PR merges.
 - `./scripts/test-integration.sh` stops at the first project with a failing test, so the
   secure-email-change and EdDSA projects do not run. Re-run them by hand after such a failure.
   To run one suite by hand, set `SUPABASE_URL` and `MAILPIT_URL` from `./scripts/stack-env.sh`
