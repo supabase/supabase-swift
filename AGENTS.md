@@ -30,7 +30,8 @@ The Supabase SDK for Swift (Auth, PostgREST, Realtime, Storage, Functions). It m
   `pgrep -fl swiftpm-testing-helper` and stop only the one under this worktree's path
   (`kill <pid>`), since other worktrees' test runs use the same helper.
 - A test run, in the root package or in `tools/supabase-typegen`, rewrites the root
-  `Package.resolved`. Run `git checkout Package.resolved` before you commit.
+  `Package.resolved`. Before you commit, check `git diff Package.resolved` and revert it only if the
+  change is not an intended dependency update.
 
 ## Rules that no check catches
 
