@@ -1676,6 +1676,7 @@ features:
     note: "Each client takes a swift-log Logger at construction. Without one the SDK is silent in every build configuration (a SwiftLogNoOpLogHandler at .critical, so disabled calls build no message). Each HTTP request logs one .debug line: method, URL without query, status or failure summary, and duration. No line holds a credential, token, header value, query string, or request, response, or Realtime payload; a redacting handler wraps every SDK logger as a backstop."
     symbols:
       - SupabaseClient.Configuration.Global.logger
+  client.observability.trace_origination: not_implemented
 
   # ── Database ───────────────────────────────────────────────────────────────
 
@@ -2438,6 +2439,7 @@ features:
     note: "RealtimePostgresFilter.and([...]) combines several conditions with AND into one comma-separated filter. The symbol is shared with postgres_changes_filter."
     symbols:
       - RealtimePostgresFilter.and
+  realtime.subscriptions.postgres_changes_wait: not_implemented
 
   realtime.presence.track:
     status: implemented
@@ -3553,6 +3555,9 @@ features:
     status: implemented
     symbols:
       - IcebergCatalog.deleteTable
+  storage.analytics.register_table: not_implemented
+  storage.analytics.rename_table: not_implemented
+  storage.analytics.update_namespace_properties: not_implemented
 
   # ── Storage — Errors ───────────────────────────────────────────────────────
 
