@@ -9,7 +9,7 @@ import Testing
 
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["INTEGRATION_TESTS"] != nil))
 struct AuthSessionSignOutSpecTests {
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L348
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L352
   @Test(.spec("auth.session.sign_out.default_scope_is_sent"))
   func defaultScopeIsSent() async throws {
     let device = try await SpecDevice.signedIn()
@@ -20,7 +20,7 @@ struct AuthSessionSignOutSpecTests {
     #expect(device.network.logoutRequests.map { $0.queryValue("scope") } == ["local"])
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L355
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L359
   @Test(.spec("auth.session.sign_out.access_token_is_bearer"))
   func accessTokenIsBearer() async throws {
     let device = try await SpecDevice.signedIn()
@@ -31,31 +31,31 @@ struct AuthSessionSignOutSpecTests {
     #expect(device.network.logoutRequests.map(\.bearerCredential) == [session.accessToken])
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L361
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L365
   @Test(
     .spec("auth.session.sign_out.invalid_scope_is_rejected"),
     .notApplicable("SignOutScope is an enum, so an invalid scope does not compile"))
   func invalidScopeIsRejected() async throws {}
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L369
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L373
   @Test(
     .spec("auth.session.sign_out.listener_throws_still_sends"),
     .notApplicable("Auth events are an AsyncStream, so the SDK calls no listener that can throw"))
   func listenerThrowsStillSends() async throws {}
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L388
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L392
   @Test(.spec("auth.session.sign_out.local_no_session"))
   func localNoSession() async throws {
     try await signOutWithoutAStoredSessionSucceeds(scope: .local)
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L389
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L393
   @Test(.spec("auth.session.sign_out.global_no_session"))
   func globalNoSession() async throws {
     try await signOutWithoutAStoredSessionSucceeds(scope: .global)
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L392
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L396
   @Test(.spec("auth.session.sign_out.others_no_session"))
   func othersNoSession() async throws {
     let device = try await SpecDevice.onStack()
@@ -70,7 +70,7 @@ struct AuthSessionSignOutSpecTests {
     #expect(await events.ended().signOutReasons.isEmpty)
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L402
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L406
   @Test(
     .spec("auth.session.sign_out.local_removes_session_before_request"), .timeLimit(.minutes(1)))
   func localRemovesSessionBeforeRequest() async throws {
@@ -92,7 +92,7 @@ struct AuthSessionSignOutSpecTests {
     #expect(await untilTheEnd.ended().signOutReasons == [.userInitiated])
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L413
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L417
   @Test(.spec("auth.session.sign_out.global_removes_session_after_answer"), .timeLimit(.minutes(1)))
   func globalRemovesSessionAfterAnswer() async throws {
     let device = try await SpecDevice.signedIn()
@@ -114,7 +114,7 @@ struct AuthSessionSignOutSpecTests {
     #expect(await untilTheEnd.ended().signOutReasons == [.userInitiated])
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L425
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L429
   @Test(.spec("auth.session.sign_out.others_keeps_session"))
   func othersKeepsSession() async throws {
     let device = try await SpecDevice.signedIn()
@@ -127,31 +127,31 @@ struct AuthSessionSignOutSpecTests {
     #expect(await events.ended().signOutReasons.isEmpty)
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L443
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L447
   @Test(.spec("auth.session.sign_out.local_clears_auth_state"))
   func localClearsAuthState() async throws {
     try await signOutClearsAllStoredAuthState(scope: .local)
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L444
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L448
   @Test(.spec("auth.session.sign_out.global_clears_auth_state"))
   func globalClearsAuthState() async throws {
     try await signOutClearsAllStoredAuthState(scope: .global)
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L459
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L463
   @Test(.spec("auth.session.sign_out.local_user_not_found"))
   func localUserNotFound() async throws {
     try await aDeletedUserIsAlreadySignedOut(scope: .local)
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L460
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L464
   @Test(.spec("auth.session.sign_out.global_user_not_found"))
   func globalUserNotFound() async throws {
     try await aDeletedUserIsAlreadySignedOut(scope: .global)
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L463
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L467
   @Test(.spec("auth.session.sign_out.others_user_not_found"))
   func othersUserNotFound() async throws {
     let device = try await SpecDevice.signedIn()
@@ -165,7 +165,7 @@ struct AuthSessionSignOutSpecTests {
     #expect(await events.ended().signOutReasons.isEmpty)
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L473
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L477
   @Test(.spec("auth.session.sign_out.local_session_not_found"))
   func localSessionNotFound() async throws {
     let (first, second) = try await SpecDevice.signedInOnTwoDevices()
@@ -178,19 +178,19 @@ struct AuthSessionSignOutSpecTests {
     #expect(await events.ended().signOutReasons.count == 1)
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L491
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L495
   @Test(.spec("auth.session.sign_out.global_session_not_found"))
   func globalSessionNotFound() async throws {
     try await signOutFailsWhenAnotherDeviceEndedTheSession(scope: .global)
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L492
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L496
   @Test(.spec("auth.session.sign_out.others_session_not_found"))
   func othersSessionNotFound() async throws {
     try await signOutFailsWhenAnotherDeviceEndedTheSession(scope: .others)
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L495
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L499
   @Test(.spec("auth.session.sign_out.global_session_not_found_then_local"))
   func globalSessionNotFoundThenLocal() async throws {
     let (first, second) = try await SpecDevice.signedInOnTwoDevices()
@@ -205,7 +205,7 @@ struct AuthSessionSignOutSpecTests {
     expectNoSession(on: first)
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L504
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L508
   @Test(.spec("auth.session.sign_out.local_user_banned"))
   func localUserBanned() async throws {
     let device = try await SpecDevice.signedIn()
@@ -219,136 +219,136 @@ struct AuthSessionSignOutSpecTests {
     expectNoSession(on: device)
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L521
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L525
   @Test(.spec("auth.session.sign_out.global_user_banned"))
   func globalUserBanned() async throws {
     try await aBannedUserKeepsTheSession(scope: .global)
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L522
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L526
   @Test(.spec("auth.session.sign_out.others_user_banned"))
   func othersUserBanned() async throws {
     try await aBannedUserKeepsTheSession(scope: .others)
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L536
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L540
   @Test(.spec("auth.session.sign_out.local_403_bad_jwt"), .mock)
   func local403BadJwt() async throws {
     try await localSignOutStaysSignedOut(whenLogoutAnswers: .error(.forbidden, "bad_jwt"))
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L537
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L541
   @Test(.spec("auth.session.sign_out.local_400_bad_jwt"), .mock)
   func local400BadJwt() async throws {
     try await localSignOutStaysSignedOut(whenLogoutAnswers: .error(.badRequest, "bad_jwt"))
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L538
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L542
   @Test(.spec("auth.session.sign_out.local_401_no_authorization"), .mock)
   func local401NoAuthorization() async throws {
     try await localSignOutStaysSignedOut(
       whenLogoutAnswers: .error(.unauthorized, "no_authorization"))
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L539
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L543
   @Test(.spec("auth.session.sign_out.local_404"), .mock)
   func local404() async throws {
     try await localSignOutStaysSignedOut(whenLogoutAnswers: .error(.notFound))
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L540
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L544
   @Test(.spec("auth.session.sign_out.local_500"), .mock)
   func local500() async throws {
     try await localSignOutStaysSignedOut(whenLogoutAnswers: .error(.internalServerError))
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L553
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L557
   @Test(.spec("auth.session.sign_out.global_403_bad_jwt"), .mock)
   func global403BadJwt() async throws {
     try await signOutKeepsTheSession(
       scope: .global, whenLogoutAnswers: .error(.forbidden, "bad_jwt"))
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L554
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L558
   @Test(.spec("auth.session.sign_out.global_400_bad_jwt"), .mock)
   func global400BadJwt() async throws {
     try await signOutKeepsTheSession(
       scope: .global, whenLogoutAnswers: .error(.badRequest, "bad_jwt"))
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L555
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L559
   @Test(.spec("auth.session.sign_out.global_401_no_authorization"), .mock)
   func global401NoAuthorization() async throws {
     try await signOutKeepsTheSession(
       scope: .global, whenLogoutAnswers: .error(.unauthorized, "no_authorization"))
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L556
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L560
   @Test(.spec("auth.session.sign_out.global_404"), .mock)
   func global404() async throws {
     try await signOutKeepsTheSession(scope: .global, whenLogoutAnswers: .error(.notFound))
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L557
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L561
   @Test(.spec("auth.session.sign_out.global_500"), .mock)
   func global500() async throws {
     try await signOutKeepsTheSession(
       scope: .global, whenLogoutAnswers: .error(.internalServerError))
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L561
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L565
   @Test(.spec("auth.session.sign_out.others_403_bad_jwt"), .mock)
   func others403BadJwt() async throws {
     try await signOutKeepsTheSession(
       scope: .others, whenLogoutAnswers: .error(.forbidden, "bad_jwt"))
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L562
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L566
   @Test(.spec("auth.session.sign_out.others_400_bad_jwt"), .mock)
   func others400BadJwt() async throws {
     try await signOutKeepsTheSession(
       scope: .others, whenLogoutAnswers: .error(.badRequest, "bad_jwt"))
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L563
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L567
   @Test(.spec("auth.session.sign_out.others_401_no_authorization"), .mock)
   func others401NoAuthorization() async throws {
     try await signOutKeepsTheSession(
       scope: .others, whenLogoutAnswers: .error(.unauthorized, "no_authorization"))
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L564
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L568
   @Test(.spec("auth.session.sign_out.others_404"), .mock)
   func others404() async throws {
     try await signOutKeepsTheSession(scope: .others, whenLogoutAnswers: .error(.notFound))
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L565
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L569
   @Test(.spec("auth.session.sign_out.others_500"), .mock)
   func others500() async throws {
     try await signOutKeepsTheSession(
       scope: .others, whenLogoutAnswers: .error(.internalServerError))
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L568
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L572
   @Test(.spec("auth.session.sign_out.local_network_failure"), .mock)
   func localNetworkFailure() async throws {
     try await localSignOutStaysSignedOut(whenLogoutAnswers: .networkFailure)
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L586
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L590
   @Test(.spec("auth.session.sign_out.global_network_failure"), .mock)
   func globalNetworkFailure() async throws {
     try await signOutKeepsTheSession(scope: .global, whenLogoutAnswers: .networkFailure)
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L587
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L591
   @Test(.spec("auth.session.sign_out.others_network_failure"), .mock)
   func othersNetworkFailure() async throws {
     try await signOutKeepsTheSession(scope: .others, whenLogoutAnswers: .networkFailure)
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L590
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L594
   @Test(.spec("auth.session.sign_out.global_retry_after_failure"), .mock)
   func globalRetryAfterFailure() async throws {
     let device = try await SpecDevice.signedInMocked()
@@ -363,7 +363,7 @@ struct AuthSessionSignOutSpecTests {
     expectNoSession(on: device)
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L601
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L605
   @Test(.spec("auth.session.sign_out.local_expired_token"))
   func localExpiredToken() async throws {
     let device = try await SpecDevice.signedIn()
@@ -379,7 +379,7 @@ struct AuthSessionSignOutSpecTests {
     #expect(await events.ended().map(\.event) == [.initialSession, .signedOut])
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L612
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L616
   @Test(.spec("auth.session.sign_out.global_expired_token"), .mock)
   func globalExpiredToken() async throws {
     let device = try await SpecDevice.signedInMocked()
@@ -397,7 +397,7 @@ struct AuthSessionSignOutSpecTests {
     expectSession(from: refreshed, on: device)
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L623
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L627
   @Test(.spec("auth.session.sign_out.others_expired_token"))
   func othersExpiredToken() async throws {
     let device = try await SpecDevice.signedIn()
@@ -410,7 +410,7 @@ struct AuthSessionSignOutSpecTests {
     expectSession(from: refreshed, on: device)
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L635
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L639
   @Test(.spec("auth.session.sign_out.local_refresh_token_not_found"))
   func localRefreshTokenNotFound() async throws {
     let (first, second) = try await SpecDevice.signedInOnTwoDevices()
@@ -423,7 +423,7 @@ struct AuthSessionSignOutSpecTests {
     expectNoSession(on: first)
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L645
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L649
   @Test(.spec("auth.session.sign_out.global_refresh_token_not_found"))
   func globalRefreshTokenNotFound() async throws {
     let (first, second) = try await SpecDevice.signedInOnTwoDevices()
@@ -441,7 +441,7 @@ struct AuthSessionSignOutSpecTests {
     #expect(await events.ended().signOutReasons == [.userInitiated])
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L656
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L660
   @Test(.spec("auth.session.sign_out.others_refresh_token_not_found"))
   func othersRefreshTokenNotFound() async throws {
     let (first, second) = try await SpecDevice.signedInOnTwoDevices()
@@ -459,71 +459,71 @@ struct AuthSessionSignOutSpecTests {
     #expect(await events.ended().signOutReasons == [.sessionExpired])
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L680
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L753
   @Test(.spec("auth.session.sign_out.local_refresh_session_not_found"), .mock)
   func localRefreshSessionNotFound() async throws {
     try await localSignOutSucceeds(whenTheRefreshAnswers: .error(.badRequest, "session_not_found"))
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L681
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L675
   @Test(.spec("auth.session.sign_out.local_refresh_session_expired"), .mock)
   func localRefreshSessionExpired() async throws {
     try await localSignOutSucceeds(whenTheRefreshAnswers: .error(.badRequest, "session_expired"))
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L695
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L714
   @Test(.spec("auth.session.sign_out.local_refresh_token_already_used"), .mock)
   func localRefreshTokenAlreadyUsed() async throws {
     try await localSignOutStaysSignedOut(
       whenTheRefreshFailsWith: .error(.badRequest, "refresh_token_already_used"))
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L696
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L774
   @Test(.spec("auth.session.sign_out.local_refresh_429"), .mock)
   func localRefresh429() async throws {
     try await localSignOutStaysSignedOut(whenTheRefreshFailsWith: .error(.tooManyRequests))
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L697
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L775
   @Test(.spec("auth.session.sign_out.local_refresh_500"), .mock)
   func localRefresh500() async throws {
     try await localSignOutStaysSignedOut(whenTheRefreshFailsWith: .error(.internalServerError))
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L698
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L776
   @Test(.spec("auth.session.sign_out.local_refresh_network_failure"), .mock)
   func localRefreshNetworkFailure() async throws {
     try await localSignOutStaysSignedOut(whenTheRefreshFailsWith: .networkFailure)
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L713
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L791
   @Test(.spec("auth.session.sign_out.global_refresh_session_not_found"), .mock)
   func globalRefreshSessionNotFound() async throws {
     try await globalSignOutRemovesTheSession(
       onRefreshAnswer: .error(.badRequest, "session_not_found"))
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L714
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L686
   @Test(.spec("auth.session.sign_out.global_refresh_session_expired"), .mock)
   func globalRefreshSessionExpired() async throws {
     try await globalSignOutRemovesTheSession(
       onRefreshAnswer: .error(.badRequest, "session_expired"))
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L715
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L725
   @Test(.spec("auth.session.sign_out.global_refresh_token_already_used"), .mock)
   func globalRefreshTokenAlreadyUsed() async throws {
     try await globalSignOutRemovesTheSession(
       onRefreshAnswer: .error(.badRequest, "refresh_token_already_used"))
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L716
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L792
   @Test(.spec("auth.session.sign_out.global_refresh_429"), .mock)
   func globalRefresh429() async throws {
     try await globalSignOutRemovesTheSession(onRefreshAnswer: .error(.tooManyRequests))
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L731
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L807
   @Test(.spec("auth.session.sign_out.others_refresh_session_not_found"), .mock, .notImplemented)
   func othersRefreshSessionNotFound() async throws {
     // Swift does not meet this scenario yet, so the body is commented out. The scenario asks for
@@ -535,14 +535,14 @@ struct AuthSessionSignOutSpecTests {
     specTestNotImplemented()
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L732
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L698
   @Test(.spec("auth.session.sign_out.others_refresh_session_expired"), .mock)
   func othersRefreshSessionExpired() async throws {
     try await othersSignOutRemovesTheSession(
       onRefreshAnswer: .error(.badRequest, "session_expired"))
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L733
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L737
   @Test(
     .spec("auth.session.sign_out.others_refresh_token_already_used"), .mock, .notImplemented)
   func othersRefreshTokenAlreadyUsed() async throws {
@@ -555,7 +555,7 @@ struct AuthSessionSignOutSpecTests {
     specTestNotImplemented()
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L734
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L808
   @Test(.spec("auth.session.sign_out.others_refresh_429"), .mock, .notImplemented)
   func othersRefresh429() async throws {
     // Swift does not meet this scenario yet, so the body is commented out. The scenario says
@@ -567,45 +567,45 @@ struct AuthSessionSignOutSpecTests {
     specTestNotImplemented()
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L748
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L822
   @Test(.spec("auth.session.sign_out.global_refresh_500"), .mock)
   func globalRefresh500() async throws {
     try await signOutKeepsTheSession(
       scope: .global, ifTheRefreshFailsWith: .error(.internalServerError))
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L749
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L823
   @Test(.spec("auth.session.sign_out.global_refresh_network_failure"), .mock)
   func globalRefreshNetworkFailure() async throws {
     try await signOutKeepsTheSession(scope: .global, ifTheRefreshFailsWith: .networkFailure)
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L750
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L824
   @Test(.spec("auth.session.sign_out.others_refresh_500"), .mock)
   func othersRefresh500() async throws {
     try await signOutKeepsTheSession(
       scope: .others, ifTheRefreshFailsWith: .error(.internalServerError))
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L751
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L825
   @Test(.spec("auth.session.sign_out.others_refresh_network_failure"), .mock)
   func othersRefreshNetworkFailure() async throws {
     try await signOutKeepsTheSession(scope: .others, ifTheRefreshFailsWith: .networkFailure)
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L765
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L839
   @Test(.spec("auth.session.sign_out.local_refresh_in_flight"), .timeLimit(.minutes(1)))
   func localRefreshInFlight() async throws {
     try await aTokenRefreshInFlightDoesNotRestoreTheSession(scope: .local)
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L766
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L840
   @Test(.spec("auth.session.sign_out.global_refresh_in_flight"), .timeLimit(.minutes(1)))
   func globalRefreshInFlight() async throws {
     try await aTokenRefreshInFlightDoesNotRestoreTheSession(scope: .global)
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L769
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L843
   @Test(.spec("auth.session.sign_out.global_refresh_during_logout"), .timeLimit(.minutes(1)))
   func globalRefreshDuringLogout() async throws {
     let device = try await SpecDevice.signedIn()
@@ -624,7 +624,7 @@ struct AuthSessionSignOutSpecTests {
     #expect(await events.ended().signOutReasons.count == 1)
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L788
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L862
   @Test(.spec("auth.session.sign_out.local_ends_only_this_session"))
   func localEndsOnlyThisSession() async throws {
     let (first, second) = try await SpecDevice.signedInOnTwoDevices()
@@ -634,7 +634,7 @@ struct AuthSessionSignOutSpecTests {
     _ = try await second.auth.refreshSession()
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L789
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L863
   @Test(.spec("auth.session.sign_out.global_ends_every_session"))
   func globalEndsEverySession() async throws {
     let (first, second) = try await SpecDevice.signedInOnTwoDevices()
@@ -645,7 +645,7 @@ struct AuthSessionSignOutSpecTests {
     #expect(error?.kind == .sessionInvalidated)
   }
 
-  // https://github.com/supabase/sdk/blob/baabe473b5a300972d864753de862e886528ee12/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L792
+  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L866
   @Test(.spec("auth.session.sign_out.others_ends_every_other_session"))
   func othersEndsEveryOtherSession() async throws {
     let (first, second) = try await SpecDevice.signedInOnTwoDevices()
