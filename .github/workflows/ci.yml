@@ -385,7 +385,7 @@ jobs:
         run: >-
           swift test ${{ matrix.swift-flags }}
           --filter IntegrationTests --skip verifyOTPForSecureEmailChange
-          --skip claimsVerifiesEdDSALocallyAgainstJWKS --no-parallel
+          --skip claimsVerifiesEdDSALocallyAgainstJWKS --skip SessionLimits --no-parallel
       - name: "Stop Supabase"
         working-directory: Tests/IntegrationTests
         if: always()
@@ -423,6 +423,22 @@ jobs:
         run: swift test ${{ matrix.swift-flags }} --filter claimsVerifiesEdDSALocallyAgainstJWKS --no-parallel
       - name: "Stop Supabase (EdDSA)"
         working-directory: Tests/IntegrationTests/supabase-eddsa
+        if: always()
+        run: supabase stop
+      # The spec tests in `OnAStackWithSessionLimits` are scenarios that name a setting of the Auth
+      # server: a session inactivity timeout, or a refresh token reuse interval of 0 seconds. Every
+      # other test relies on the defaults, so these run alone against a fourth, minimal project.
+      # See Tests/IntegrationTests/supabase-session-limits/supabase/config.toml.
+      - name: "Start Supabase (session limits)"
+        working-directory: Tests/IntegrationTests/supabase-session-limits
+        run: supabase start ${{ matrix.start-flags }}
+      - name: "Export Supabase endpoints (session limits)"
+        if: matrix.start-flags
+        run: ./scripts/stack-env.sh Tests/IntegrationTests/supabase-session-limits >> "$GITHUB_ENV"
+      - name: "Run Session Limits Spec Tests"
+        run: swift test ${{ matrix.swift-flags }} --filter SessionLimits --no-parallel
+      - name: "Stop Supabase (session limits)"
+        working-directory: Tests/IntegrationTests/supabase-session-limits
         if: always()
         run: supabase stop
 

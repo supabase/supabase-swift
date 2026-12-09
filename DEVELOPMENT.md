@@ -276,7 +276,8 @@ It needs Supabase CLI v2.119.0 or later (v2.121.0 or later to change ports on a 
   ```
 - **Dynamic ports.** The CLI uses a port in `config.toml` exactly as written, so this
   repository's integration projects (`Tests/IntegrationTests/supabase`,
-  `supabase-secure-email-change`, and `supabase-eddsa`) set none. The native stack picks stable ports from 20000–32767
+  `supabase-secure-email-change`, `supabase-eddsa`, and `supabase-session-limits`) set none. The
+  native stack picks stable ports from 20000–32767
   for each project, so worktrees do not conflict. Do not add a `port` key back. The `Examples`
   apps still have fixed ports (their `Supabase.swift` files use `54321`), so run one of them at a
   time.
@@ -292,8 +293,8 @@ It needs Supabase CLI v2.119.0 or later (v2.121.0 or later to change ports on a 
   ```
 
   `./scripts/test-integration.sh` and CI do this for you. Run it again for
-  `supabase-secure-email-change` and `supabase-eddsa`, which are different projects with
-  different ports. For a
+  `supabase-secure-email-change`, `supabase-eddsa`, and `supabase-session-limits`, which are
+  different projects with different ports. For a
   project started with `--stack <name>`, pass the name as a second argument:
   `scripts/stack-env.sh Tests/IntegrationTests <name>`. The script is for the experimental stack
   only; skip it on the Docker stack.
@@ -328,7 +329,7 @@ supabase start --runtime native --eager
 cd ../..
 export $(scripts/stack-env.sh Tests/IntegrationTests)
 ./scripts/swift-test.sh --filter IntegrationTests --skip verifyOTPForSecureEmailChange \
-  --skip claimsVerifiesEdDSALocallyAgainstJWKS --no-parallel
+  --skip claimsVerifiesEdDSALocallyAgainstJWKS --skip SessionLimits --no-parallel
 cd Tests/IntegrationTests
 supabase stop
 ```
@@ -384,6 +385,23 @@ supabase stop
 The local CLI accepts only HS256, RS256, and ES256 tokens at Auth's own endpoints, so on this
 project Auth rejects its own EdDSA access tokens (for example on `GET /user`). The test checks
 only what the client verifies on the device.
+
+Some spec tests are scenarios that name a setting of the Auth server (see
+[`tools/spec-tests/README.md`](tools/spec-tests/README.md#a-scenario-that-names-a-server-setting)).
+The ones in `AuthSessionSignOutSpecTests.OnAStackWithSessionLimits` need a session inactivity
+timeout and a refresh token reuse interval of 0 seconds. With the timeout, every session ends 2
+seconds after its last token refresh, so no other test can run on that stack. They run against a
+fourth, minimal project:
+
+```bash
+cd Tests/IntegrationTests/supabase-session-limits
+supabase start --runtime native --eager
+cd ../../..
+export $(scripts/stack-env.sh Tests/IntegrationTests/supabase-session-limits)
+./scripts/swift-test.sh --filter SessionLimits --no-parallel
+cd Tests/IntegrationTests/supabase-session-limits
+supabase stop
+```
 
 ## CI/CD
 
