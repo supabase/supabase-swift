@@ -163,6 +163,22 @@ share. A `SpecDevice` is a device of the scenarios: a client with a storage of i
 A scenario template has one test for each row of its `Examples`. Each of them calls one function
 for the template, at the end of the test file, with the values of its row.
 
+### A scenario that names a server setting
+
+A scenario is `@mock` only when no local stack can produce the server's answer. A setting of the
+Auth server is not a reason to mock: the scenario names the setting in a `Given`, such as "Given
+the Auth server has a session inactivity timeout", and its test runs on a stack that has it.
+
+- The stack is a project of its own under `Tests/IntegrationTests`, such as
+  [`supabase-session-limits`](../../Tests/IntegrationTests/supabase-session-limits/supabase/config.toml).
+  Its `config.toml` says which settings it changes.
+- The tests go in a suite inside the suite of the capability, named after the stack, such as
+  `OnAStackWithSessionLimits`. Move a new stub there, with the link above it.
+- A run on the default stack skips that suite, and a run on its stack runs nothing else:
+  `--skip SessionLimits` and `--filter SessionLimits`. `./scripts/test-integration.sh` and CI do
+  both. "Working with Integration Tests" in [DEVELOPMENT.md](../../DEVELOPMENT.md) has the commands
+  for one stack.
+
 ## The generator and the reader
 
 [`generator.mjs`](generator.mjs) decides the file name, the type name, the function names and the

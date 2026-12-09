@@ -76,6 +76,17 @@ struct SpecDevice: Sendable {
   }
 }
 
+// MARK: - Stacks
+
+/// The local stacks a spec test runs on. A scenario with no setting in its `Given` steps runs on
+/// the default one, `Tests/IntegrationTests/supabase`. A scenario that names a setting of the
+/// Auth server needs a stack that has it.
+enum SpecStack {
+  /// The session inactivity timeout of `Tests/IntegrationTests/supabase-session-limits`. Keep it
+  /// equal to `inactivity_timeout` in the `config.toml` of that project.
+  static let sessionInactivityTimeout: Duration = .seconds(2)
+}
+
 // MARK: - Given
 
 extension SpecDevice {
@@ -117,6 +128,24 @@ extension SpecDevice {
     let session = try #require(auth.currentSession)
     let lifetime = TimeInterval(session.expiresIn.components.seconds)
     clockOffset.withValue { $0 += lifetime + 60 }
+  }
+
+  /// "The session has been inactive for longer than the timeout": waits, with no token refresh,
+  /// until the Auth server has ended the session. For a stack with a session inactivity timeout.
+  func letSessionTimeOut() async throws {
+    try await Task.sleep(for: SpecStack.sessionInactivityTimeout + .milliseconds(300))
+  }
+
+  /// "A second client has refreshed the session twice, starting from the stored refresh token."
+  /// The second client gets a copy of the session, as an app extension does. The device still
+  /// holds the first refresh token, which is then two refreshes old.
+  func refreshSessionTwiceOnSecondClient() async throws {
+    let session = try #require(auth.currentSession)
+    let second = try await SpecDevice.onStack()
+    try await second.auth.importSession(
+      accessToken: session.accessToken, refreshToken: session.refreshToken)
+    _ = try await second.auth.refreshSession()
+    _ = try await second.auth.refreshSession()
   }
 
   /// "An unfinished PKCE sign-in has left its code verifier in storage": starts an OAuth sign-in

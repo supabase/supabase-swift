@@ -462,20 +462,14 @@ struct AuthSessionSignOutSpecTests {
   // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L753
   @Test(.spec("auth.session.sign_out.local_refresh_session_not_found"), .mock)
   func localRefreshSessionNotFound() async throws {
-    try await localSignOutSucceeds(whenTheRefreshAnswers: .error(.badRequest, "session_not_found"))
-  }
+    let device = try await SpecDevice.signedInMocked()
+    try device.expireStoredAccessToken()
+    device.network.answerTokenRefresh(with: .error(.badRequest, "session_not_found"))
 
-  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L675
-  @Test(.spec("auth.session.sign_out.local_refresh_session_expired"), .mock)
-  func localRefreshSessionExpired() async throws {
-    try await localSignOutSucceeds(whenTheRefreshAnswers: .error(.badRequest, "session_expired"))
-  }
+    try await device.auth.signOut(scope: .local)
 
-  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L714
-  @Test(.spec("auth.session.sign_out.local_refresh_token_already_used"), .mock)
-  func localRefreshTokenAlreadyUsed() async throws {
-    try await localSignOutStaysSignedOut(
-      whenTheRefreshFailsWith: .error(.badRequest, "refresh_token_already_used"))
+    #expect(device.network.logoutRequests.isEmpty)
+    expectNoSession(on: device)
   }
 
   // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L774
@@ -503,20 +497,6 @@ struct AuthSessionSignOutSpecTests {
       onRefreshAnswer: .error(.badRequest, "session_not_found"))
   }
 
-  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L686
-  @Test(.spec("auth.session.sign_out.global_refresh_session_expired"), .mock)
-  func globalRefreshSessionExpired() async throws {
-    try await globalSignOutRemovesTheSession(
-      onRefreshAnswer: .error(.badRequest, "session_expired"))
-  }
-
-  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L725
-  @Test(.spec("auth.session.sign_out.global_refresh_token_already_used"), .mock)
-  func globalRefreshTokenAlreadyUsed() async throws {
-    try await globalSignOutRemovesTheSession(
-      onRefreshAnswer: .error(.badRequest, "refresh_token_already_used"))
-  }
-
   // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L792
   @Test(.spec("auth.session.sign_out.global_refresh_429"), .mock)
   func globalRefresh429() async throws {
@@ -532,26 +512,6 @@ struct AuthSessionSignOutSpecTests {
     //
     // try await othersSignOutRemovesTheSession(
     //   onRefreshAnswer: .error(.badRequest, "session_not_found"))
-    specTestNotImplemented()
-  }
-
-  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L698
-  @Test(.spec("auth.session.sign_out.others_refresh_session_expired"), .mock)
-  func othersRefreshSessionExpired() async throws {
-    try await othersSignOutRemovesTheSession(
-      onRefreshAnswer: .error(.badRequest, "session_expired"))
-  }
-
-  // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L737
-  @Test(
-    .spec("auth.session.sign_out.others_refresh_token_already_used"), .mock, .notImplemented)
-  func othersRefreshTokenAlreadyUsed() async throws {
-    // Swift does not meet this scenario yet, so the body is commented out. The scenario asks for
-    // the session-expired reason on the sign-out event. For this refresh answer Swift emits
-    // `SignOutReason.sessionRevoked`, a reason that the Sign-Out Reason spec does not list.
-    //
-    // try await othersSignOutRemovesTheSession(
-    //   onRefreshAnswer: .error(.badRequest, "refresh_token_already_used"))
     specTestNotImplemented()
   }
 
@@ -655,6 +615,121 @@ struct AuthSessionSignOutSpecTests {
     let error = await #expect(throws: AuthError.self) { try await second.auth.refreshSession() }
     #expect(error?.kind == .sessionInvalidated)
     _ = try await first.auth.refreshSession()
+  }
+
+  /// The scenarios that name a setting of the Auth server: a session inactivity timeout, or a
+  /// refresh token reuse interval of 0 seconds. They run on the stack of
+  /// `Tests/IntegrationTests/supabase-session-limits`, where every session ends 2 seconds after
+  /// its last token refresh. So a run on the default stack skips this suite
+  /// (`--skip SessionLimits`), and a run on that stack runs nothing else
+  /// (`--filter SessionLimits`).
+  @Suite struct OnAStackWithSessionLimits {
+    // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L675
+    @Test(.spec("auth.session.sign_out.local_refresh_session_expired"))
+    func localRefreshSessionExpired() async throws {
+      let device = try await SpecDevice.signedIn()
+      try await device.letSessionTimeOut()
+      try device.expireStoredAccessToken()
+
+      try await device.auth.signOut(scope: .local)
+
+      #expect(device.network.logoutRequests.isEmpty)
+      expectNoSession(on: device)
+    }
+
+    // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L686
+    @Test(.spec("auth.session.sign_out.global_refresh_session_expired"))
+    func globalRefreshSessionExpired() async throws {
+      let device = try await SpecDevice.signedIn()
+      try await device.letSessionTimeOut()
+      try device.expireStoredAccessToken()
+      let events = device.recordEvents()
+
+      let error = await #expect(throws: AuthError.self) {
+        try await device.auth.signOut(scope: .global)
+      }
+
+      expectError(error, of: .error(.badRequest, "session_expired"))
+      #expect(device.network.logoutRequests.isEmpty)
+      expectNoSession(on: device)
+      #expect(await events.ended().signOutReasons == [.userInitiated])
+    }
+
+    // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L698
+    @Test(.spec("auth.session.sign_out.others_refresh_session_expired"))
+    func othersRefreshSessionExpired() async throws {
+      let device = try await SpecDevice.signedIn()
+      try await device.letSessionTimeOut()
+      try device.expireStoredAccessToken()
+      let events = device.recordEvents()
+
+      let error = await #expect(throws: AuthError.self) {
+        try await device.auth.signOut(scope: .others)
+      }
+
+      expectError(error, of: .error(.badRequest, "session_expired"))
+      #expect(device.network.logoutRequests.isEmpty)
+      expectNoSession(on: device)
+      #expect(await events.ended().signOutReasons == [.sessionExpired])
+    }
+
+    // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L714
+    @Test(.spec("auth.session.sign_out.local_refresh_token_already_used"))
+    func localRefreshTokenAlreadyUsed() async throws {
+      let device = try await SpecDevice.signedIn()
+      try await device.refreshSessionTwiceOnSecondClient()
+      try device.expireStoredAccessToken()
+
+      let error = await #expect(throws: AuthError.self) {
+        try await device.auth.signOut(scope: .local)
+      }
+
+      expectError(error, of: .error(.badRequest, "refresh_token_already_used"))
+      #expect(device.network.logoutRequests.isEmpty)
+      expectNoSession(on: device)
+    }
+
+    // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L725
+    @Test(.spec("auth.session.sign_out.global_refresh_token_already_used"))
+    func globalRefreshTokenAlreadyUsed() async throws {
+      let device = try await SpecDevice.signedIn()
+      try await device.refreshSessionTwiceOnSecondClient()
+      try device.expireStoredAccessToken()
+      let events = device.recordEvents()
+
+      let error = await #expect(throws: AuthError.self) {
+        try await device.auth.signOut(scope: .global)
+      }
+
+      expectError(error, of: .error(.badRequest, "refresh_token_already_used"))
+      #expect(device.network.logoutRequests.isEmpty)
+      expectNoSession(on: device)
+      #expect(await events.ended().signOutReasons == [.userInitiated])
+    }
+
+    // https://github.com/supabase/sdk/blob/03ba0b5c25eec91a3b529785b669b9be497b1b41/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L737
+    @Test(.spec("auth.session.sign_out.others_refresh_token_already_used"), .notImplemented)
+    func othersRefreshTokenAlreadyUsed() async throws {
+      // Swift does not meet this scenario yet, so the body is commented out. The scenario asks
+      // for the session-expired reason on the sign-out event. For this refresh answer Swift
+      // emits `SignOutReason.sessionRevoked`, a reason that the Sign-Out Reason spec does not
+      // list.
+      //
+      // let device = try await SpecDevice.signedIn()
+      // try await device.refreshSessionTwiceOnSecondClient()
+      // try device.expireStoredAccessToken()
+      // let events = device.recordEvents()
+      //
+      // let error = await #expect(throws: AuthError.self) {
+      //   try await device.auth.signOut(scope: .others)
+      // }
+      //
+      // expectError(error, of: .error(.badRequest, "refresh_token_already_used"))
+      // #expect(device.network.logoutRequests.isEmpty)
+      // expectNoSession(on: device)
+      // #expect(await events.ended().signOutReasons == [.sessionExpired])
+      specTestNotImplemented()
+    }
   }
 
   // spec-tests-insert: new stubs go above this line
@@ -771,18 +846,6 @@ extension AuthSessionSignOutSpecTests {
     expectError(error, of: answer)
     expectSession(session, on: device)
     #expect(await events.ended().signOutReasons.isEmpty)
-  }
-
-  /// "Local sign-out succeeds when the refresh answers <answer>".
-  private func localSignOutSucceeds(whenTheRefreshAnswers answer: SpecAnswer) async throws {
-    let device = try await SpecDevice.signedInMocked()
-    try device.expireStoredAccessToken()
-    device.network.answerTokenRefresh(with: answer)
-
-    try await device.auth.signOut(scope: .local)
-
-    #expect(device.network.logoutRequests.isEmpty)
-    expectNoSession(on: device)
   }
 
   /// "Local sign-out stays signed out when the refresh fails with <failure>".
