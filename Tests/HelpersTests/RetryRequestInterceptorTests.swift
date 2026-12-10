@@ -46,7 +46,7 @@ struct RetryRequestInterceptorTests {
 
   @Test
   func retriesEveryDefaultRetryableStatus() async throws {
-    let interceptor = makeInterceptor()
+    let interceptor = makeInterceptor(clock: RecordingClock())
 
     for code in RetryPolicy.default.retryableStatuses {
       let callCount = LockIsolated(0)
@@ -54,7 +54,7 @@ struct RetryRequestInterceptorTests {
         callCount.withValue { $0 += 1 }
         guard callCount.value < 2 else { return self.makeResponse(statusCode: 200) }
         return self.makeResponse(
-          statusCode: code, headers: code == 429 ? [.retryAfter: "0"] : [:])
+          statusCode: code, headers: code == 429 ? [.retryAfter: "1"] : [:])
       }
       #expect(head.status.code == 200, "Should retry on \(code) and succeed")
       #expect(callCount.value == 2, "Should have called next twice for \(code)")
@@ -401,6 +401,86 @@ struct RetryRequestInterceptorTests {
     }
 
     #expect(clock.durations.value == [.seconds(7)])
+  }
+
+  @Test(arguments: [503, 429])
+  func retryAfterOverMaxDelayReturnsTheResponseWithoutRetrying(code: Int) async throws {
+    let clock = RecordingClock()
+    let interceptor = makeInterceptor(
+      RetryPolicy(baseDelay: .seconds(1), maxDelay: .seconds(20)), clock: clock)
+    let callCount = LockIsolated(0)
+
+    let (head, _) = try await interceptor.intercept(makeRequest(), body: nil) { _, _ in
+      callCount.withValue { $0 += 1 }
+      return self.makeResponse(statusCode: code, headers: [.retryAfter: "21"])
+    }
+
+    #expect(head.status.code == code)
+    #expect(callCount.value == 1)
+    #expect(clock.durations.value.isEmpty)
+  }
+
+  @Test
+  func retryAfterEqualToMaxDelayIsHonoured() async throws {
+    let clock = RecordingClock()
+    let interceptor = makeInterceptor(
+      RetryPolicy(baseDelay: .seconds(1), maxDelay: .seconds(20)), clock: clock)
+    let callCount = LockIsolated(0)
+
+    _ = try await interceptor.intercept(makeRequest(), body: nil) { _, _ in
+      callCount.withValue { $0 += 1 }
+      if callCount.value < 2 {
+        return self.makeResponse(statusCode: 503, headers: [.retryAfter: "20"])
+      }
+      return self.makeResponse(statusCode: 200)
+    }
+
+    #expect(clock.durations.value == [.seconds(20)])
+  }
+
+  @Test
+  func retryAfterZeroWaitsTheJitteredBackoff() async throws {
+    let clock = RecordingClock()
+    let interceptor = makeInterceptor(
+      RetryPolicy(maxAttempts: 11, baseDelay: .seconds(1), maxDelay: .seconds(1)), clock: clock)
+
+    _ = try await interceptor.intercept(makeRequest(), body: nil) { _, _ in
+      self.makeResponse(statusCode: 503, headers: [.retryAfter: "0"])
+    }
+
+    let durations = clock.durations.value
+    #expect(durations.count == 10)
+    #expect(durations.allSatisfy { (Duration.zero...(.seconds(1))).contains($0) })
+    #expect(durations.contains { $0 > .zero }, "A zero Retry-After must not mean a zero wait")
+  }
+
+  @Test
+  func rateLimitWithAnUnusableRetryAfterIsNotRetried() async throws {
+    let interceptor = makeInterceptor()
+    let callCount = LockIsolated(0)
+
+    let (head, _) = try await interceptor.intercept(makeRequest(), body: nil) { _, _ in
+      callCount.withValue { $0 += 1 }
+      return self.makeResponse(statusCode: 429, headers: [.retryAfter: "0"])
+    }
+
+    #expect(head.status.code == 429)
+    #expect(callCount.value == 1)
+  }
+
+  @Test
+  func optionsIsNotRetriedByDefault() async throws {
+    let interceptor = makeInterceptor()
+    let callCount = LockIsolated(0)
+
+    let (head, _) = try await interceptor.intercept(makeRequest(method: .options), body: nil) {
+      _, _ in
+      callCount.withValue { $0 += 1 }
+      return self.makeResponse(statusCode: 503)
+    }
+
+    #expect(head.status.code == 503)
+    #expect(callCount.value == 1)
   }
 }
 
