@@ -48,7 +48,7 @@ Changes that still compile but behave differently. Check each one by hand.
   app to come to the foreground.
   - The refresh succeeds: `.initialSession` carries the new session.
   - The server rejects the refresh token: `.initialSession` carries
-    `.signedOut(.sessionExpired)` or `.signedOut(.sessionRevoked)`.
+    `.signedOut(.sessionExpired)`.
   - The refresh fails for another reason, such as no network, or does not finish in time:
     `.initialSession` carries the expired session. A refresh that is still running then commits
     as `.tokenRefreshed`, or, when the server rejects the refresh token, ends the session with
@@ -1077,7 +1077,7 @@ for await change in supabase.auth.events() {
 `events()` returns one `AsyncStream<AuthChange>` per call. It is registered when the call returns,
 so it loses no change, and it finishes when your task is cancelled or the client is released.
 `AuthChange` has `event`, `session`, `status` (an `AuthStatus`), and `signOutReason`, which tells
-`.userInitiated` from `.sessionExpired`, `.sessionRevoked`, and `.sessionMissing`. For the state
+`.userInitiated` from `.sessionExpired` and `.sessionMissing`. For the state
 without a stream, read `auth.status`, or `await auth.initialization()` to wait until storage is
 read. `AuthStateChangeListener`, `AuthStateChangeListenerRegistration` and `ObservationToken` are
 removed.
@@ -1192,7 +1192,7 @@ it. Do not hide it behind a spinner:
   `refreshSessionIfNeeded()`, for example from a `BGAppRefreshTask`. An idle screen does not
   recover by itself. A successful refresh changes the status to `.signedIn` with the new session.
 - When the server rejects the refresh token of an expired session, the status changes to
-  `.signedOut(.sessionExpired)` or `.signedOut(.sessionRevoked)`, and a `switch` on
+  `.signedOut(.sessionExpired)`, and a `switch` on
   `auth.status` shows the sign-in UI. A rejection while the access token is still valid keeps
   the session (see "A rejected refresh does not sign out while the access token is valid").
 

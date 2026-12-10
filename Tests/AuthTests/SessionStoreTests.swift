@@ -486,7 +486,7 @@ struct SessionStoreTests {
     var changes = store.changes().makeAsyncIterator()
     _ = await changes.next()
 
-    try await store.commit(.invalidated(.sessionRevoked, refreshToken: "refresh-a"))
+    try await store.commit(.invalidated(.sessionExpired, refreshToken: "refresh-a"))
 
     #expect(store.currentSession == makeSession("b"))
     #expect(await store.generation == generation)
@@ -503,7 +503,7 @@ struct SessionStoreTests {
     let store = try await loadedStore()
     let generation = await store.generation
 
-    try await store.commit(.invalidated(.sessionRevoked, refreshToken: "refresh-a"))
+    try await store.commit(.invalidated(.sessionExpired, refreshToken: "refresh-a"))
 
     #expect(store.currentStatus == .signedOut(.sessionMissing))
     #expect(await store.generation == generation)
@@ -513,7 +513,7 @@ struct SessionStoreTests {
   func invalidationWhileLoadingChangesNothing() async throws {
     let store = SessionStore(storage: InMemoryAuthStorage(), key: key, now: { receivedAt })
 
-    try await store.commit(.invalidated(.sessionRevoked, refreshToken: "refresh-a"))
+    try await store.commit(.invalidated(.sessionExpired, refreshToken: "refresh-a"))
 
     #expect(store.currentStatus == .loading)
   }
@@ -660,28 +660,8 @@ struct SessionStoreTests {
       try await store.refresh("refresh-s1") { _ in throw alreadyUsed }
     }
 
-    #expect(store.currentStatus == .signedOut(.sessionRevoked))
+    #expect(store.currentStatus == .signedOut(.sessionExpired))
     #expect(try await storage.load(key: key) == nil)
-  }
-
-  @Test(arguments: [
-    (AuthError.Code.refreshTokenNotFound, SignOutReason.sessionExpired),
-    (.sessionExpired, .sessionExpired),
-    (.refreshTokenAlreadyUsed, .sessionRevoked),
-    (.sessionNotFound, .sessionRevoked),
-    (.userBanned, .sessionRevoked),
-  ])
-  func signOutReasonFollowsTheServerCode(code: AuthError.Code, reason: SignOutReason) {
-    let error = AuthError(kind: .sessionInvalidated, message: "", code: code)
-
-    #expect(SignOutReason(invalidatedBy: error) == reason)
-  }
-
-  @Test
-  func invalidGrantOnRefreshIsAnExpiredSession() {
-    let error = AuthError(kind: .sessionInvalidated, message: "", oauthError: "invalid_grant")
-
-    #expect(SignOutReason(invalidatedBy: error) == .sessionExpired)
   }
 
   @Test
