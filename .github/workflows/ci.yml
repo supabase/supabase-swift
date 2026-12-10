@@ -34,6 +34,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       package: ${{ github.event_name != 'pull_request' || steps.filter.outputs.package }}
+      xcode: ${{ github.event_name != 'pull_request' || steps.filter.outputs.xcode }}
       integration: ${{ github.event_name != 'pull_request' || steps.filter.outputs.integration }}
       examples: ${{ github.event_name != 'pull_request' || steps.filter.outputs.examples }}
       compliance: ${{ github.event_name != 'pull_request' || steps.filter.outputs.compliance }}
@@ -60,6 +61,27 @@ jobs:
               - *swift
               - Tests/**
               - "!Tests/IntegrationTests/supabase*/**"
+            # The Xcode jobs build and test only the Supabase scheme: the library targets and the
+            # test targets listed below. The other test targets and tools/ run in the SwiftPM,
+            # Linux and integration jobs. Add a test target here when it joins the scheme.
+            xcode:
+              - Sources/**
+              - Package.swift
+              - Package@swift-*.swift
+              - Package.resolved
+              - Supabase.xcworkspace/**
+              - scripts/xcodebuild.sh
+              - scripts/generate-coverage.sh
+              - Tests/AuthTests/**
+              - Tests/DefaultIsolationTests/**
+              - Tests/FunctionsTests/**
+              - Tests/HelpersTests/**
+              - Tests/PostgRESTTests/**
+              - Tests/RealtimeTests/**
+              - Tests/StorageIcebergTests/**
+              - Tests/StorageTests/**
+              - Tests/SupabaseTests/**
+              - .github/workflows/ci.yml
             integration:
               - *swift
               - Tests/**
@@ -79,7 +101,7 @@ jobs:
   macos:
     name: xcodebuild (macOS latest)
     needs: changes
-    if: needs.changes.outputs.package == 'true'
+    if: needs.changes.outputs.xcode == 'true'
     runs-on: blacksmith-6vcpu-macos-latest
     timeout-minutes: 30
     strategy:
@@ -141,7 +163,7 @@ jobs:
   macos-legacy:
     name: xcodebuild (legacy)
     needs: changes
-    if: needs.changes.outputs.package == 'true'
+    if: needs.changes.outputs.xcode == 'true'
     runs-on: blacksmith-6vcpu-macos-15
     timeout-minutes: 30
     strategy:
@@ -190,7 +212,7 @@ jobs:
   additional-platforms:
     name: xcodebuild (${{ matrix.platform }})
     needs: changes
-    if: needs.changes.outputs.package == 'true'
+    if: needs.changes.outputs.xcode == 'true'
     runs-on: blacksmith-6vcpu-macos-latest
     timeout-minutes: 30
     strategy:
