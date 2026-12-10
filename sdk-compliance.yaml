@@ -1676,7 +1676,9 @@ features:
     note: "Each client takes a swift-log Logger at construction. Without one the SDK is silent in every build configuration (a SwiftLogNoOpLogHandler at .critical, so disabled calls build no message). Each HTTP request logs one .debug line: method, URL without query, status or failure summary, and duration. No line holds a credential, token, header value, query string, or request, response, or Realtime payload; a redacting handler wraps every SDK logger as a backstop."
     symbols:
       - SupabaseClient.Configuration.Global.logger
-  client.observability.trace_origination: not_implemented
+  client.observability.trace_origination:
+    status: not_implemented
+    note: "The SDK only forwards the traceparent of an active OpenTelemetry span. It does not originate a trace context when there is none, and a failed request carries no trace id."
 
   # ── Database ───────────────────────────────────────────────────────────────
 
@@ -2439,7 +2441,12 @@ features:
     note: "RealtimePostgresFilter.and([...]) combines several conditions with AND into one comma-separated filter. The symbol is shared with postgres_changes_filter."
     symbols:
       - RealtimePostgresFilter.and
-  realtime.subscriptions.postgres_changes_wait: not_implemented
+  realtime.subscriptions.postgres_changes_wait:
+    status: implemented
+    note: "Set RealtimeChannelConfiguration.PostgresChanges.waitsForSubscription so subscribe() returns only once the server has set up the Postgres changes bindings. subscriptionTimeout sets how long the server waits. The symbols are shared with realtime.channel.subscribe."
+    symbols:
+      - RealtimeChannelConfiguration.PostgresChanges.waitsForSubscription
+      - RealtimeChannelConfiguration.PostgresChanges.subscriptionTimeout
 
   realtime.presence.track:
     status: implemented
@@ -3555,9 +3562,15 @@ features:
     status: implemented
     symbols:
       - IcebergCatalog.deleteTable
-  storage.analytics.register_table: not_implemented
-  storage.analytics.rename_table: not_implemented
-  storage.analytics.update_namespace_properties: not_implemented
+  storage.analytics.register_table:
+    status: not_implemented
+    note: "IcebergCatalog has no call to register an existing table from a metadata location."
+  storage.analytics.rename_table:
+    status: not_implemented
+    note: "IcebergCatalog has no call to rename a table."
+  storage.analytics.update_namespace_properties:
+    status: not_implemented
+    note: "IcebergCatalog reads namespace properties with namespaceProperties(_:) but cannot set or remove them after creation."
 
   # ── Storage — Errors ───────────────────────────────────────────────────────
 
