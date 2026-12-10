@@ -92,8 +92,14 @@ jobs:
           - { command: "", skip_debug: 1 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Cache derived data
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # Pull requests only restore. Saving from pushes alone keeps one set of entries inside
+      # the repository's 25 GB cache, where every PR can read them; when every PR run saved
+      # its own ~26 GB set, each run evicted the last and about half the restores missed.
+      # The Xcode 27 iOS release build gains nothing from the cache, so it skips it.
+      - name: Restore derived data
+        id: cache
+        if: ${{ !(matrix.command == '' && matrix.platform == 'IOS' && matrix.xcode == '27.0') }}
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.derivedData
           key: |
@@ -120,6 +126,12 @@ jobs:
       - name: Release
         if: matrix.skip_release != '1'
         run: CONFIG=Release PLATFORM="${{ matrix.platform }}" XCODEBUILD_ARGUMENT="${{ matrix.command }}" ./scripts/xcodebuild.sh
+      - name: Save derived data
+        if: github.event_name != 'pull_request' && steps.cache.outcome == 'success' && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.derivedData
+          key: ${{ steps.cache.outputs.cache-primary-key }}
       - name: Install lcov
         if: matrix.command == 'test' && matrix.platform == 'IOS' && matrix.xcode == '26.4'
         run: brew install lcov
@@ -154,8 +166,10 @@ jobs:
           - { command: "", skip_debug: 1 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Cache derived data
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # Restore-only on pull requests; see the macos job.
+      - name: Restore derived data
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.derivedData
@@ -186,6 +200,14 @@ jobs:
       - name: Release
         if: matrix.skip_release != '1'
         run: CONFIG=Release PLATFORM="${{ matrix.platform }}" XCODEBUILD_ARGUMENT="${{ matrix.command }}" ./scripts/xcodebuild.sh
+      - name: Save derived data
+        if: github.event_name != 'pull_request' && steps.cache.outcome == 'success' && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.derivedData
+            !~/.derivedData/**/ModuleCache.noindex
+          key: ${{ steps.cache.outputs.cache-primary-key }}
 
   additional-platforms:
     name: xcodebuild (${{ matrix.platform }})
@@ -198,8 +220,10 @@ jobs:
         platform: [WATCHOS, TVOS, VISIONOS]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Cache derived data
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # Restore-only on pull requests; see the macos job.
+      - name: Restore derived data
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.derivedData
           key: |
@@ -217,6 +241,12 @@ jobs:
         uses: chetan/git-restore-mtime-action@d186aca54f8760da4dec55313195e51ed3ebb0b3 # v2.3
       - name: Build
         run: PLATFORM="${{ matrix.platform }}" XCODEBUILD_ARGUMENT=build ./scripts/xcodebuild.sh
+      - name: Save derived data
+        if: github.event_name != 'pull_request' && steps.cache.outcome == 'success' && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.derivedData
+          key: ${{ steps.cache.outputs.cache-primary-key }}
 
   spm:
     needs: changes
@@ -228,7 +258,10 @@ jobs:
         config: [debug, release]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # Restore-only on pull requests; see the macos job.
+      - name: Restore Swift build
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .build
           key: ${{ runner.os }}-spm-${{ matrix.config }}-${{ hashFiles('**/Package.resolved') }}-${{ github.sha }}
@@ -239,6 +272,12 @@ jobs:
       - name: Run CompilationTests
         if: matrix.config == 'debug'
         run: ./scripts/swift-test.sh --filter CompilationTests
+      - name: Save Swift build
+        if: github.event_name != 'pull_request' && steps.cache.outcome == 'success' && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .build
+          key: ${{ steps.cache.outputs.cache-primary-key }}
 
   # Each suite runs in its own job so the slow ones overlap instead of queueing behind one
   # another. The nightly toolchain only runs outside pull requests: it is allowed to fail, so
@@ -270,9 +309,11 @@ jobs:
       # the uncontainerized jobs' keys do.
       #
       # Blacksmith's sticky disks mount on the host after the job container starts, so the
-      # container cannot see them. This job keeps actions/cache.
-      - name: "Cache Swift Package"
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # container cannot see them. This job keeps actions/cache: restore-only on pull requests
+      # (see the macos job), and the save step's key comes from the restore step's output.
+      - name: "Restore Swift Package"
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             .build
@@ -305,6 +346,14 @@ jobs:
         if: matrix.suite == 'typegen'
         timeout-minutes: ${{ env.SWIFT_NIGHTLY == 'true' && 3 || 30 }}
         run: swift test --package-path tools/supabase-typegen
+      - name: "Save Swift Package"
+        if: github.event_name != 'pull_request' && steps.cache.outcome == 'success' && steps.cache.outputs.cache-hit != 'true' && env.SWIFT_NIGHTLY != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .build
+            tools/supabase-typegen/.build
+          key: ${{ steps.cache.outputs.cache-primary-key }}
 
   integration-tests:
     name: Integration Tests (${{ matrix.name }})
@@ -355,9 +404,11 @@ jobs:
         with:
           key: ${{ github.repository }}-integration-${{ matrix.name }}
           path: .build
-      - name: "Cache Swift Package"
+      # Restore-only on pull requests; see the macos job.
+      - name: "Restore Swift Package"
+        id: cache
         if: runner.os != 'Linux'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .build
           key: ${{ runner.os }}-integration-${{ matrix.name }}-${{ hashFiles('**/Package.resolved') }}-${{ github.sha }}
@@ -425,6 +476,12 @@ jobs:
         working-directory: Tests/IntegrationTests/supabase-eddsa
         if: always()
         run: supabase stop
+      - name: "Save Swift Package"
+        if: github.event_name != 'pull_request' && steps.cache.outcome == 'success' && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .build
+          key: ${{ steps.cache.outputs.cache-primary-key }}
 
   # Cross-compiles the unit test targets with the Swift SDK for Android and runs them on an
   # x86_64 emulator through scripts/test-android.sh. Android is not officially supported, so the
@@ -520,8 +577,10 @@ jobs:
         scheme: [Examples, SlackClone, UserManagement, Reminders]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Cache derived data
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # Restore-only on pull requests; see the macos job.
+      - name: Restore derived data
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.derivedData
           key: |
@@ -538,6 +597,12 @@ jobs:
         uses: chetan/git-restore-mtime-action@d186aca54f8760da4dec55313195e51ed3ebb0b3 # v2.3
       - name: Build ${{ matrix.scheme }}
         run: DERIVED_DATA_PATH=~/.derivedData SCHEME="${{ matrix.scheme }}" XCODEBUILD_ARGUMENT=build ./scripts/xcodebuild.sh
+      - name: Save derived data
+        if: github.event_name != 'pull_request' && steps.cache.outcome == 'success' && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.derivedData
+          key: ${{ steps.cache.outputs.cache-primary-key }}
 
   examples-spm:
     name: Examples SPM (${{ matrix.example }})
@@ -550,8 +615,10 @@ jobs:
         example: [OpenTelemetryDemo]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: "Cache Swift Package"
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # Restore-only on pull requests; see the macos job.
+      - name: "Restore Swift Package"
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: Examples/${{ matrix.example }}/.build
           key: ${{ runner.os }}-spm-${{ matrix.example }}-${{ hashFiles(format('Examples/{0}/Package.resolved', matrix.example)) }}-${{ github.sha }}
@@ -560,6 +627,12 @@ jobs:
       - name: Build example ${{ matrix.example }}
         working-directory: Examples/${{ matrix.example }}
         run: swift build
+      - name: "Save Swift Package"
+        if: github.event_name != 'pull_request' && steps.cache.outcome == 'success' && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: Examples/${{ matrix.example }}/.build
+          key: ${{ steps.cache.outputs.cache-primary-key }}
 
   # cSpell runs on Node, which the Blacksmith Ubuntu image already provides, so this
   # job needs no setup-go and no setup-node - the runner's Node is part of the
@@ -582,15 +655,6 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Cache Swift build
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .build
-          key: |
-            docs-${{ runner.os }}-${{ hashFiles('**/Package.resolved') }}-${{ github.sha }}
-          restore-keys: |
-            docs-${{ runner.os }}-${{ hashFiles('**/Package.resolved') }}-
-            docs-${{ runner.os }}-
       - name: Test docs
         run: ./scripts/test-docs.sh
 
@@ -604,8 +668,10 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Cache Swift build
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # Restore-only on pull requests; see the macos job.
+      - name: Restore Swift build
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .build
           key: |
@@ -619,6 +685,12 @@ jobs:
         run: sudo xcode-select -s /Applications/Xcode_26.4.app
       - name: Check sdk-compliance.yaml
         run: ./scripts/check-compliance.sh
+      - name: Save Swift build
+        if: github.event_name != 'pull_request' && steps.cache.outcome == 'success' && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .build
+          key: ${{ steps.cache.outputs.cache-primary-key }}
 
   format-check:
     name: Format check
