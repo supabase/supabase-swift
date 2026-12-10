@@ -522,6 +522,25 @@ struct PostgrestBuilderTests {
       "schema(_:) must propagate the injected clock instead of falling back to the real one")
   }
 
+  @Test(arguments: [("30", 2), ("31", 1)])
+  func retryAfterOver30SecondsEndsTheRetries(retryAfter: String, expectedCalls: Int) async throws {
+    let callCount = LockIsolated(0)
+
+    let sut = try makeSUTWithCustomFetch { _ in
+      callCount.withValue { $0 += 1 }
+      if callCount.value < 2 {
+        let response = HTTPURLResponse(
+          url: self.url, statusCode: 503, httpVersion: nil,
+          headerFields: ["Retry-After": retryAfter])!
+        return (Data(), response)
+      }
+      return (Data("[]".utf8), self.makeHTTPURLResponse(statusCode: 200))
+    }
+
+    _ = try? await sut.from("users").select().execute()
+    #expect(callCount.value == expectedCalls)
+  }
+
   @Test
   func retryOn520ForHEADRequest() async throws {
     let callCount = LockIsolated(0)

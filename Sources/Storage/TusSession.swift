@@ -45,7 +45,7 @@ struct TusSession: Sendable {
   /// Whether `error` is worth a resync and another attempt: a network failure, or an HTTP 408,
   /// 429 or any 5xx, as the resumable upload spec lists them. Storage answers a stalled `PATCH`
   /// body with 408 and a held upload lock with 503. Wider than `RetryPolicy.retryableStatuses`,
-  /// which also asks a 429 for `Retry-After`: every tus retry starts with a `HEAD` for the
+  /// which also asks a 429 for a usable `Retry-After`: every tus retry starts with a `HEAD` for the
   /// server's offset, so replaying a chunk is always safe. Reads the HTTP status, since a
   /// gateway's error page carries no Storage error body.
   static func isTransient(_ error: StorageError) -> Bool {
