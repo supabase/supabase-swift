@@ -620,34 +620,10 @@ jobs:
       - name: Check sdk-compliance.yaml
         run: ./scripts/check-compliance.sh
 
-  format-check:
-    name: Format check
-    runs-on: blacksmith-6vcpu-macos-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Lint formatting
-        run: swift format lint --strict --recursive Sources Tests Package.swift Examples tools/supabase-typegen/Sources tools/supabase-typegen/Tests tools/supabase-typegen/Package.swift
-      - name: Check that the compiled doc snippets match the docs
-        run: ./scripts/check-doc-snippets.sh
-      - name: Forbid yield loops and sleeps in Realtime tests
-        run: ./scripts/check-no-yield-loops.sh
-      - name: Check main-actor call sites cover the Auth API
-        run: ./scripts/check-isolation-coverage.sh Auth Tests/DefaultIsolationTests/AuthIsolationTests.swift
-      - name: Check main-actor call sites cover the Realtime API
-        run: ./scripts/check-isolation-coverage.sh Realtime Tests/DefaultIsolationTests/RealtimeIsolationTests.swift
-      - name: Check main-actor call sites cover the Supabase API
-        run: ./scripts/check-isolation-coverage.sh Supabase Tests/DefaultIsolationTests/SupabaseIsolationTests.swift
-      - name: Check main-actor call sites cover the Functions API
-        run: ./scripts/check-isolation-coverage.sh Functions Tests/DefaultIsolationTests/FunctionsIsolationTests.swift
-      - name: Check main-actor call sites cover the PostgREST API
-        run: ./scripts/check-isolation-coverage.sh PostgREST Tests/DefaultIsolationTests/PostgRESTIsolationTests.swift
-      - name: Check main-actor call sites cover the Storage API
-        run: ./scripts/check-isolation-coverage.sh Storage Tests/DefaultIsolationTests/StorageIsolationTests.swift
-      - name: Check main-actor call sites cover the StorageIceberg API
-        run: ./scripts/check-isolation-coverage.sh StorageIceberg Tests/DefaultIsolationTests/StorageIcebergIsolationTests.swift
-
+  # One macOS runner for SwiftLint and the format and source checks: each takes seconds,
+  # so a job per check paid mostly for its own runner and checkout.
   lint:
-    name: SwiftLint
+    name: Lint
     runs-on: blacksmith-6vcpu-macos-latest
     timeout-minutes: 10
     env:
@@ -681,6 +657,37 @@ jobs:
         run: swiftlint lint --strict
       - name: Check that every custom SwiftLint rule fires
         run: ./scripts/check-lint-rules.sh
+      # Run even when SwiftLint fails, so one failure does not hide another.
+      - name: Lint formatting
+        if: ${{ !cancelled() }}
+        run: swift format lint --strict --recursive Sources Tests Package.swift Examples tools/supabase-typegen/Sources tools/supabase-typegen/Tests tools/supabase-typegen/Package.swift
+      - name: Check that the compiled doc snippets match the docs
+        if: ${{ !cancelled() }}
+        run: ./scripts/check-doc-snippets.sh
+      - name: Forbid yield loops and sleeps in Realtime tests
+        if: ${{ !cancelled() }}
+        run: ./scripts/check-no-yield-loops.sh
+      - name: Check main-actor call sites cover the Auth API
+        if: ${{ !cancelled() }}
+        run: ./scripts/check-isolation-coverage.sh Auth Tests/DefaultIsolationTests/AuthIsolationTests.swift
+      - name: Check main-actor call sites cover the Realtime API
+        if: ${{ !cancelled() }}
+        run: ./scripts/check-isolation-coverage.sh Realtime Tests/DefaultIsolationTests/RealtimeIsolationTests.swift
+      - name: Check main-actor call sites cover the Supabase API
+        if: ${{ !cancelled() }}
+        run: ./scripts/check-isolation-coverage.sh Supabase Tests/DefaultIsolationTests/SupabaseIsolationTests.swift
+      - name: Check main-actor call sites cover the Functions API
+        if: ${{ !cancelled() }}
+        run: ./scripts/check-isolation-coverage.sh Functions Tests/DefaultIsolationTests/FunctionsIsolationTests.swift
+      - name: Check main-actor call sites cover the PostgREST API
+        if: ${{ !cancelled() }}
+        run: ./scripts/check-isolation-coverage.sh PostgREST Tests/DefaultIsolationTests/PostgRESTIsolationTests.swift
+      - name: Check main-actor call sites cover the Storage API
+        if: ${{ !cancelled() }}
+        run: ./scripts/check-isolation-coverage.sh Storage Tests/DefaultIsolationTests/StorageIsolationTests.swift
+      - name: Check main-actor call sites cover the StorageIceberg API
+        if: ${{ !cancelled() }}
+        run: ./scripts/check-isolation-coverage.sh StorageIceberg Tests/DefaultIsolationTests/StorageIcebergIsolationTests.swift
 
   ci-success:
     name: CI Success
@@ -699,7 +706,6 @@ jobs:
         spell-check,
         docs,
         compliance,
-        format-check,
         lint,
       ]
     runs-on: blacksmith-4vcpu-ubuntu-2404
