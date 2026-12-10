@@ -259,7 +259,8 @@ public struct AuthError: SupabaseError {
     /// already used, or the user is banned. When the rejected session is the current one, the
     /// client signs out and removes it from storage, and you get ``AuthEvent/signedOut``.
     /// A rejected refresh while the access token is still valid keeps the session until it
-    /// expires, so react to ``AuthEvent/signedOut``, not to this error, to show
+    /// expires, and a `user_banned` answer to a call made with the access token keeps it too,
+    /// since a ban ends no session. React to ``AuthEvent/signedOut``, not to this error, to show
     /// sign-in. ``AuthError/code`` and ``AuthError/message`` keep the server's values.
     public static let sessionInvalidated: Kind = "sessionInvalidated"
     /// The claims of an ID token do not match the sign-in request, for example a nonce,
@@ -443,6 +444,13 @@ extension AuthError.Kind {
 extension AuthError {
   var invalidatesSession: Bool {
     kind == .sessionInvalidated
+  }
+
+  /// Whether the server no longer has the session whose access token authorized the call. Only
+  /// `session_not_found` says that. Narrower than ``invalidatesSession``: a ban, for example,
+  /// ends no session.
+  var endsAuthorizingSession: Bool {
+    code == .sessionNotFound
   }
 
   /// Whether a refresh rejection means the session can never be refreshed again, so nothing is

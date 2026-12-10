@@ -22,16 +22,16 @@ struct SessionAPIClient: Sendable {
 
   /// Sends `request` and decodes its response.
   ///
-  /// An error whose ``AuthError/invalidatesSession`` is `true` commits a sign-out to the store
+  /// An error whose ``AuthError/endsAuthorizingSession`` is `true` commits a sign-out to the store
   /// that applies only while the store holds the session `ownership` names. Callers with no
   /// session of their own (sign-in, sign-up) leave the default, and their failures never sign
-  /// out: a banned user's sign-in attempt must not sign out whoever is signed in.
+  /// out.
   func execute<Response>(
     _ request: AuthRequest<Response>, for ownership: SessionOwnership = .unscoped
   ) async throws -> Response {
     do {
       return try await api.execute(request)
-    } catch let error as AuthError where error.invalidatesSession {
+    } catch let error as AuthError where error.endsAuthorizingSession {
       if case .snapshot(let session) = ownership {
         try? await sessionStore.commit(
           .invalidated(.sessionExpired, refreshToken: session.refreshToken)
