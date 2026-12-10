@@ -90,11 +90,14 @@ package struct RetryRequestInterceptor: ClientMiddleware {
         return try result.get()
       }
 
-      if let responseBody = result.value?.1 {
-        _ = try? await Data(collecting: responseBody, truncatingAt: HTTPClient.maxErrorBodyBytes)
-      }
-
-      try await clock.sleep(for: delay)
+      try await clock.sleep(
+        for: delay,
+        drainingFirst: {
+          if let responseBody = result.value?.1 {
+            _ = try? await Data(
+              collecting: responseBody, truncatingAt: HTTPClient.maxErrorBodyBytes)
+          }
+        })
       attempt += 1
     }
   }
@@ -133,4 +136,14 @@ package struct RetryRequestInterceptor: ClientMiddleware {
 /// Replaying a non-idempotent request is safe only when the server never saw the first one.
 package enum RequestRetry {
   @TaskLocal package static var connectionFailuresOnly = false
+}
+
+extension Clock where Duration == Swift.Duration {
+  /// Waits `delay` counted from now, running `drain` inside the wait. A slow drain of a discarded
+  /// response body then does not push the retry past the time a `Retry-After` named.
+  fileprivate func sleep(for delay: Duration, drainingFirst drain: () async -> Void) async throws {
+    let deadline = now.advanced(by: delay)
+    await drain()
+    try await sleep(until: deadline, tolerance: nil)
+  }
 }

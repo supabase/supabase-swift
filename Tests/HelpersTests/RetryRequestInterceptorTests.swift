@@ -421,6 +421,36 @@ struct RetryRequestInterceptorTests {
   }
 
   @Test
+  func drainingTheDiscardedBodyCountsTowardTheRetryAfterWait() async throws {
+    let clock = AdvancingClock()
+    let interceptor = makeInterceptor(
+      RetryPolicy(baseDelay: .seconds(1), maxDelay: .seconds(20)), clock: clock)
+    let attempts = LockIsolated(0)
+
+    let slowBody = HTTPBody(storage: .stream, length: .unknown, iterationBehavior: .single) {
+      clock.advance(by: .seconds(10))
+      return AsyncThrowingStream { continuation in
+        continuation.yield(ArraySlice("error".utf8))
+        continuation.finish()
+      }
+    }
+
+    _ = try await interceptor.intercept(makeRequest(), body: nil) { _, _ in
+      attempts.withValue { $0 += 1 }
+      if attempts.value < 2 {
+        return (
+          HTTPTypes.HTTPResponse(status: .serviceUnavailable, headerFields: [.retryAfter: "15"]),
+          slowBody
+        )
+      }
+      return self.makeResponse(statusCode: 200)
+    }
+
+    #expect(attempts.value == 2)
+    #expect(clock.waits.value == [.seconds(5)])
+  }
+
+  @Test
   func retryAfterEqualToMaxDelayIsHonoured() async throws {
     let clock = RecordingClock()
     let interceptor = makeInterceptor(
@@ -498,6 +528,25 @@ struct RecordingClock: Clock {
 
   func sleep(until deadline: ContinuousClock.Instant, tolerance: Duration?) async throws {
     durations.withValue { $0.append(anchor.duration(to: deadline)) }
+  }
+}
+
+/// A clock whose time moves only when a test calls ``advance(by:)``. `sleep` records how much
+/// of the wait was left, and returns at once.
+struct AdvancingClock: Clock {
+  let anchor = ContinuousClock().now
+  let offset = LockIsolated(Duration.zero)
+  let waits = LockIsolated<[Duration]>([])
+
+  var now: ContinuousClock.Instant { anchor.advanced(by: offset.value) }
+  var minimumResolution: Duration { .zero }
+
+  func advance(by duration: Duration) {
+    offset.withValue { $0 += duration }
+  }
+
+  func sleep(until deadline: ContinuousClock.Instant, tolerance: Duration?) async throws {
+    waits.withValue { $0.append(now.duration(to: deadline)) }
   }
 }
 
