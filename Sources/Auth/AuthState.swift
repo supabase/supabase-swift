@@ -43,8 +43,10 @@ public struct SignOutReason: RawRepresentable, Hashable, Sendable, ExpressibleBy
 
   /// The app called ``AuthClient/signOut(scope:)``.
   public static let userInitiated: SignOutReason = "userInitiated"
-  /// The server rejected the refresh token, or answered `session_not_found` or `user_banned` to a
-  /// call made with the session's access token, and the client removed the session.
+  /// The server rejected the refresh token, or answered `session_not_found` to a call made with
+  /// the session's access token, and the client removed the session. A `user_banned` answer to
+  /// such a call keeps the session, since a ban ends no session. A refresh rejected with
+  /// `user_banned` is a rejected refresh token.
   ///
   /// The server's error codes do not tell an expired session from a revoked one, so this reason
   /// covers both.
