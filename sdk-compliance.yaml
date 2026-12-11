@@ -3562,15 +3562,6 @@ features:
     status: implemented
     symbols:
       - IcebergCatalog.deleteTable
-  storage.analytics.register_table:
-    status: not_implemented
-    note: "IcebergCatalog has no call to register an existing table from a metadata location."
-  storage.analytics.rename_table:
-    status: not_implemented
-    note: "IcebergCatalog has no call to rename a table."
-  storage.analytics.update_namespace_properties:
-    status: not_implemented
-    note: "IcebergCatalog reads namespace properties with namespaceProperties(_:) but cannot set or remove them after creation."
 
   # ── Storage — Errors ───────────────────────────────────────────────────────
 
