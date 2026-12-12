@@ -990,7 +990,6 @@ features:
       - SignOutReason.rawValue
       - SignOutReason.userInitiated
       - SignOutReason.sessionExpired
-      - SignOutReason.sessionRevoked
       - SignOutReason.sessionMissing
 
   auth.identities.link_identity:

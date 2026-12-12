@@ -34,7 +34,7 @@ struct SessionAPIClient: Sendable {
     } catch let error as AuthError where error.invalidatesSession {
       if case .snapshot(let session) = ownership {
         try? await sessionStore.commit(
-          .invalidated(SignOutReason(invalidatedBy: error), refreshToken: session.refreshToken)
+          .invalidated(.sessionExpired, refreshToken: session.refreshToken)
         )
       }
       throw error

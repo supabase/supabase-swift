@@ -838,7 +838,7 @@ extension AuthClientTests {
       expectedEvents: [.initialSession, .signedOut]
     )
 
-    #expect(sut.dependencies.sessionStore.currentStatus == .signedOut(.sessionRevoked))
+    #expect(sut.dependencies.sessionStore.currentStatus == .signedOut(.sessionExpired))
   }
 
   @Test

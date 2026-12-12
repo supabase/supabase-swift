@@ -965,7 +965,7 @@ struct SessionManagerTests {
     _ = await Task { try await dependencies.redeem(held.refreshToken) }
       .result
 
-    #expect(dependencies.sessionStore.currentStatus == .signedOut(.sessionRevoked))
+    #expect(dependencies.sessionStore.currentStatus == .signedOut(.sessionExpired))
   }
 
   @Test
@@ -991,7 +991,7 @@ struct SessionManagerTests {
     let cached = await Task { try await dependencies.redeem(held.refreshToken) }.result
 
     #expect((cached.error as? AuthError)?.code == .refreshTokenAlreadyUsed)
-    #expect(dependencies.sessionStore.currentStatus == .signedOut(.sessionRevoked))
+    #expect(dependencies.sessionStore.currentStatus == .signedOut(.sessionExpired))
     expectNoDifference(tokenRequestCount, 1)
   }
 
@@ -1041,7 +1041,7 @@ struct SessionManagerTests {
     let collected = await settled(events, count: 2)
     expectNoDifference(tokenRequestCount, 1)
     expectNoDifference(collected, [.initialSession, .signedOut])
-    #expect(dependencies.sessionStore.currentStatus == .signedOut(.sessionRevoked))
+    #expect(dependencies.sessionStore.currentStatus == .signedOut(.sessionExpired))
   }
 
   @Test
@@ -1155,9 +1155,9 @@ struct RefreshFailure: Sendable, CustomTestStringConvertible {
   static let all: [Self] = [
     .coded("refresh_token_not_found", status: .badRequest, outcome: .signsOut(.sessionExpired)),
     .coded("session_expired", status: .badRequest, outcome: .signsOut(.sessionExpired)),
-    .coded("refresh_token_already_used", status: .badRequest, outcome: .signsOut(.sessionRevoked)),
-    .coded("session_not_found", status: .forbidden, outcome: .signsOut(.sessionRevoked)),
-    .coded("user_banned", status: .forbidden, outcome: .signsOut(.sessionRevoked)),
+    .coded("refresh_token_already_used", status: .badRequest, outcome: .signsOut(.sessionExpired)),
+    .coded("session_not_found", status: .forbidden, outcome: .signsOut(.sessionExpired)),
+    .coded("user_banned", status: .forbidden, outcome: .signsOut(.sessionExpired)),
     Self(
       testDescription: "invalid_grant",
       response: {
