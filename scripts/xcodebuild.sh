@@ -47,14 +47,12 @@ case "$PLATFORM" in
     ;;
 esac
 
-PLATFORM_ID=$(echo "$DESTINATION" | sed -E "s/.+,id=(.+)/\1/")
-if [[ -n "$PLATFORM_ID" ]]; then
+if [[ "$DESTINATION" == *",id="* ]]; then
+  PLATFORM_ID=${DESTINATION##*,id=}
   xcrun simctl boot "$PLATFORM_ID" && open -a Simulator --args -CurrentDeviceUDID "$PLATFORM_ID" || true
   # `simctl boot` returns before the simulator's system services are up. A test that touches
   # UIKit or SwiftUI before then can hang, so wait for the boot to finish.
-  if [[ "$DESTINATION" == *",id="* ]]; then
-    xcrun simctl bootstatus "$PLATFORM_ID" -b
-  fi
+  xcrun simctl bootstatus "$PLATFORM_ID" -b
 fi
 
 XCODEBUILD_FLAGS=(
@@ -75,10 +73,11 @@ XCODEBUILD_ARGS+=("${XCODEBUILD_FLAGS[@]}")
 # A test that hangs fails after this many seconds instead of stalling the job until its timeout.
 # The allowance covers Swift Testing tests too.
 if [[ "$XCODEBUILD_ARGUMENT" == test ]]; then
+  TEST_TIME_ALLOWANCE=${TEST_TIME_ALLOWANCE-120}
   XCODEBUILD_ARGS+=(
     -test-timeouts-enabled YES
-    -default-test-execution-time-allowance "${TEST_TIME_ALLOWANCE-120}"
-    -maximum-test-execution-time-allowance "${TEST_TIME_ALLOWANCE-120}"
+    -default-test-execution-time-allowance "$TEST_TIME_ALLOWANCE"
+    -maximum-test-execution-time-allowance "$TEST_TIME_ALLOWANCE"
   )
 fi
 
