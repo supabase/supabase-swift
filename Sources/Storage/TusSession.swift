@@ -128,7 +128,7 @@ struct TusSession: Sendable {
     do {
       return try await api.stream(request)
     } catch let error as StorageError {
-      switch error.serverError?.statusCode {
+      switch error.serverError?.statusCode ?? error.response?.status.code {
       case 404, 410: throw Failure.uploadGone(error)
       case 409 where conflictIsOffset: throw Failure.offsetConflict(error)
       default: throw error

@@ -306,13 +306,19 @@ struct TusSessionTests {
     #expect(try await sut.offset(of: uploadURL) == 12)
   }
 
-  @Test
-  func offsetOfAGoneUploadThrowsUploadGone() async throws {
+  @Test(arguments: [404, 410])
+  func offsetOfAGoneUploadThrowsUploadGone(status: Int) async throws {
     let sut = try makeSUT { _ in
-      self.response(404, headers: ["Content-Type": "text/plain"], body: "Not found")
+      self.response(status, headers: ["Content-Type": "text/plain", "Content-Length": "9"])
     }
 
-    await #expect(throws: TusSession.Failure.self) { try await sut.offset(of: uploadURL) }
+    let error = await #expect(throws: TusSession.Failure.self) {
+      try await sut.offset(of: uploadURL)
+    }
+    guard case .uploadGone? = error else {
+      Issue.record("Expected uploadGone, got \(String(describing: error))")
+      return
+    }
   }
 
   @Test
