@@ -1,5 +1,27 @@
 # Changelog
 
+## [3.0.0-alpha.5](https://github.com/supabase/supabase-swift/compare/v3.0.0-alpha.4...v3.0.0-alpha.5) (2026-12-12)
+
+
+### Features
+
+* add unavailable stubs that name the v3 replacement for common v2 names ([#1946](https://github.com/supabase/supabase-swift/issues/1946)) ([0a8943a](https://github.com/supabase/supabase-swift/commit/0a8943acfa89f0310672108e7f6a41e2159eab4c))
+* **postgrest,typegen:** add _PostgresDate for date columns ([#1951](https://github.com/supabase/supabase-swift/issues/1951)) ([3e3e9da](https://github.com/supabase/supabase-swift/commit/3e3e9daab67eb7e1d483cc2d93f34fe0b276fb72))
+* **postgrest:** name common PGRST error codes on PostgrestError.Code ([#1945](https://github.com/supabase/supabase-swift/issues/1945)) ([a83c131](https://github.com/supabase/supabase-swift/commit/a83c13190ee2c36b33cb7f439a615e333a71b5ab))
+* **supabase:** expose initialRefreshTimeout on SupabaseClient.Configuration.Auth ([#1949](https://github.com/supabase/supabase-swift/issues/1949)) ([e3eca10](https://github.com/supabase/supabase-swift/commit/e3eca10deb9875784f0130be7b5c905c5d9f01cf))
+* **typegen:** generate typed RPC calls for functions that return one row ([#1940](https://github.com/supabase/supabase-swift/issues/1940)) ([5ffcb07](https://github.com/supabase/supabase-swift/commit/5ffcb07bf4c2051cbad4f8fc9017b221b1e92ee6))
+* **typegen:** make generated rows Equatable and Hashable ([#1954](https://github.com/supabase/supabase-swift/issues/1954)) ([94bf2c3](https://github.com/supabase/supabase-swift/commit/94bf2c365feb79a52c26fc43b336082fc8a1cd8e))
+
+
+### Bug Fixes
+
+* **auth:** check nbf in claims only after local verification, with 60s skew ([#1934](https://github.com/supabase/supabase-swift/issues/1934)) ([1d76e73](https://github.com/supabase/supabase-swift/commit/1d76e7369d7ef22667355985eff7c35cd195e64f))
+* **ci:** wait for the iOS simulator to boot before xcodebuild tests ([#1950](https://github.com/supabase/supabase-swift/issues/1950)) ([9525ff5](https://github.com/supabase/supabase-swift/commit/9525ff5d3eb961c55da4e5611ec4d148e4e14d92))
+* **examples:** fix the Reminders Maestro lists flow and run.sh, and say to build through the workspace ([#1944](https://github.com/supabase/supabase-swift/issues/1944)) ([4fb5d01](https://github.com/supabase/supabase-swift/commit/4fb5d019d9a9db90f76481d2bfbc1e29111bb6ad))
+* **realtime:** quote array-literal-unsafe elements in postgres changes in filter ([#1937](https://github.com/supabase/supabase-swift/issues/1937)) ([9141e08](https://github.com/supabase/supabase-swift/commit/9141e0895711c9122d88c7d0a6959baa1983ca44))
+* **retry:** end retries on a Retry-After over the cap, and ignore Retry-After: 0 ([#1957](https://github.com/supabase/supabase-swift/issues/1957)) ([d7e4e88](https://github.com/supabase/supabase-swift/commit/d7e4e880727b9b2618fb487e43ed081b1726bdf6))
+* **storage:** retry 408, 429 and 5xx in resumable uploads with the spec's retry bounds ([#1941](https://github.com/supabase/supabase-swift/issues/1941)) ([b32a36d](https://github.com/supabase/supabase-swift/commit/b32a36dc59d78a9d94eb690d7511380823f83ee2))
+
 ## [3.0.0-alpha.4](https://github.com/supabase/supabase-swift/compare/v3.0.0-alpha.3...v3.0.0-alpha.4) (2026-12-04)
 
 
