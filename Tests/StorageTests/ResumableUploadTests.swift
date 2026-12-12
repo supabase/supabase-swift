@@ -348,6 +348,27 @@ struct ResumableUploadTests {
       ])
   }
 
+  @Test(arguments: [404, 410])
+  func uploadGoneAtTheResyncHeadIsCreatedAgain(code: Int) async throws {
+    let script = Script([
+      Self.created(offset: 0), Self.transportFailure, Self.status(code, ""),
+      Self.created(offset: 0), Self.appended(offset: 8), Self.appended(offset: 16),
+      Self.appended(offset: 20, complete: true),
+    ])
+    let upload = try makeBucket(script).resumableUpload(path: "video.mp4", fileURL: fileURL)
+
+    try await upload.start()
+    _ = try await upload.result
+
+    #expect(
+      script.log.value[1...4] == [
+        "PATCH /storage/v1/upload/resumable/abc @0 +8",
+        "HEAD /storage/v1/upload/resumable/abc",
+        "POST /storage/v1/upload/resumable",
+        "PATCH /storage/v1/upload/resumable/abc @0 +8",
+      ])
+  }
+
   @Test
   func transportFailuresRetryAfterAHeadUntilTheBudgetIsSpent() async throws {
     let script = Script([
