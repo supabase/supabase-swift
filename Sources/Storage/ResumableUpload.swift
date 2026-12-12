@@ -461,9 +461,7 @@ public actor ResumableUpload {
           if serverOffset > confirmed {
             confirmed = serverOffset
             retries = nil
-          } else if let retries,
-            retries.elapsed() >= api.configuration.resumable.retryTimeout
-          {
+          } else if let retries, retries.outlast(api.configuration.resumable.retryTimeout) {
             if !pauseRequested { fail(retries.lastError, keepRecord: true) }
             break upload
           }
@@ -517,6 +515,11 @@ public actor ResumableUpload {
     let elapsed: @Sendable () -> Duration
     /// The error the upload fails with once a bound is reached.
     var lastError: StorageError
+
+    /// Whether `timeout` has passed since the chunk first failed, or will have after `wait`.
+    func outlast(_ timeout: Duration, after wait: Duration = .zero) -> Bool {
+      elapsed() + wait >= timeout
+    }
   }
 
   /// Counts one retry and waits the next of ``ResumableUploadConfiguration/retryDelays`` before
@@ -532,10 +535,11 @@ public actor ResumableUpload {
       retries
       ?? Retries(
         delays: configuration.retryDelays[...],
-        elapsed: Self.stopwatch(api.configuration.clock), lastError: error)
+        elapsed: stopwatch(on: api.configuration.clock), lastError: error)
     left.lastError = error
     defer { retries = left }
-    guard let delay = left.delays.popFirst(), left.elapsed() + delay < configuration.retryTimeout
+    guard let delay = left.delays.popFirst(),
+      !left.outlast(configuration.retryTimeout, after: delay)
     else {
       fail(error, keepRecord: true)
       return false
@@ -545,17 +549,11 @@ public actor ResumableUpload {
     )
     guard await wait(delay) else { return false }
     // A wait can end late, for example after the app was suspended.
-    guard left.elapsed() < configuration.retryTimeout else {
+    guard !left.outlast(configuration.retryTimeout) else {
       fail(error, keepRecord: true)
       return false
     }
     return true
-  }
-
-  /// The time passed on `clock` since this call, read each time the result is called.
-  private static func stopwatch(_ clock: some Clock<Duration>) -> @Sendable () -> Duration {
-    let start = clock.now
-    return { start.duration(to: clock.now) }
   }
 
   /// Counts a step that left the upload where it was, then waits with backoff. Once the budget

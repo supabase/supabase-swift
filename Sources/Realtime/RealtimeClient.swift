@@ -273,7 +273,7 @@ public actor RealtimeClient {
     self.transport = transport
     self.http = http
     self.clock = clock
-    self.elapsed = Self.elapsedTime(on: clock)
+    self.elapsed = stopwatch(on: clock)
     self.startDate = Date()
     self.reconnectBackoff = reconnectBackoff
     self.jitter = jitter
@@ -692,13 +692,6 @@ public actor RealtimeClient {
     } onCancel: { [inbox] in
       inbox.yield(.tokenWaitCancelled(id))
     }
-  }
-
-  /// Reads the time since this call on `clock`. A generic function opens the existential, so
-  /// two instants of the same concrete clock can be subtracted.
-  private static func elapsedTime(on clock: some Clock<Duration>) -> @Sendable () -> Duration {
-    let start = clock.now
-    return { start.duration(to: clock.now) }
   }
 
   // MARK: - URLs
