@@ -259,7 +259,9 @@ supabase start --runtime native
   ```
 - Linux has no native stack. There, run plain `supabase start`, which uses Docker.
 - CI installs the CLI's `beta` release channel, so CLI regressions show up before they reach a
-  stable release. To match CI, install it with `brew install supabase/tap/supabase-beta`.
+  stable release. To match CI, install it with `brew install supabase/tap/supabase-beta`. Both
+  formulas install the same `supabase` binary, so run `brew unlink supabase` first if you have
+  the stable CLI, and `brew unlink supabase-beta && brew link supabase` to switch back.
 
 ### Running several local projects (worktrees, agents)
 
