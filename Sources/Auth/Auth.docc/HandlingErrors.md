@@ -71,9 +71,9 @@ client signs out and emits ``AuthEvent/signedOut``. Do not show the sign-in scre
 `catch` clause. Follow ``AuthClient/events()`` or an ``AuthModel``, and show it when the state
 changes. A rejected refresh while the access token is still valid keeps the session until it
 expires. A `user_banned` answer to a call made with the access token keeps the session too,
-because a ban ends no session on the server. If the ban is lifted before the access token
-expires, the session works again. After the access token expires, the refresh is rejected and
-the client signs out.
+because a ban ends no session on the server. While the ban lasts, the server also rejects the
+refresh, and the client signs out once the access token has 30 seconds or less left. If the ban
+is lifted before then, the session works again.
 
 ### Transport failures and retries
 
