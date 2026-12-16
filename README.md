@@ -252,27 +252,29 @@ GitHub's rate limit of 60 anonymous API calls an hour gets in the way. The check
 download: the macOS binary is not notarized, and the CLI runs no `supabase-typegen` from your
 `PATH`.
 
-To choose another source, pass `--swift-typegen-source` with a version, a branch, a full commit
-SHA, or a local checkout. A version gets that release's prebuilt binary. A branch, a commit or a
-local checkout is built from supabase-swift's source with your own `git` and Swift 6.2 (Xcode 26)
-or newer, and cached per commit. The CLI also builds a version from source, and prints why on
-standard error, when your platform has no prebuilt binary (for example Linux arm64, or a Linux
-with an older glibc or musl), when the release has no attestation (3.0.0-alpha.3 and earlier), or
-when its attestation names another commit than the pinned one. Before it builds a version, a branch or a commit,
-the CLI checks that the commit is supabase-swift's own: the version tag must point at it, or it
-must be on the upstream branch. It does not build a commit from a fork or a pull request. A local
+To choose another source, pass `--swift-typegen-source` with a version, a branch, a full commit SHA,
+or a local checkout. A version gets that release's prebuilt binary. A branch, a commit or a local
+checkout is built from supabase-swift's source with your own `git` and Swift 6.2 (Xcode 26) or
+newer, and cached per commit. The CLI also builds a version from source, and prints why on standard
+error, when your platform has no prebuilt binary (for example Linux arm64, or a Linux with an older
+glibc or musl), when the release has no attestation (3.0.0-alpha.3 and earlier), or when its
+attestation names another commit than the pinned one. Before it builds a version, a branch or a
+commit, the CLI checks that the commit is supabase-swift's own: the version tag must point at it, or
+it must be on the upstream branch. It does not build a commit from a fork or a pull request. A local
 checkout skips this check, because the CLI builds that working tree as it is, with any uncommitted
 changes. Windows is not supported.
 
-The first source build for a commit takes a few minutes, mostly to compile swift-syntax: about 5.5 minutes on an Apple M3 with Swift 6.4, and 4.5 to 5.3 minutes on Linux
-aarch64 with Swift 6.2.4 in Docker. The CLI prints a line to standard error when the build starts.
-A prebuilt binary is cached per version and commit, and a source build per commit. Later runs for a version
-pin, a version passed to `--swift-typegen-source` or a full SHA use the cache and need no network.
-A branch or the latest release is resolved with `git ls-remote` on every run, which needs network
-access, and then uses the cache when it holds that commit or version. A local checkout is never
-cached: it runs `swift build` on every run, which is incremental after the first. To avoid a
-download or a build on a CI machine, keep the cache directory (`$XDG_CACHE_HOME/supabase/typegen`, or `~/Library/Caches/supabase/typegen`
-on macOS and `~/.cache/supabase/typegen` elsewhere) between runs.
+The first source build for a commit takes a few minutes, mostly to compile swift-syntax: about 5.5
+minutes on an Apple M3 with Swift 6.4, and 4.5 to 5.3 minutes on Linux aarch64 with Swift 6.2.4 in
+Docker. The CLI prints a line to standard error when the build starts. A prebuilt binary is cached
+per version and commit, and a source build per commit. Later runs for a version pin, a version
+passed to `--swift-typegen-source` or a full SHA use the cache and need no network. A branch or the
+latest release is resolved with `git ls-remote` on every run, which needs network access, and then
+uses the cache when it holds that commit or version. A local checkout is never cached: it runs
+`swift build` on every run, which is incremental after the first. To avoid a download or a build on
+a CI machine, keep the cache directory (`$XDG_CACHE_HOME/supabase/typegen`, or
+`~/Library/Caches/supabase/typegen` on macOS and `~/.cache/supabase/typegen` elsewhere) between
+runs.
 
 supabase-swift 2.x has no generator. When your `Package.resolved` pins a 2.x version, the run
 fails with a request to update to 3.0.0-alpha.1 or newer.
