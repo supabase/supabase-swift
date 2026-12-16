@@ -231,32 +231,52 @@ for try await chunk in response.body {
 supabase gen types --lang swift --local > Sources/App/Database.swift
 ```
 
-It runs the `supabase-typegen` executable from this repository. Supabase CLI 3.3.0 and later build
-it from supabase-swift's source with your own `git` and Swift 6.2 (Xcode 26) or newer, and cache it
-per commit. The build needs network access to github.com. By default, the CLI builds the
-supabase-swift version that your `Package.resolved` pins. To choose another source, pass
-`--swift-typegen-source` with a version, a branch, a full commit SHA, or a local checkout. Before
-it builds a version, a branch or a commit, the CLI checks that the commit is supabase-swift's own:
-the version tag must point at it, or it must be on the upstream branch. It does not build a commit
-from a fork or a pull request. A local checkout skips this check, because the CLI builds that
-working tree as it is, with any uncommitted changes. Windows is not supported.
+It runs the `supabase-typegen` executable from this repository. By default, Supabase CLI versions
+that bundle `@supabase/typegen` 0.7.0 or later download the prebuilt `supabase-typegen` of the
+supabase-swift version that your `Package.resolved` pins, check it, cache it and run it. This needs
+no Swift toolchain. Prebuilt binaries exist for macOS (arm64 and x86_64) and Linux x86_64. Before
+the CLI runs a downloaded binary, it checks all of these:
 
-The first run for a commit builds the generator and takes a few minutes, mostly to compile
-swift-syntax: about 5.5 minutes on an Apple M3 with Swift 6.4, and 4.5 to 5.3 minutes on Linux
+- The release's build provenance attestation verifies against the Sigstore public-good trust root,
+  and this repository's `typegen-binaries.yml` workflow on `main` signed it.
+- The attestation covers the archive's SHA-256 under the archive's name.
+- `supabase-typegen --version` prints the pinned version.
+
+A failed check stops the run, and nothing goes into the cache. Before each later run, the CLI
+checks the cached binary against the digest it stored. The download needs network access to
+github.com, to tuf-repo-cdn.sigstore.dev for the trust root and, for releases without
+`<archive>.sigstore.json` assets (3.0.0-alpha.4), to api.github.com. Set `GITHUB_TOKEN` if
+GitHub's rate limit of 60 anonymous API calls an hour gets in the way. The check covers only this
+download: the macOS binary is not notarized, and the CLI runs no `supabase-typegen` from your
+`PATH`.
+
+To choose another source, pass `--swift-typegen-source` with a version, a branch, a full commit
+SHA, or a local checkout. A version gets that release's prebuilt binary. A branch, a commit or a
+local checkout is built from supabase-swift's source with your own `git` and Swift 6.2 (Xcode 26)
+or newer, and cached per commit. The CLI also builds a version from source, and prints why on
+standard error, when your platform has no prebuilt binary (for example Linux arm64) or the release
+has no attestation (3.0.0-alpha.3 and earlier). Before it builds a version, a branch or a commit,
+the CLI checks that the commit is supabase-swift's own: the version tag must point at it, or it
+must be on the upstream branch. It does not build a commit from a fork or a pull request. A local
+checkout skips this check, because the CLI builds that working tree as it is, with any uncommitted
+changes. Windows is not supported.
+
+The first source build for a commit takes a few minutes, mostly to compile swift-syntax: about 5.5 minutes on an Apple M3 with Swift 6.4, and 4.5 to 5.3 minutes on Linux
 aarch64 with Swift 6.2.4 in Docker. The CLI prints a line to standard error when the build starts.
-When the commit comes from your `Package.resolved` or from a full SHA, later runs use the cache and
-run no `git` or `swift` command. A version, a branch or the latest release is resolved with
-`git ls-remote` on every run, which needs network access, and then uses the cache when it holds
-that commit. A local checkout is never cached: it runs `swift build` on every run, which is
-incremental after the first. A new supabase-swift commit in your `Package.resolved` builds again.
-To avoid a build on a CI machine, keep the cache directory (`$XDG_CACHE_HOME/supabase/typegen`, or `~/Library/Caches/supabase/typegen`
+A prebuilt binary is cached per version, and a source build per commit. Later runs for a version
+pin, a version passed to `--swift-typegen-source` or a full SHA use the cache and need no network.
+A branch or the latest release is resolved with `git ls-remote` on every run, which needs network
+access, and then uses the cache when it holds that commit or version. A local checkout is never
+cached: it runs `swift build` on every run, which is incremental after the first. To avoid a
+download or a build on a CI machine, keep the cache directory (`$XDG_CACHE_HOME/supabase/typegen`, or `~/Library/Caches/supabase/typegen`
 on macOS and `~/.cache/supabase/typegen` elsewhere) between runs.
 
-supabase-swift 2.x has no generator. When your `Package.resolved` pins a 2.x version, the build
+supabase-swift 2.x has no generator. When your `Package.resolved` pins a 2.x version, the run
 fails with a request to update to 3.0.0-alpha.1 or newer.
 
-Supabase CLI 3.2.0 and earlier download the prebuilt `supabase-typegen` from the release and do not
-check its checksum. Upgrade the CLI. When those versions cannot download it, for example without
+Supabase CLI 3.3.0 and later with an older `@supabase/typegen` (0.4.0 to 0.6.x) build every
+version from source, as described above for a branch or a commit. Supabase CLI 3.2.0 and earlier
+download the prebuilt `supabase-typegen` from the release and do not check it. Upgrade the CLI. When those versions cannot download it, for example without
 network access, they use the `supabase-typegen` on your `PATH`. For that case, each release carries
 prebuilt binaries with checksums and build provenance. Install the build that matches the
 supabase-swift version your project uses:
