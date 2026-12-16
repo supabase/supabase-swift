@@ -120,7 +120,7 @@ actor SessionStore {
 
   /// Signs out when the server rejected the session itself.
   static let rejectedSession: RejectionReason = {
-    $0.invalidatesSession ? SignOutReason(invalidatedBy: $0) : nil
+    $0.invalidatesSession ? .sessionExpired : nil
   }
 
   /// Grows by one on every state change, so tests can tell that a commit changed nothing, and the

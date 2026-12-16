@@ -18,7 +18,9 @@ The Supabase SDK for Swift (Auth, PostgREST, Realtime, Storage, Functions). It m
 - `./scripts/test-integration.sh` stops at the first project with a failing test, so the
   secure-email-change and EdDSA projects do not run. Re-run them by hand after such a failure.
   To run one suite by hand, set `SUPABASE_URL` and `MAILPIT_URL` from `./scripts/stack-env.sh`
-  explicitly. `claimsVerifiesEdDSALocallyAgainstJWKS` can fail when the EdDSA project runs twice
+  explicitly. In `Tests/IntegrationTests`, pass `--skip verifyOTPForSecureEmailChange --skip
+  claimsVerifiesEdDSALocallyAgainstJWKS`, as `test-integration.sh` does: those two tests need their
+  own projects. `claimsVerifiesEdDSALocallyAgainstJWKS` can fail when the EdDSA project runs twice
   in a row, because the second run makes a new key.
 - After a change to a public type that tests use, the test build can fail to link with undefined
   symbols from stale integration-test objects. `touch` those test files and build again.

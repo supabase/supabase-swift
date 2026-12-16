@@ -196,6 +196,17 @@ struct AuthClientIntegrationTests {
   }
 
   @Test
+  func aCallWithTheAccessTokenOfAnEndedSessionSignsOutAsExpired() async throws {
+    let (thisDevice, otherDevice) = try await signInOnTwoDevices()
+
+    try await thisDevice.signOut(scope: .global)
+
+    let error = await #expect(throws: AuthError.self) { try await otherDevice.user() }
+    #expect(error?.code == .sessionNotFound)
+    #expect(otherDevice.status == .signedOut(.sessionExpired))
+  }
+
+  @Test
   func signOutOthersKeepsThisSession() async throws {
     let (thisDevice, otherDevice) = try await signInOnTwoDevices()
 
