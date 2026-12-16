@@ -122,9 +122,11 @@ enum StorageIntegration {
 }
 
 extension String {
-  var percentEncodedKey: String {
+  /// The key as it appears in the path of a signed URL. Storage returns the raw key with only `?`
+  /// encoded (supabase/storage#1793), and `URLComponents` encodes what a path cannot hold.
+  var signedURLEncodedKey: String {
     var allowed = CharacterSet.alphanumerics
-    allowed.insert(charactersIn: "-._~!$&'()*,;=:@")
+    allowed.insert(charactersIn: "-._~!$&'()*+,;=:@")
     return split(separator: "/", omittingEmptySubsequences: false)
       .map { $0.addingPercentEncoding(withAllowedCharacters: allowed) ?? String($0) }
       .joined(separator: "/")
