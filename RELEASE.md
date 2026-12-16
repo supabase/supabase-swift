@@ -89,11 +89,11 @@ appear only when the release is published. Click "Re-run failed jobs", not "Re-r
 rerun attaches the binaries and publishes the release. A full rerun starts release-please again,
 which does not create the release a second time, so the typegen jobs are skipped and the release
 stays a draft. Do not run `typegen-binaries.yml` by hand with the tag unless the tag's commit is the
-head of `main`, and then select `main` as the ref: a run dispatched from another branch fails the
-signer check, and a dispatched run signs the head of `main`, so CLIs with `@supabase/typegen` 0.7.0
-or later do not use its binaries, and a published asset cannot be replaced. A release from
-`release/v2` is published at once; its typegen jobs fail because v2 has no `tools/supabase-typegen`,
-and a rerun does not help.
+head of `main`, and then select `main` as the ref. A run dispatched from another branch fails the
+signer check. A dispatched run signs the head of `main`: when that is the tag's commit, CLIs with
+`@supabase/typegen` 0.7.0 or later use its binaries, and otherwise they build the release from
+source. A published asset cannot be replaced. A release from `release/v2` is published at once; its
+typegen jobs fail because v2 has no `tools/supabase-typegen`, and a rerun does not help.
 
 ## Configuration Files
 
