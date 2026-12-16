@@ -106,7 +106,20 @@ release binaries. Supabase CLI 3.2.0 and earlier download them, so each release 
 binaries: `supabase-typegen-macos-universal.tar.gz` (arm64 and x86_64) and
 `supabase-typegen-linux-x86_64.tar.gz` (Swift runtime linked statically). Each archive holds only
 the `supabase-typegen` executable. Next to them, each release carries `SHA256SUMS`, and each
-archive has a GitHub build provenance attestation. `.github/workflows/typegen-binaries.yml` builds
+archive has a GitHub build provenance attestation. The release also carries that attestation as a
+Sigstore bundle for each archive, `<archive>.sigstore.json`, so a client can fetch it from the
+release download URL instead of the attestations API. Before the upload, the workflow checks each
+bundle against the signer
+`https://github.com/supabase/supabase-swift/.github/workflows/typegen-binaries.yml@refs/heads/main`.
+To check an archive by hand:
+
+```bash
+gh attestation verify supabase-typegen-linux-x86_64.tar.gz --repo supabase/supabase-swift \
+  --bundle supabase-typegen-linux-x86_64.tar.gz.sigstore.json \
+  --signer-workflow supabase/supabase-swift/.github/workflows/typegen-binaries.yml
+```
+
+`.github/workflows/typegen-binaries.yml` builds
 them, and `release.yml` calls it with the tag each time release-please creates a release. The
 macOS binary is built on a GitHub-hosted runner, so each build starts in a fresh VM. A pull request
 that touches `tools/supabase-typegen` or that workflow runs the same build without a tag: it checks
