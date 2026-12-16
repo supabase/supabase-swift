@@ -163,12 +163,20 @@ bundle must verify against the Sigstore public-good trust root, and its certific
 issuer `https://token.actions.githubusercontent.com`, the signer
 `https://github.com/supabase/supabase-swift/.github/workflows/typegen-binaries.yml@refs/heads/main`
 and the source repository `https://github.com/supabase/supabase-swift`. Its build provenance
-statement must list the asset name with the archive's digest, and the extracted binary's
-`--version` must print the version. A failed check stops the run. A release without the archive or
-without an attestation is built from source instead. So for these CLI versions the contract also
-covers the bundle asset name, the workflow file name, the `main` ref it signs from, the attestation
-covering each archive by name, and the `--version` output. Renaming `typegen-binaries.yml`, or
-calling it from another ref, makes every released CLI refuse the new binaries.
+statement must list the asset name with the archive's digest. The certificate's source commit
+(Source Repository Digest) must be the commit the project pins, or the commit the `v<version>`
+tag points at, and the extracted binary's `--version` must print the version. A failed check stops
+the run. A release without the archive, without an attestation, or with an attestation of another
+commit is built from source instead. On Linux, these CLI versions use the archive only with glibc
+2.35 or newer (the `v3.0.0-alpha.4` binary needs `GLIBC_2.35`). So for these CLI versions the
+contract also covers the bundle asset name, the workflow file name, the `main` ref it signs from,
+the attestation covering each archive by name, the commit it runs on, the glibc the Linux binary
+needs, and the `--version` output. Renaming `typegen-binaries.yml`, or calling it from another ref,
+makes every released CLI refuse the new binaries. A run of `typegen-binaries.yml` dispatched by
+hand runs on the head of `main`, not on the tag's commit, so released CLIs build that release from
+source instead of using its binaries. Building the Linux binary on a newer glibc makes released
+CLIs fail on systems with glibc 2.35 to that version, so raise it only together with the
+driver's minimum.
 
 Supabase CLI 3.2.0 and earlier (supabase/sdk#264) read the supabase-swift version from the
 project's `Package.resolved` and download

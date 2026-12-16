@@ -234,12 +234,14 @@ supabase gen types --lang swift --local > Sources/App/Database.swift
 It runs the `supabase-typegen` executable from this repository. By default, Supabase CLI versions
 that bundle `@supabase/typegen` 0.7.0 or later download the prebuilt `supabase-typegen` of the
 supabase-swift version that your `Package.resolved` pins, check it, cache it and run it. This needs
-no Swift toolchain. Prebuilt binaries exist for macOS (arm64 and x86_64) and Linux x86_64. Before
-the CLI runs a downloaded binary, it checks all of these:
+no Swift toolchain. Prebuilt binaries exist for macOS (arm64 and x86_64) and Linux x86_64 with
+glibc 2.35 or newer. Before the CLI runs a downloaded binary, it checks all of these:
 
 - The release's build provenance attestation verifies against the Sigstore public-good trust root,
   and this repository's `typegen-binaries.yml` workflow on `main` signed it.
 - The attestation covers the archive's SHA-256 under the archive's name.
+- The workflow ran on the commit your `Package.resolved` pins, which is the commit the version's
+  tag points at.
 - `supabase-typegen --version` prints the pinned version.
 
 A failed check stops the run, and nothing goes into the cache. Before each later run, the CLI
@@ -254,8 +256,9 @@ To choose another source, pass `--swift-typegen-source` with a version, a branch
 SHA, or a local checkout. A version gets that release's prebuilt binary. A branch, a commit or a
 local checkout is built from supabase-swift's source with your own `git` and Swift 6.2 (Xcode 26)
 or newer, and cached per commit. The CLI also builds a version from source, and prints why on
-standard error, when your platform has no prebuilt binary (for example Linux arm64) or the release
-has no attestation (3.0.0-alpha.3 and earlier). Before it builds a version, a branch or a commit,
+standard error, when your platform has no prebuilt binary (for example Linux arm64, or a Linux
+with an older glibc or musl), when the release has no attestation (3.0.0-alpha.3 and earlier), or
+when its attestation names another commit than the pinned one. Before it builds a version, a branch or a commit,
 the CLI checks that the commit is supabase-swift's own: the version tag must point at it, or it
 must be on the upstream branch. It does not build a commit from a fork or a pull request. A local
 checkout skips this check, because the CLI builds that working tree as it is, with any uncommitted
@@ -263,7 +266,7 @@ changes. Windows is not supported.
 
 The first source build for a commit takes a few minutes, mostly to compile swift-syntax: about 5.5 minutes on an Apple M3 with Swift 6.4, and 4.5 to 5.3 minutes on Linux
 aarch64 with Swift 6.2.4 in Docker. The CLI prints a line to standard error when the build starts.
-A prebuilt binary is cached per version, and a source build per commit. Later runs for a version
+A prebuilt binary is cached per version and commit, and a source build per commit. Later runs for a version
 pin, a version passed to `--swift-typegen-source` or a full SHA use the cache and need no network.
 A branch or the latest release is resolved with `git ls-remote` on every run, which needs network
 access, and then uses the cache when it holds that commit or version. A local checkout is never
