@@ -177,12 +177,13 @@ the contract also covers the bundle asset name, the workflow file name, the `mai
 from, the attestation covering each archive by name, the commit it runs on, the glibc the Linux
 binary needs, and the `--version` output. Renaming `typegen-binaries.yml`, or calling it from
 another ref, makes every released CLI refuse the new binaries. A run of `typegen-binaries.yml`
-dispatched by hand runs on the head of `main`, not on the tag's commit, so released CLIs build that
-release from source instead of using its binaries. To recover a failed run, click "Re-run failed
-jobs", which keeps the tag's commit. Dispatch the workflow by hand only when the tag's commit is the
-head of `main`, and select `main` as the ref. Building the Linux binary on a newer glibc makes
-released CLIs fail on systems with glibc 2.35 to that version, so raise it only together with the
-driver's minimum.
+dispatched by hand runs on the head of `main`, not on the tag's commit. When the two commits differ,
+released CLIs build that release from source instead of using its binaries; when the tag's commit is
+the head of `main`, they use the binaries. To recover a failed run, click "Re-run failed jobs",
+which keeps the tag's commit. Dispatch the workflow by hand only when the tag's commit is the head
+of `main`, and select `main` as the ref. Building the Linux binary on a newer glibc makes released
+CLIs fail on systems with glibc 2.35 to that version, so raise it only together with the driver's
+minimum.
 
 Supabase CLI 3.2.0 and earlier (supabase/sdk#264) read the supabase-swift version from the
 project's `Package.resolved` and download
