@@ -106,18 +106,22 @@ release binaries. Supabase CLI 3.2.0 and earlier download them, so each release 
 binaries: `supabase-typegen-macos-universal.tar.gz` (arm64 and x86_64) and
 `supabase-typegen-linux-x86_64.tar.gz` (Swift runtime linked statically). Each archive holds only
 the `supabase-typegen` executable. Next to them, each release carries `SHA256SUMS`, and each
-archive has a GitHub build provenance attestation. The release also carries that attestation as a
-Sigstore bundle for each archive, `<archive>.sigstore.json`, so a client can fetch it from the
-release download URL instead of the attestations API. Before the upload, the workflow checks each
-bundle against the signer
+archive has a GitHub build provenance attestation. Releases after `v3.0.0-alpha.4` also carry that
+attestation as a Sigstore bundle for each archive, `<archive>.sigstore.json`, so a client can fetch
+it from the release download URL instead of the attestations API. Before the upload, the workflow
+checks each bundle against the signer
 `https://github.com/supabase/supabase-swift/.github/workflows/typegen-binaries.yml@refs/heads/main`.
-To check an archive by hand:
+To check an archive by hand with the same signer:
 
 ```bash
 gh attestation verify supabase-typegen-linux-x86_64.tar.gz --repo supabase/supabase-swift \
   --bundle supabase-typegen-linux-x86_64.tar.gz.sigstore.json \
-  --signer-workflow supabase/supabase-swift/.github/workflows/typegen-binaries.yml
+  --cert-identity https://github.com/supabase/supabase-swift/.github/workflows/typegen-binaries.yml@refs/heads/main \
+  --cert-oidc-issuer https://token.actions.githubusercontent.com
 ```
+
+`v3.0.0-alpha.4` has no bundle assets. For that release, leave out the `--bundle` line, and `gh`
+fetches the attestation from the attestations API.
 
 `.github/workflows/typegen-binaries.yml` builds
 them, and `release.yml` calls it with the tag each time release-please creates a release. The
