@@ -17,15 +17,16 @@ it verifies the release's Sigstore build provenance attestation (signed by `type
 caches the binary per version and commit. A branch or a commit pin, a platform without a prebuilt
 binary (anything but macOS and Linux x86_64 with glibc 2.35 or newer), and a release without an
 archive or without an attestation of the pinned commit (3.0.0-alpha.3 and earlier have none) are
-built from source instead, with the app's own `git` and Swift 6.2 (Xcode 26) or newer. Supabase CLI
-3.3.0 and later with an older `@supabase/typegen` build every version from source. A source build
-needs network access to github.com, and the first one for a commit takes a few minutes, about 5.5
-minutes on an Apple M3 with Swift 6.4, and 4.5 to 5.3 minutes on Linux aarch64 with Swift 6.2.4 in
-Docker, mostly for swift-syntax. It is cached per commit, and later runs reuse it. supabase-swift
-2.x has no generator, so a 2.x pin fails with a request to update to 3.0.0-alpha.1 or newer. To run
-a build of your own, such as a change to the generator, pass `--swift-typegen-source
-./path/to/supabase-swift`: it builds in that checkout's `.build` folder, so later runs are
-incremental. See "Generate database types" in the [README](../../README.md#generate-database-types).
+built from source instead, with the app's own `git` and Swift 6.2 (Xcode 26) or newer. Any other
+failed check stops the run. Supabase CLI 3.3.0 and later with an older `@supabase/typegen` build
+every version from source. A source build needs network access to github.com, and the first one for
+a commit takes a few minutes, about 5.5 minutes on an Apple M3 with Swift 6.4, and 4.5 to 5.3
+minutes on Linux aarch64 with Swift 6.2.4 in Docker, mostly for swift-syntax. It is cached per
+commit, and later runs reuse it. supabase-swift 2.x has no generator, so a 2.x pin fails with a
+request to update to 3.0.0-alpha.1 or newer. To run a build of your own, such as a change to the
+generator, pass `--swift-typegen-source ./path/to/supabase-swift`: it builds in that checkout's
+`.build` folder, so later runs are incremental. See "Generate database types" in the
+[README](../../README.md#generate-database-types).
 
 ## Building and testing it
 

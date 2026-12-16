@@ -88,9 +88,10 @@ Swift Package Manager already resolves the version, but the release page and the
 appear only when the release is published. Click "Re-run failed jobs", not "Re-run all jobs": the
 rerun attaches the binaries and publishes the release. A full rerun starts release-please again,
 which does not create the release a second time, so the typegen jobs are skipped and the release
-stays a draft. Do not run `typegen-binaries.yml` by hand with the tag unless the tag's commit is
-the head of `main`: a dispatched run signs the head of `main`, so CLIs with `@supabase/typegen`
-0.7.0 or later do not use its binaries, and a published asset cannot be replaced. A release from
+stays a draft. Do not run `typegen-binaries.yml` by hand with the tag unless the tag's commit is the
+head of `main`, and then select `main` as the ref: a run dispatched from another branch fails the
+signer check, and a dispatched run signs the head of `main`, so CLIs with `@supabase/typegen` 0.7.0
+or later do not use its binaries, and a published asset cannot be replaced. A release from
 `release/v2` is published at once; its typegen jobs fail because v2 has no `tools/supabase-typegen`,
 and a rerun does not help.
 
@@ -168,19 +169,20 @@ issuer `https://token.actions.githubusercontent.com`, the signer
 and the source repository `https://github.com/supabase/supabase-swift`. Its build provenance
 statement must list the asset name with the archive's digest. The certificate's source commit
 (Source Repository Digest) must be the commit the project pins, or the commit the `v<version>` tag
-points at, and the extracted binary's `--version` must print the version. A failed check stops the
-run. A release without the archive, without an attestation, or with an attestation of another commit
-is built from source instead. On Linux, these CLI versions use the archive only with glibc 2.35 or
-newer (the `v3.0.0-alpha.4` binary needs `GLIBC_2.35`). So for these CLI versions the contract also
-covers the bundle asset name, the workflow file name, the `main` ref it signs from, the attestation
-covering each archive by name, the commit it runs on, the glibc the Linux binary needs, and the
-`--version` output. Renaming `typegen-binaries.yml`, or calling it from another ref, makes every
-released CLI refuse the new binaries. A run of `typegen-binaries.yml` dispatched by hand runs on the
-head of `main`, not on the tag's commit, so released CLIs build that release from source instead of
-using its binaries. To recover a failed run, click "Re-run failed jobs", which keeps the tag's
-commit. Dispatch the workflow by hand only when the tag's commit is the head of `main`. Building the
-Linux binary on a newer glibc makes released CLIs fail on systems with glibc 2.35 to that version,
-so raise it only together with the driver's minimum.
+points at, and the extracted binary's `--version` must print the version. A release without the
+archive, without an attestation, or with an attestation of another commit is built from source
+instead. Any other failed check stops the run. On Linux, these CLI versions use the archive only
+with glibc 2.35 or newer (the `v3.0.0-alpha.4` binary needs `GLIBC_2.35`). So for these CLI versions
+the contract also covers the bundle asset name, the workflow file name, the `main` ref it signs
+from, the attestation covering each archive by name, the commit it runs on, the glibc the Linux
+binary needs, and the `--version` output. Renaming `typegen-binaries.yml`, or calling it from
+another ref, makes every released CLI refuse the new binaries. A run of `typegen-binaries.yml`
+dispatched by hand runs on the head of `main`, not on the tag's commit, so released CLIs build that
+release from source instead of using its binaries. To recover a failed run, click "Re-run failed
+jobs", which keeps the tag's commit. Dispatch the workflow by hand only when the tag's commit is the
+head of `main`, and select `main` as the ref. Building the Linux binary on a newer glibc makes
+released CLIs fail on systems with glibc 2.35 to that version, so raise it only together with the
+driver's minimum.
 
 Supabase CLI 3.2.0 and earlier (supabase/sdk#264) read the supabase-swift version from the
 project's `Package.resolved` and download

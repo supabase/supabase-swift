@@ -259,11 +259,12 @@ commit. A local checkout is built the same way, but never cached. The CLI also b
 source, and prints why on standard error, when your platform has no prebuilt binary (for example
 Linux arm64, or a Linux with an older glibc or musl), when the release has no archive for your
 platform or no attestation (3.0.0-alpha.3 and earlier), or when its attestation names another commit
-than the pinned one. Before it builds a version, a branch or a commit, the CLI checks that the
-commit is supabase-swift's own: the version tag must point at it, or it must be on the upstream
-branch. It does not build a commit from a fork or a pull request. A local checkout skips this check,
-because the CLI builds that working tree as it is, with any uncommitted changes. Windows is not
-supported.
+than the pinned one. Any other failed check, such as a wrong signer, digest or version, stops the
+run: the CLI does not build around it. Before it builds a version, a branch or a commit, the CLI
+checks that the commit is supabase-swift's own: the version tag must point at it, or it must be on
+the upstream branch. It does not build a commit from a fork or a pull request. A local checkout
+skips this check, because the CLI builds that working tree as it is, with any uncommitted changes.
+Windows is not supported.
 
 The first source build for a commit takes a few minutes, mostly to compile swift-syntax: about 5.5
 minutes on an Apple M3 with Swift 6.4, and 4.5 to 5.3 minutes on Linux aarch64 with Swift 6.2.4 in
