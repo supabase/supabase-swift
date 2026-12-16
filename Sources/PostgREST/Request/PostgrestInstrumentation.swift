@@ -10,6 +10,7 @@ import HTTPTypes
 import Helpers
 
 #if OpenTelemetry
+  import ConcurrencyExtras
   import OpenTelemetryApi
   import OpenTelemetrySdk
 
@@ -117,7 +118,10 @@ import Helpers
     ///
     /// The provider is held weakly, so a provider the app replaced and shut down is not kept
     /// alive. Once it is gone, the reference is `nil` and the next call builds a new histogram.
-    private final class DurationHistogram {
+    ///
+    /// It is `@unchecked Sendable` because ``durationHistogram`` reads ``meterProvider`` only
+    /// under its lock, and an OpenTelemetry instrument is safe to record to from any thread.
+    private final class DurationHistogram: @unchecked Sendable {
       weak var meterProvider: (any MeterProvider)?
       let histogram: any DoubleHistogram
 
@@ -127,19 +131,19 @@ import Helpers
       }
     }
 
-    /// The histogram of the last meter provider a call recorded to, guarded by
-    /// ``durationHistogramLock``. The SDK keeps one storage per instrument but rebuilds the
-    /// instrument on each `build()`, so a call reuses it.
-    nonisolated(unsafe) private static var durationHistogram: DurationHistogram?
-    private static let durationHistogramLock = NSLock()
+    /// The histogram of the last meter provider a call recorded to. The SDK keeps one storage per
+    /// instrument but rebuilds the instrument on each `build()`, so a call reuses it.
+    private static let durationHistogram = LockIsolated<DurationHistogram?>(nil)
 
     /// The `http.client.request.duration` histogram of `meterProvider`, built once per provider.
     private static func requestDuration(_ meterProvider: any MeterProvider) -> DurationHistogram {
-      durationHistogramLock.withLock {
-        if let cached = durationHistogram, cached.meterProvider === meterProvider { return cached }
+      let meterProvider = UncheckedSendable(meterProvider)
+      return durationHistogram.withValue { cached in
+        if let cached, cached.meterProvider === meterProvider.value { return cached }
         let built = DurationHistogram(
-          meterProvider: meterProvider, histogram: buildRequestDuration(meterProvider))
-        durationHistogram = built
+          meterProvider: meterProvider.value,
+          histogram: buildRequestDuration(meterProvider.value))
+        cached = built
         return built
       }
     }
