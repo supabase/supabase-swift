@@ -211,6 +211,7 @@ secp256k1
 setof
 signposter
 signedurl
+sigstore
 siwe
 SIWE
 siws
