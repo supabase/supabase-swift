@@ -1,55 +1,59 @@
 # Capability Matrix Spec Tests
 
-This module contains the Swift sync logic and test generator for the capability matrix spec 
+This module contains the Swift sync logic and test generator for the capability matrix spec
 tests located in [`Tests/IntegrationTests/Spec`](../../Tests/IntegrationTests/Spec).
 
-A capability spec in [supabase/sdk](https://github.com/supabase/sdk) ends with a `## Tests` 
-section. Every Supabase SDK tests the same scenarios, including Swift. A spec test is the test 
-of one of these scenarios. It holds the id of its scenario, so the same string finds the test in 
+A capability spec in [supabase/sdk](https://github.com/supabase/sdk) ends with a `## Tests`
+section. Every Supabase SDK tests the same scenarios, including Swift. A spec test is the test
+of one of these scenarios. It holds the id of its scenario, so the same string finds the test in
 every SDK.
 
 One tool does the work: `spec-tests`, from the npm package `@supabase/sdk-spec-test-sync` of
-supabase/sdk.
-Every SDK runs the same one. It reads the specs, decides which tests are missing, generates their
-stubs, and creates and edits the test files.
+supabase/sdk. Every SDK runs the same one. It reads the specs, decides which tests are missing,
+generates their stubs, and creates and edits the test files.
 
-The SDK tool is language agnostic, so the logic in his module must define how Swift tests are read
-and written, this is done using a Reader and Generator:
+The SDK tool is language agnostic, so this module defines how Swift tests are written and read,
+with a generator and a reader. Both are Swift programs, in one Swift package: this folder.
 
-- [`generator.mjs`](generator.mjs): what a test file and a stub look like in Swift. It extends
-  the `SpecTestGenerator` class of the package and only returns text.
-- [`reader.mjs`](reader.mjs): which spec tests a Swift test file holds, and in which state.
-- [`spec-tests.config.mjs`](spec-tests.config.mjs): where the test files go, and which
-  capability areas have spec tests.
+| File                                                                             | What it is                                                                                                                     |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| [`spec-tests.yaml`](spec-tests.yaml)                                             | The config of the tool: the folder of the test files, and the commands of the two programs                                     |
+| [`Sources/SpecTestGenerator`](Sources/SpecTestGenerator/SpecTestGenerator.swift) | The generator: what a test file and a stub look like in Swift                                                                  |
+| [`Sources/GenerateSpecTests`](Sources/GenerateSpecTests/main.swift)              | The generator as the program the tool runs, `generate-spec-tests`                                                              |
+| [`Sources/SpecTestReader`](Sources/SpecTestReader/SpecTestReader.swift)          | The reader: which spec tests a Swift test file holds, and in which state                                                       |
+| [`Sources/ReadSpecTests`](Sources/ReadSpecTests/main.swift)                      | The reader as the program the tool runs, `read-spec-tests`                                                                     |
+| `Package.swift` and `Package.resolved`                                           | A package of its own, like [`tools/supabase-typegen`](../supabase-typegen): tooling of this repository, and no part of the SDK |
 
-> **Prototype.** The package is a dev version on npm, `0.0.x`, and the specs with tests are on the
+> **Prototype.** The tool is a dev version on npm, `0.0.x`, and the specs with tests are on the
 > branch `feature/test-generator` of supabase/sdk until supabase/sdk#422 is merged. Then the specs
-> are on `main`, and the first release of the package is `0.1.0`.
+> are on `main`, and the first release of the tool is `0.1.0`.
 
 ## Setup
 
-Needs git, Node 22.12 or later and npm. Run the command from the root of this repository.
+Needs git, Node 22.12 or later, and a Swift 6.2 toolchain or later. There is nothing to install:
+the script gets the tool from npm with `npx`, and builds the two programs with SwiftPM.
 
-```bash
-npm ci --prefix tools/spec-tests
-```
-
-It installs the package from npm, in the version that `package.json` names. The weekly sync runs
-the same version: see `spec-tests-version` in
-[`sync-compliance.yml`](../../.github/workflows/sync-compliance.yml). Change both together.
+The first run builds swift-syntax, which takes a minute.
 
 ## Commands
 
 ```bash
-./scripts/spec-tests.sh              # sync: bring the test files in line with the specs
-./scripts/spec-tests.sh --check      # check: compare them with the specs, write nothing
-npm test --prefix tools/spec-tests   # the tests of the reader
+# sync: bring the test files in line with the specs
+./scripts/spec-tests.sh
+# check: compare them with the specs, write nothing
+./scripts/spec-tests.sh --check
+# the tests of the generator and the reader
+swift test --package-path tools/spec-tests
 ```
 
-The sync needs Node, and no Swift toolchain. For each capability that `sdk-compliance.yaml` lists as
-`implemented` or `partially_implemented`, and whose spec has scenarios:
+The script runs the version of the tool that `spec-tests-version` names in
+[`sync-compliance.yml`](../../.github/workflows/sync-compliance.yml), which is the version the
+weekly sync runs.
 
-- **No test file yet:** it writes the file, with one stub for each scenario.
+For each capability that `sdk-compliance.yaml` lists as `implemented` or `partially_implemented`,
+whose spec has scenarios, and whose area is in `spec-tests.yaml`:
+
+- **No test file yet:** the sync writes the file, with one stub for each scenario.
 - **A test file:** it changes only the lines it owns.
   - It adds a stub for each scenario the file does not have, above the line
     `// spec-tests-insert: new stubs go above this line`.
@@ -74,6 +78,14 @@ and does not fail it. With `--baseline <file>`, where the file is the output of
 `./scripts/spec-tests.sh --check --json` on the base branch, what the base branch does not have
 fails too. So deleting a spec test fails the check of that change.
 
+To try a change to the tool before it is on npm, build it in a checkout of supabase/sdk and run
+that build in place of the script:
+
+```bash
+node ../sdk/packages/spec-test-sync/dist/cli.js check \
+  --specs ../sdk --config tools/spec-tests/spec-tests.yaml
+```
+
 ## In CI
 
 The workflow [`sync-compliance.yml`](../../.github/workflows/sync-compliance.yml) runs the sync
@@ -81,12 +93,24 @@ every Monday, after it adds new capability ids to `sdk-compliance.yaml`. When ei
 file, it opens one pull request with both. The description holds the output of the sync.
 
 - The specs are those of the supabase/sdk commit on the `uses:` line of the workflow.
-- The sync is the version of the package that `spec-tests-version` names, from npm. Before it
-  runs, the action in
-  [`.github/actions/spec-tests-setup`](../../.github/actions/spec-tests-setup/action.yml) installs
-  this folder with `npm ci`, because the config and the generator import the package.
+- The tool is the version that `spec-tests-version` names, from npm. Move the commit and the
+  version together: specs that are newer than the tool can need a newer tool.
+- The shared workflow has Node and installs no Swift. Before the sync, it uses the action in
+  [`.github/actions/spec-tests-setup`](../../.github/actions/spec-tests-setup/action.yml), which
+  builds the two programs with the Swift toolchain of the runner, GitHub's `ubuntu-latest` image.
 - The run syncs the files of `main` and opens its pull request against `main`.
 - Every run replaces the branch of that pull request. Write the bodies in later pull requests.
+
+The workflow [`spec-tests.yml`](../../.github/workflows/spec-tests.yml) runs when this folder, the
+script or a spec test file changes:
+
+- The tests of the generator and the reader, on Linux with Swift 6.2, the oldest toolchain the
+  package supports.
+- `./scripts/spec-tests.sh --check`, on the image of the weekly sync and after the same action.
+  So a change that would break the weekly sync fails in its own pull request.
+
+The format check and SwiftLint of [`ci.yml`](../../.github/workflows/ci.yml) cover the package
+like the rest of the Swift code.
 
 ## The test file
 
@@ -144,18 +168,57 @@ Internal API, through `@testable import Auth`, is for setup only: a `Given` that
 form, such as an expired stored access token. The call under test and everything the test asserts
 use public API.
 
+## A new area
+
+`output` in `spec-tests.yaml` lists every capability area with the folder of its test files. Only
+the areas that are not commented out get spec tests. For a new one, uncomment its line. Every
+area goes to the same folder, because the name of a test file holds the area.
+
 ## The generator and the reader
 
-[`generator.mjs`](generator.mjs) decides the file name, the type name, the function names and the
-form of a stub. It is a visitor over the entries of a spec: a capability becomes a file, and a
-scenario or a row of a scenario template becomes a stub. Nothing formats what it returns, so its
-text has to pass `swift format lint --strict` and `swiftlint lint --strict` as it is. After a
-change to it, run both on a file the script created.
+[`SpecTestGenerator.swift`](Sources/SpecTestGenerator/SpecTestGenerator.swift) decides the file
+name, the type name, the function names and the form of a stub: a capability becomes a file, and
+a scenario or a row of a scenario template becomes a stub.
 
-[`reader.mjs`](reader.mjs) finds the spec tests in a Swift file by the traits of
-[`SpecTest.swift`](../../Tests/IntegrationTests/Spec/SpecTest.swift). The sync sees the tests of
-this repository only through it. A change to the traits, or a new way to write them, needs a change
-to the reader and a case in [`test/reader.test.mjs`](test/reader.test.mjs).
+- **Nothing formats what it returns.** Its text has to pass `swift format lint --strict` and
+  `swiftlint lint --strict` as it is. After a change to it, run both on a file the script created.
+- **It parses its own text** with SwiftSyntax before it answers. Text that is no Swift fails the
+  run and never reaches a file.
+- **The Swift parser says what a legal name is.** A name that is none, such as a keyword or one
+  that starts with a digit, gets the prefix `spec`. So does a name that starts with `test`, which
+  SwiftLint forbids on a `@Test` function.
+
+[`SpecTestReader.swift`](Sources/SpecTestReader/SpecTestReader.swift) finds the spec tests in a
+Swift file by the traits of [`SpecTest.swift`](../../Tests/IntegrationTests/Spec/SpecTest.swift).
+The sync sees the tests of this repository only through it. A change to the traits, or a new way
+to write them, needs a change to the reader and a case in
+[`SpecTestReaderTests.swift`](Tests/SpecTestReaderTests/SpecTestReaderTests.swift).
+
+- **It parses, and does not resolve.** It reads the syntax tree of a file with SwiftSyntax, so it
+  knows what is a string, a comment or an attribute. It never looks at where a file is: the sync
+  reads its own result back before it writes it, from a copy in a temporary folder.
+- **`.notImplemented` on a `@Suite`** counts for each test in that suite, and in the suites inside
+  it, that has no state marker of its own.
+- **A reason or an issue that is no plain string** is left out, and the check reports it as
+  missing.
+- **A file that does not parse fails the run.** A test the reader leaves out does not exist for the
+  sync, which would then add a second stub for it.
+
+The tool runs both as programs, in this folder, the folder of the config. `spec-tests.yaml` holds
+the commands:
+
+```bash
+# The request of the sync on the standard input: the capabilities that need spec tests.
+swift run --quiet --disable-automatic-resolution generate-spec-tests
+# The paths of the test files as arguments.
+swift run --quiet --disable-automatic-resolution read-spec-tests <path of a test file>...
+```
+
+`swift run` builds a program first when its sources changed, with the versions in
+`Package.resolved`, and never changes that file. Each program prints one JSON document. The README
+of the package in supabase/sdk has the contract of both.
 
 The sync checks the two against each other on every run: each stub the generator wrote has to read
 back through the reader, once, as not implemented.
+[`SpecTestGeneratorTests.swift`](Tests/SpecTestGeneratorTests/SpecTestGeneratorTests.swift) holds
+the same check.

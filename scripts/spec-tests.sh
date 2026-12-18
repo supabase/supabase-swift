@@ -19,12 +19,14 @@
 # from GitHub, or the folder of a checkout of it. Without it, the script reads the branch below.
 #
 # The sync and the check are the npm package @supabase/sdk-spec-test-sync of supabase/sdk, which
-# every SDK shares. What a test file and a stub look like in Swift is this repository's own
-# generator, in tools/spec-tests. See tools/spec-tests/README.md.
+# every SDK shares. npx gets it from npm, in the version the weekly sync runs. What a test file and
+# a stub look like in Swift, and which tests a file holds, is this repository's own: the generator
+# and the reader, two Swift programs in tools/spec-tests. See tools/spec-tests/README.md.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
-TOOLS="$ROOT/tools/spec-tests"
+TOOLS=tools/spec-tests
+WORKFLOW=.github/workflows/sync-compliance.yml
 
 # TODO: `main`, once supabase/sdk#422 is merged. Until then only this branch has the tests.
 DEFAULT_SPECS=feature/test-generator
@@ -45,11 +47,29 @@ if [ "$HAS_SPECS" = false ]; then
   set -- --specs "$DEFAULT_SPECS" "$@"
 fi
 
-if [ ! -x "$TOOLS/node_modules/.bin/spec-tests" ]; then
-  echo "tools/spec-tests is not set up. Run \"npm ci --prefix tools/spec-tests\", then retry." >&2
-  exit 1
-fi
+for PROGRAM in npx swift; do
+  if ! command -v "$PROGRAM" > /dev/null; then
+    echo "$PROGRAM is not installed. See \"Setup\" in $TOOLS/README.md." >&2
+    exit 1
+  fi
+done
 
 # Run from the root, so the report names the test files as git does.
 cd "$ROOT"
-"$TOOLS/node_modules/.bin/spec-tests" "$COMMAND" --config tools/spec-tests/spec-tests.config.mjs "$@"
+
+# The version of the package that the weekly sync runs, so both write the same files.
+VERSION="$(sed -n 's/^ *spec-tests-version: *//p' "$WORKFLOW" | tr -d "\"'")"
+if [ -z "$VERSION" ]; then
+  echo "$WORKFLOW names no spec-tests-version." >&2
+  exit 1
+fi
+
+# The sync runs the generator and the reader with `swift run --quiet`, which says nothing while it
+# builds. So build both first, where a compile error shows. Nothing goes to the standard output,
+# which belongs to the report of the sync.
+if [ ! -d "$TOOLS/.build" ]; then
+  echo "Building the generator and the reader. The first build takes a minute." >&2
+fi
+swift build --quiet --disable-automatic-resolution --package-path "$TOOLS" >&2
+
+npx --yes "@supabase/sdk-spec-test-sync@$VERSION" "$COMMAND" --config "$TOOLS/spec-tests.yaml" "$@"

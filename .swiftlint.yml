@@ -13,10 +13,13 @@ included:
   - Tests
   - tools/supabase-typegen/Sources
   - tools/supabase-typegen/Tests
+  - tools/spec-tests/Sources
+  - tools/spec-tests/Tests
 
 excluded:
   - .build
   - tools/supabase-typegen/.build
+  - tools/spec-tests/.build
   - Tests/IntegrationTests/supabase
   # A golden of supabase-typegen, generated from a fixture whose names are hostile on purpose.
   - Tests/SupabaseTypegenHostileOutputTests/Generated.swift
