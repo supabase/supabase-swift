@@ -12,6 +12,12 @@ SUPABASE_IMAGE="${SUPABASE_IMAGE:-public.ecr.aws/supabase/postgres:15.19.0.004}"
 # The image postgrest-typegen's own introspection tests use.
 POSTGRES_IMAGE="${POSTGRES_IMAGE:-postgres:15-alpine}"
 
+# provenance.json records only the commit, so the fixtures must come from that commit as it is.
+if [[ -n "$(git -C "$SDK_DIR" status --porcelain -- packages/postgrest-typegen)" ]]; then
+  echo "refresh-typegen-fixtures: $PACKAGE has uncommitted changes; commit or remove them first" >&2
+  exit 1
+fi
+
 (cd "$PACKAGE" && bun install --frozen-lockfile >/dev/null)
 
 CONTAINERS=()

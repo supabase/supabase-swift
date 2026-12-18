@@ -17,9 +17,10 @@ The Supabase SDK for Swift (Auth, PostgREST, Realtime, Storage, Functions). It m
   delete `supabase.lock`. `Tests/IntegrationTests/supabase/.supabase.lock.lease` is a tracked
   file: from the repository root, restore it with `git restore --source=HEAD --staged --worktree
   Tests/IntegrationTests/supabase/.supabase.lock.lease` and do not delete it.
-- `./scripts/refresh-typegen-fixtures.sh` introspects with the postgrest-typegen in `SDK_DIR` as
-  it is. It rewrites the metadata fixtures and writes that commit into `provenance.json`. Refresh
-  from a merged `supabase/sdk` commit before a PR merges. The script does not touch the goldens:
+- `./scripts/refresh-typegen-fixtures.sh` introspects with the postgrest-typegen at the commit
+  checked out in `SDK_DIR`, and stops if `packages/postgrest-typegen` has uncommitted changes. It
+  rewrites the metadata fixtures and writes that commit into `provenance.json`. Refresh from a
+  merged `supabase/sdk` commit before a PR merges. The script does not touch the goldens:
   record them with `SUPABASE_TYPEGEN_RECORD=1 swift test --package-path tools/supabase-typegen
   --filter EmitterTests`, which fails on purpose, then run the tests again without the variable.
 - `./scripts/test-integration.sh` stops at the first project with a failing test, so the
