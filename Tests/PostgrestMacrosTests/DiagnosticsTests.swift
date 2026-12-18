@@ -103,6 +103,29 @@ struct DiagnosticsTests {
   }
 
   @Test
+  func tableRejectsADefaultOnAGeneratedProperty() {
+    assertMacro {
+      """
+      @Table("todos")
+      struct Todo {
+        @Default @Generated var id: Int
+        var task: String
+      }
+      """
+    } diagnostics: {
+      """
+      @Table("todos")
+      struct Todo {
+        @Default @Generated var id: Int
+        ┬───────
+        ╰─ 🛑 @Default cannot be combined with @Generated — a generated column is never written, so remove @Default
+        var task: String
+      }
+      """
+    }
+  }
+
+  @Test
   func tableRejectsASchemaThatIsNotATypeLiteral() {
     assertMacro {
       """

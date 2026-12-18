@@ -449,14 +449,10 @@ final class StorageBucketIntegrationTests {
     let signed = try await api.createSignedURL(path: input, expiresIn: .seconds(60))
     #expect(
       signed.path(percentEncoded: true).hasSuffix(
-        "/object/sign/\(bucketName)/\(key.percentEncodedKey)"))
-    // Storage signs the percent-encoded key but verifies against the decoded one, so a key
-    // with `+` or `?` cannot be fetched through its signed URL (storage-js has the same limit).
-    if !key.contains("+") && !key.contains("?") {
-      let (signedBytes, signedResponse) = try await StorageIntegration.fetch(signed)
-      #expect(signedResponse.statusCode == 200)
-      #expect(signedBytes == payload)
-    }
+        "/object/sign/\(bucketName)/\(key.signedURLEncodedKey)"))
+    let (signedBytes, signedResponse) = try await StorageIntegration.fetch(signed)
+    #expect(signedResponse.statusCode == 200)
+    #expect(signedBytes == payload)
 
     let copied = try await api.copy(from: input, to: "\(key).copy")
     #expect(copied.fullPath == "\(bucketName)/\(key).copy")

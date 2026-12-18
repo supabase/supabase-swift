@@ -88,9 +88,12 @@ Swift Package Manager already resolves the version, but the release page and the
 appear only when the release is published. Click "Re-run failed jobs", not "Re-run all jobs": the
 rerun attaches the binaries and publishes the release. A full rerun starts release-please again,
 which does not create the release a second time, so the typegen jobs are skipped and the release
-stays a draft. You can also run `typegen-binaries.yml` by hand with the tag. A release from
-`release/v2` is published at once; its typegen jobs fail because v2 has no `tools/supabase-typegen`,
-and a rerun does not help.
+stays a draft. Do not run `typegen-binaries.yml` by hand with the tag unless the tag's commit is the
+head of `main`, and then select `main` as the ref. A run dispatched from another branch fails the
+signer check. A dispatched run signs the head of `main`: when that is the tag's commit, CLIs with
+`@supabase/typegen` 0.7.0 or later use its binaries, and otherwise they build the release from
+source. A published asset cannot be replaced. A release from `release/v2` is published at once; its
+typegen jobs fail because v2 has no `tools/supabase-typegen`, and a rerun does not help.
 
 ## Configuration Files
 
@@ -100,9 +103,11 @@ and a rerun does not help.
 
 ## Releasing the typegen binary
 
-`supabase gen types --lang swift` runs `supabase-typegen`. Supabase CLI 3.3.0 and later
-(`@supabase/typegen` 0.4.0 and later) build it from supabase-swift's source and do not use the
-release binaries. Supabase CLI 3.2.0 and earlier download them, so each release carries prebuilt
+`supabase gen types --lang swift` runs `supabase-typegen`. Supabase CLI versions that bundle
+`@supabase/typegen` 0.7.0 or later download the release binaries and verify them before they run
+them (supabase/sdk SDK-3042 and SDK-3304). Supabase CLI 3.3.0 and later with `@supabase/typegen`
+0.4.0 to 0.6.x build it from supabase-swift's source and do not use the release binaries.
+Supabase CLI 3.2.0 and earlier download them without a check. Each release carries prebuilt
 binaries: `supabase-typegen-macos-universal.tar.gz` (arm64 and x86_64) and
 `supabase-typegen-linux-x86_64.tar.gz` (Swift runtime linked statically). Each archive holds only
 the `supabase-typegen` executable. Next to them, each release carries `SHA256SUMS`, and each
@@ -152,6 +157,34 @@ the binaries to a draft by hand, run the workflow with the tag (only a tag that 
 `Sources/Helpers/Version.swift`. The workflow fails if the binary's version does not match the tag.
 The generated file has no version in it, so the goldens do not change on each release.
 
+Supabase CLI versions with `@supabase/typegen` 0.7.0 or later read the version from the project's
+`Package.resolved`, or take a version passed to `--swift-typegen-source`, and download the same URL.
+A branch, a commit or a local checkout passed to that option is built from source. They compute the
+archive's SHA-256 and fetch `<archive>.sigstore.json` from the release download URL, or, when that
+returns 404, every attestation that
+`https://api.github.com/repos/supabase/supabase-swift/attestations/sha256:<digest>` holds. The
+bundle must verify against the Sigstore public-good trust root, and its certificate must name the
+issuer `https://token.actions.githubusercontent.com`, the signer
+`https://github.com/supabase/supabase-swift/.github/workflows/typegen-binaries.yml@refs/heads/main`
+and the source repository `https://github.com/supabase/supabase-swift`. Its build provenance
+statement must list the asset name with the archive's digest. The certificate's source commit
+(Source Repository Digest) must be the commit the project pins, or the commit the `v<version>` tag
+points at, and the extracted binary's `--version` must print the version. A release without the
+archive, without an attestation, or with an attestation of another commit is built from source
+instead. Any other failed check stops the run. On Linux, these CLI versions use the archive only
+with glibc 2.35 or newer (the `v3.0.0-alpha.4` binary needs `GLIBC_2.35`). So for these CLI versions
+the contract also covers the bundle asset name, the workflow file name, the `main` ref it signs
+from, the attestation covering each archive by name, the commit it runs on, the glibc the Linux
+binary needs, and the `--version` output. Renaming `typegen-binaries.yml`, or calling it from
+another ref, makes every released CLI refuse the new binaries. A run of `typegen-binaries.yml`
+dispatched by hand runs on the head of `main`, not on the tag's commit. When the two commits differ,
+released CLIs build that release from source instead of using its binaries; when the tag's commit is
+the head of `main`, they use the binaries. To recover a failed run, click "Re-run failed jobs",
+which keeps the tag's commit. Dispatch the workflow by hand only when the tag's commit is the head
+of `main`, and select `main` as the ref. Building the Linux binary on a newer glibc makes released
+CLIs fail on systems with glibc 2.35 to that version, so raise it only together with the driver's
+minimum.
+
 Supabase CLI 3.2.0 and earlier (supabase/sdk#264) read the supabase-swift version from the
 project's `Package.resolved` and download
 `https://github.com/supabase/supabase-swift/releases/download/v<version>/<asset>` themselves,
@@ -165,7 +198,7 @@ When the download is not possible, those CLI versions fall back to `supabase-typ
 
 <!-- x-release-please-start-version -->
 ```bash
-VERSION=3.0.0-alpha.4 # the supabase-swift version the project uses
+VERSION=3.0.0-alpha.5 # the supabase-swift version the project uses
 ASSET=supabase-typegen-macos-universal.tar.gz # or supabase-typegen-linux-x86_64.tar.gz
 URL="https://github.com/supabase/supabase-swift/releases/download/v$VERSION"
 TMP=$(mktemp -d)
