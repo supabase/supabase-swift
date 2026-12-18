@@ -710,5 +710,15 @@ extension AuthEventMatrixTests.Row {
       }
       await #expect(throws: AuthError.self) { try await client.user() }
     },
+
+    operation(
+      "user_banned on an authorized call", starting: .signedIn, emits: [], leaves: .unchanged
+    ) { world, client in
+      world.transport.stub(.get, "user") { _, _ in
+        Race.error(.forbidden, code: "user_banned", message: "User is banned")
+      }
+      let error = await #expect(throws: AuthError.self) { try await client.user() }
+      #expect(error?.code == .userBanned)
+    },
   ]
 }
