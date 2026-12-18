@@ -13,10 +13,16 @@ SUPABASE_IMAGE="${SUPABASE_IMAGE:-public.ecr.aws/supabase/postgres:15.19.0.004}"
 POSTGRES_IMAGE="${POSTGRES_IMAGE:-postgres:15-alpine}"
 
 # provenance.json records only the commit, so the fixtures must come from that commit as it is.
-if [[ -n "$(git -C "$SDK_DIR" status --porcelain -- packages/postgrest-typegen)" ]]; then
-  echo "refresh-typegen-fixtures: $PACKAGE has uncommitted changes; commit or remove them first" >&2
-  exit 1
-fi
+require_clean_sdk() {
+  local status
+  status="$(git -C "$SDK_DIR" status --porcelain --untracked-files=all -- packages/postgrest-typegen)"
+  if [[ -n "$status" ]]; then
+    echo "refresh-typegen-fixtures: $PACKAGE has uncommitted changes; commit or remove them first" >&2
+    exit 1
+  fi
+}
+require_clean_sdk
+SDK_COMMIT="$(git -C "$SDK_DIR" rev-parse HEAD)"
 
 (cd "$PACKAGE" && bun install --frozen-lockfile >/dev/null)
 
@@ -59,10 +65,16 @@ introspect "$SUPABASE_IMAGE" generator_metadata.json \
 introspect "$POSTGRES_IMAGE" postgrest_typegen_metadata.json \
   "$PACKAGE"/test/introspection/fixtures/*.sql
 
+require_clean_sdk
+if [[ "$(git -C "$SDK_DIR" rev-parse HEAD)" != "$SDK_COMMIT" ]]; then
+  echo "refresh-typegen-fixtures: the commit in $SDK_DIR changed during the refresh; run it again" >&2
+  exit 1
+fi
+
 cat >"$FIXTURES/provenance.json" <<EOF
 {
   "postgrestTypegenVersion": "$(cd "$PACKAGE" && bun -e 'console.log(require("./package.json").version)')",
-  "sdkCommit": "$(git -C "$SDK_DIR" rev-parse HEAD)",
+  "sdkCommit": "$SDK_COMMIT",
   "generatorMetadataVersion": $(cd "$PACKAGE" && bun -e 'console.log((await import("./src/types.ts")).GENERATOR_METADATA_VERSION)')
 }
 EOF
