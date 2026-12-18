@@ -47,14 +47,24 @@ public enum RealtimeChannelStatus: Sendable {
   /// The channel has not joined the topic, or has left it.
   case unsubscribed
 
-  /// The channel sent `phx_join` and waits for the server to confirm it. Attempt 1 is the
-  /// first join of a ``RealtimeChannel/subscribe()`` call; later attempts are rejoins.
+  /// The channel joins the topic: it sends `phx_join` and waits for the server to confirm it,
+  /// or waits for the socket to open first. Attempt 1 is the first join of a
+  /// ``RealtimeChannel/subscribe()`` call, or the first rejoin after the socket dropped; later
+  /// attempts are retries.
   case subscribing(attempt: Int)
 
   /// The server confirmed the join. The channel receives events.
   case subscribed
 
-  /// Join attempt `attempt` failed with `lastError`. The channel joins again after `retryIn`.
+  /// The channel waits `retryIn` before it joins again, after `lastError`.
+  ///
+  /// After a failed join, `attempt` is the join that failed, and the next join is
+  /// `attempt + 1`.
+  ///
+  /// While the socket is down and the client waits out a reconnect backoff, `attempt` is the
+  /// join the channel sends once the socket opens. `lastError` is the error of
+  /// ``RealtimeClientStatus/reconnecting(attempt:retryIn:lastError:)``, and `retryIn` is the time
+  /// left in that wait. ``RealtimeClient/connect()`` cuts the wait short.
   case resubscribing(attempt: Int, retryIn: Duration, lastError: RealtimeError)
 
   /// The channel sent `phx_leave` and waits for the server to close it.

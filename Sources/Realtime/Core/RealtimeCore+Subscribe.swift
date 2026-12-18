@@ -125,9 +125,9 @@ extension RealtimeCore {
     case .disconnected where !options.connectsOnSubscribe:
       return failSubscribe(channel, with: .notConnectedToSubscribe)
     case .disconnected, .reconnecting:
-      let effects = setPhase(.waitingForSocket(attempt: attempt), for: channel)
-      guard options.connectsOnSubscribe else { return effects }
-      return effects + transitionConnection(.connect(waiter: nil))
+      // Connect first, so a channel that cuts a reconnect wait short never reports that wait.
+      let connect = options.connectsOnSubscribe ? transitionConnection(.connect(waiter: nil)) : []
+      return connect + setPhase(.waitingForSocket(attempt: attempt), for: channel)
     case .connecting, .connected:
       return setPhase(.waitingForSocket(attempt: attempt), for: channel)
     }
@@ -406,7 +406,30 @@ extension RealtimeCore {
     channels.update(channel) { $0.phase = phase }
     logger.debug(
       "Channel '\(topic(of: channel))': \(caseName(of: previous)) → \(caseName(of: phase))")
-    guard !phase.status.isSame(as: previous.status) else { return [] }
-    return [.publishChannelStatus(channel, phase.status)]
+    let status = status(of: phase)
+    guard !status.isSame(as: self.status(of: previous)) else { return [] }
+    return [.publishChannelStatus(channel, status)]
+  }
+
+  /// The status a channel in `phase` publishes now. A channel that waits for the socket during
+  /// a reconnect wait reports the time left in that wait and its error, so the app sees the
+  /// outage on the channel too.
+  func status(of phase: ChannelRecord.Phase) -> RealtimeChannelStatus {
+    guard case .waitingForSocket(let attempt) = phase,
+      case .reconnecting(_, _, let lastError) = connection, let reconnectDueAt
+    else { return phase.status }
+    let retryIn = max(reconnectDueAt - now.elapsed, .zero)
+    return .resubscribing(attempt: attempt, retryIn: retryIn, lastError: lastError)
+  }
+
+  /// Publishes the status of every channel that waits for the socket, once a reconnect wait
+  /// started, ended or moved.
+  func publishWaitingChannelStatuses() -> [Effect] {
+    channels.ids.sorted().compactMap { channel in
+      guard let phase = channels[channel]?.phase, case .waitingForSocket = phase else {
+        return nil
+      }
+      return .publishChannelStatus(channel, status(of: phase))
+    }
   }
 }

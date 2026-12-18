@@ -19,6 +19,8 @@ struct RealtimeCoreLeaveTests {
 
   static let topic = "room"
   static let noStreams = JoinSnapshot(bindings: [], presenceEnabled: false)
+  static let dropped = RealtimeError.socketClosed(
+    code: WebSocketCloseCode(rawValue: 1001), reason: nil)
 
   // MARK: Unsubscribe
 
@@ -476,6 +478,9 @@ struct RealtimeCoreLeaveTests {
         .cancel(.heartbeat),
         .resume(push, .failure(.notConnected)),
         .cancel(.pushTimeout(channel: .room, ref: "7")),
+        .publishChannelStatus(
+          .room,
+          .resubscribing(attempt: 1, retryIn: .seconds(1), lastError: .heartbeatTimeout)),
         .cancel(.joinTimeout(channel: .room, ref: "1")),
       ])
     #expect(harness.core.channels[.room]?.phase == .waitingForSocket(attempt: 1))
@@ -485,6 +490,7 @@ struct RealtimeCoreLeaveTests {
     #expect(
       harness.send(.appForeground) == [
         .publishClientStatus(.connecting(attempt: 2)), .cancel(.reconnect), .openSocket,
+        .publishChannelStatus(.room, .subscribing(attempt: 1)),
       ])
     let next = FakeWebSocket.fakes().0
     #expect(
@@ -508,7 +514,10 @@ struct RealtimeCoreLeaveTests {
     var harness = Self.subscribed()
 
     let dropped = harness.send(.socketClosed(code: 1001, reason: nil))
-    #expect(dropped.last == .publishChannelStatus(.room, .subscribing(attempt: 1)))
+    #expect(
+      dropped.last
+        == .publishChannelStatus(
+          .room, .resubscribing(attempt: 1, retryIn: .seconds(1), lastError: Self.dropped)))
     #expect(harness.core.channels[.room]?.phase == .waitingForSocket(attempt: 1))
 
     _ = harness.send(.timerFired(.reconnect))
@@ -522,6 +531,103 @@ struct RealtimeCoreLeaveTests {
         .deliver(.room, .event(.resubscribed)),
         .cancel(.joinTimeout(channel: .room, ref: "2")),
       ])
+  }
+
+  /// During an outage the channel reports each reconnect wait with its error, and goes back to
+  /// `subscribing` while a connect attempt runs, so an app can tell the user it is offline.
+  @Test
+  func channelReportsEachReconnectWaitDuringAnOutage() throws {
+    var harness = Self.subscribed()
+    _ = harness.send(.socketClosed(code: 1001, reason: nil))
+
+    #expect(
+      harness.send(.timerFired(.reconnect)) == [
+        .publishClientStatus(.connecting(attempt: 2)),
+        .openSocket,
+        .publishChannelStatus(.room, .subscribing(attempt: 1)),
+      ])
+
+    let unreachable = RealtimeError.transport("unreachable")
+    #expect(
+      harness.send(.socketOpenFailed(unreachable)) == [
+        .publishClientStatus(
+          .reconnecting(attempt: 2, retryIn: .seconds(2), lastError: unreachable)),
+        .schedule(.reconnect, after: .seconds(2)),
+        .publishChannelStatus(
+          .room, .resubscribing(attempt: 1, retryIn: .seconds(2), lastError: unreachable)),
+      ])
+
+    _ = harness.send(.timerFired(.reconnect))
+    let opened = harness.send(.socketOpened(FakeWebSocket.fakes().0))
+    #expect(!opened.contains { if case .publishChannelStatus = $0 { true } else { false } })
+    #expect(
+      harness.send(.frame(Self.reply(ref: "2"))).first
+        == .publishChannelStatus(.room, .subscribed))
+  }
+
+  /// A channel that starts to wait partway through a reconnect wait reports the time left, not
+  /// the whole backoff.
+  @Test
+  func channelThatJoinsAReconnectWaitLateReportsTheTimeLeft() {
+    var options = RealtimeCore.Options.test
+    options.connectsOnSubscribe = false
+    var harness = CoreHarness.connected(options: options)
+    _ = harness.send(.socketClosed(code: 1001, reason: nil))
+    harness.advance(by: .milliseconds(400))
+
+    #expect(
+      harness.send(Self.subscribe(harness.waiter())) == [
+        .publishChannelStatus(
+          .room,
+          .resubscribing(attempt: 1, retryIn: .milliseconds(600), lastError: Self.dropped))
+      ])
+  }
+
+  /// A wake hint that moves the reconnect earlier reports the shorter wait on the channel.
+  @Test
+  func wakeHintThatShortensTheReconnectWaitReportsItOnTheChannel() {
+    var options = RealtimeCore.Options.test
+    options.retryDelay = { _ in .seconds(30) }
+    var harness = CoreHarness.connected(options: options)
+    _ = harness.send(Self.subscribe(harness.waiter()))
+    _ = harness.send(.frame(Self.reply(ref: "1")))
+    _ = harness.send(.socketClosed(code: 1001, reason: nil))
+    harness.advance(by: .seconds(1))
+
+    #expect(
+      harness.send(.wake) == [
+        .schedule(.reconnect, after: .seconds(1)),
+        .publishChannelStatus(
+          .room, .resubscribing(attempt: 1, retryIn: .seconds(1), lastError: Self.dropped)),
+      ])
+  }
+
+  /// A subscribe during a reconnect wait connects at once, so the channel reports only
+  /// `subscribing`, never the wait it cut short.
+  @Test
+  func subscribeDuringAReconnectWaitReportsOnlySubscribing() {
+    var harness = CoreHarness.connected()
+    _ = harness.send(.socketClosed(code: 1001, reason: nil))
+
+    let effects = harness.send(Self.subscribe(harness.waiter()))
+
+    #expect(
+      effects.filter { if case .publishChannelStatus = $0 { true } else { false } } == [
+        .publishChannelStatus(.room, .subscribing(attempt: 1))
+      ])
+    #expect(effects.contains(.openSocket))
+  }
+
+  /// `disconnect()` ends the reconnect wait, so a waiting channel reports `subscribing` again,
+  /// as the docs of `disconnect(code:reason:)` say.
+  @Test
+  func disconnectDuringAnOutageReportsSubscribing() {
+    var harness = Self.subscribed()
+    _ = harness.send(.socketClosed(code: 1001, reason: nil))
+
+    let effects = harness.send(.disconnectRequested(code: nil, reason: nil))
+
+    #expect(effects.contains(.publishChannelStatus(.room, .subscribing(attempt: 1))))
   }
 
   /// The core rejoins on reconnect itself, so `installSocket` must not lead to a second join.
