@@ -266,4 +266,29 @@ struct DatabaseModelTests {
       self.model(Fixture.postgrestTypegen), "public", "user_todos_summary_view")
     #expect(readOnly.columns.contains { !$0.hasDefault })
   }
+
+  @Test
+  func columnOfAnUpdateOnlyViewKeepsItsOwnDefault() throws {
+    let data = Fixture.integration { object in
+      object["views"] = [
+        [
+          "id": 1, "schema": "public", "name": "v", "is_updatable": false,
+          "is_insert_enabled": false, "is_update_enabled": true, "comment": NSNull(),
+        ]
+      ]
+      for key in ["tables", "materializedViews", "foreignTables", "primaryKeys", "functions"] {
+        object[key] = [Any]()
+      }
+      object["columns"] = [
+        [
+          "table_id": 1, "ordinal_position": 1, "name": "c", "format": "int4",
+          "type_schema": "pg_catalog", "default_value": NSNull(), "has_default": false,
+          "identity_generation": NSNull(), "is_generated": false, "is_nullable": false,
+        ]
+      ]
+    }
+    let view = try relation(model(data), "public", "v")
+    #expect(view.kind == .view(isInsertEnabled: false, isUpdateEnabled: true))
+    #expect(view.columns.map(\.hasDefault) == [false])
+  }
 }
