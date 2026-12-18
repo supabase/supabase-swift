@@ -27,7 +27,7 @@ struct DatabaseModelTests {
     let names = try model(Fixture.postgrestTypegen).relations.map(\.name)
     #expect(names == names.sorted())
     #expect(names.first == QualifiedName(schema: "inventory", name: "items"))
-    #expect(names.count == 16 + 5 + 1 + 1)
+    #expect(names.count == 17 + 5 + 1 + 1)
   }
 
   @Test
@@ -136,6 +136,7 @@ struct DatabaseModelTests {
       enumNames == [
         QualifiedName(schema: "inventory", name: "user_status"),
         QualifiedName(schema: "public", name: "meme_status"),
+        QualifiedName(schema: "public", name: "mood"),
         QualifiedName(schema: "public", name: "user_status"),
       ])
     for (id, enumType) in model.enums {
@@ -203,7 +204,7 @@ struct DatabaseModelTests {
         QualifiedName(schema: "inventory", name: "items"),
         QualifiedName(schema: "inventory", name: "users"),
       ])
-    #expect(model.enums.count == 3)
+    #expect(model.enums.count == 4)
   }
 
   @Test(arguments: [Fixture.integration, Fixture.postgrestTypegen])
