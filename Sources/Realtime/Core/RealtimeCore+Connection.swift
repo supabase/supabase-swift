@@ -67,6 +67,9 @@ extension RealtimeCore {
     if case .connecting = previous {
       result += resolveConnectWaiters()
     }
+    if previous.isReconnecting != connection.isReconnecting {
+      result += publishWaitingChannelStatuses()
+    }
     return result
   }
 
@@ -205,7 +208,7 @@ extension RealtimeCore {
     guard retryAt > now.elapsed else { return transitionConnection(.wake) }
     guard retryAt < reconnectDueAt else { return [] }
     self.reconnectDueAt = retryAt
-    return [.schedule(.reconnect, after: retryAt - now.elapsed)]
+    return [.schedule(.reconnect, after: retryAt - now.elapsed)] + publishWaitingChannelStatuses()
   }
 
   /// How long the heartbeat sent on a return to the foreground waits for its reply.
@@ -308,5 +311,12 @@ extension RealtimeCore {
 
     logger.debug("Liveness probe timeout - no reply after returning to the foreground")
     return failSocketOnHeartbeatTimeout() + transitionConnection(.wake)
+  }
+}
+
+extension RealtimeClient.ConnectionState {
+  /// Whether the client waits out a reconnect backoff.
+  fileprivate var isReconnecting: Bool {
+    if case .reconnecting = self { true } else { false }
   }
 }

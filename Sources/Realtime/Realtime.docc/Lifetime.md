@@ -110,8 +110,9 @@ channel joins again.
 ### Rejoins and missed events
 
 When the socket drops, the client connects again and joins every channel again on its own. A
-channel goes back through ``RealtimeChannelStatus/subscribing(attempt:)`` to
-``RealtimeChannelStatus/subscribed``, and ``RealtimeChannel/events()`` yields
+channel reports ``RealtimeChannelStatus/resubscribing(attempt:retryIn:lastError:)`` while the
+client waits to reconnect, then goes back through ``RealtimeChannelStatus/subscribing(attempt:)``
+to ``RealtimeChannelStatus/subscribed``, and ``RealtimeChannel/events()`` yields
 ``RealtimeChannelEvent/resubscribed``. When a join attempt fails, the channel waits in
 ``RealtimeChannelStatus/resubscribing(attempt:retryIn:lastError:)`` before the next one.
 
