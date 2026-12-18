@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.0.0-alpha.6](https://github.com/supabase/supabase-swift/compare/v3.0.0-alpha.5...v3.0.0-alpha.6) (2026-12-18)
+
+
+### Features
+
+* **typegen:** make columns marked [@has](https://github.com/has)Default optional in Draft ([#1981](https://github.com/supabase/supabase-swift/issues/1981)) ([5cc6690](https://github.com/supabase/supabase-swift/commit/5cc6690647e1f7e64714d7e44da4d298ef24cf18))
+
+
+### Bug Fixes
+
+* **auth:** keep the session when a call made with its access token gets user_banned ([#1958](https://github.com/supabase/supabase-swift/issues/1958)) ([9b21d9c](https://github.com/supabase/supabase-swift/commit/9b21d9c7e7b04eef3f8d5c372a73b81aec28b4ed))
+
 ## [3.0.0-alpha.5](https://github.com/supabase/supabase-swift/compare/v3.0.0-alpha.4...v3.0.0-alpha.5) (2026-12-17)
 
 
