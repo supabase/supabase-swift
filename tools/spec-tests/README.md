@@ -8,7 +8,8 @@ section. Every Supabase SDK tests the same scenarios, including Swift. A spec te
 of one of these scenarios. It holds the id of its scenario, so the same string finds the test in 
 every SDK.
 
-One tool does the work: `spec-tests`, from the package `@supabase/spec-test-sync` in supabase/sdk.
+One tool does the work: `spec-tests`, from the npm package `@supabase/sdk-spec-test-sync` of
+supabase/sdk.
 Every SDK runs the same one. It reads the specs, decides which tests are missing, generates their
 stubs, and creates and edits the test files.
 
@@ -21,31 +22,21 @@ and written, this is done using a Reader and Generator:
 - [`spec-tests.config.mjs`](spec-tests.config.mjs): where the test files go, and which
   capability areas have spec tests.
 
-> **Prototype.** The package is not on npm yet. `package.json` links it from a checkout of
-> supabase/sdk next to this repository, on its `feature/test-generator` branch.
+> **Prototype.** The package is a dev version on npm, `0.0.x`, and the specs with tests are on the
+> branch `feature/test-generator` of supabase/sdk until supabase/sdk#422 is merged. Then the specs
+> are on `main`, and the first release of the package is `0.1.0`.
 
 ## Setup
 
-Needs git, bun and npm. Run the commands from the root of this repository.
+Needs git, Node 22.12 or later and npm. Run the command from the root of this repository.
 
 ```bash
-# 1. Check out supabase/sdk next to this repository, as ../sdk, on the branch with the package:
-git clone --branch feature/test-generator https://github.com/supabase/sdk.git ../sdk
-
-# 2. Build the package there, once and after every change there:
-(cd ../sdk/packages/capability-matrix && bun install)
-(cd ../sdk/packages/spec-test-sync && bun install && bun run build)
-
-# 3. Link it into this folder, once:
-npm install --prefix tools/spec-tests
+npm ci --prefix tools/spec-tests
 ```
 
-`npm install` fails until steps 1 and 2 are done.
-
-With a checkout of supabase/sdk that you already have, skip the clone:
-
-- **At `../sdk`:** switch it to the branch with `git -C ../sdk switch feature/test-generator`.
-- **Somewhere else:** link it with `ln -s <absolute path of your checkout> ../sdk`.
+It installs the package from npm, in the version that `package.json` names. The weekly sync runs
+the same version: see `spec-tests-version` in
+[`sync-compliance.yml`](../../.github/workflows/sync-compliance.yml). Change both together.
 
 ## Commands
 
@@ -69,9 +60,13 @@ The sync needs Node, and no Swift toolchain. For each capability that `sdk-compl
   - It replaces the link of a test whose scenario was retired with a line that starts with
     `// spec-test-retired:`. Delete each such test.
 
-The specs come from the checkout at `../sdk`, as it is checked out. The script prints the commit it
-read. The link above each new stub names that commit, so push the commit before you share the test
-file, or the links lead nowhere.
+The specs come from supabase/sdk on GitHub. The script reads the branch `feature/test-generator`,
+and `--specs <reference>` names another branch, a tag or a commit by all 40 characters. It prints
+the commit it read, and the link above each new stub names that commit.
+
+`--specs` also takes the folder of a checkout of supabase/sdk, such as `../sdk`, and reads it as
+it is checked out. Push the commit there before you share the test file, or the links lead
+nowhere.
 
 The check fails on what is broken in the files: an id the spec does not know, an id twice, a test
 without its link, a pending test without an issue. A file that is only behind the spec is reported
@@ -86,6 +81,10 @@ every Monday, after it adds new capability ids to `sdk-compliance.yaml`. When ei
 file, it opens one pull request with both. The description holds the output of the sync.
 
 - The specs are those of the supabase/sdk commit on the `uses:` line of the workflow.
+- The sync is the version of the package that `spec-tests-version` names, from npm. Before it
+  runs, the action in
+  [`.github/actions/spec-tests-setup`](../../.github/actions/spec-tests-setup/action.yml) installs
+  this folder with `npm ci`, because the config and the generator import the package.
 - The run syncs the files of `main` and opens its pull request against `main`.
 - Every run replaces the branch of that pull request. Write the bodies in later pull requests.
 

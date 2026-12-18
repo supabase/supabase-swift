@@ -1,4 +1,4 @@
-import { SpecTestGenerator } from "@supabase/spec-test-sync";
+import { SpecTestGenerator } from "@supabase/sdk-spec-test-sync";
 
 // The generator of supabase-swift: what a spec test file and a stub look like in Swift. It only
 // returns text. The sync of supabase/sdk decides what is missing and writes the files.

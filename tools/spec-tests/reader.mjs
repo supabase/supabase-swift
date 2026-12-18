@@ -79,7 +79,7 @@ function stateOf(attribute, suiteIsMuted) {
  * The spec tests in the text of a Swift test file.
  *
  * @param {string} text
- * @returns {import("@supabase/spec-test-sync").FoundTest[]}
+ * @returns {import("@supabase/sdk-spec-test-sync").FoundTest[]}
  */
 export function readSpecTests(text) {
   const suiteIsMuted = attributes(text, "@Suite").some((suite) =>

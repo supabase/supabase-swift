@@ -1,0 +1,14 @@
+name: Spec tests setup
+description: >-
+  Installs what the config of the spec test sync imports: the Node project in tools/spec-tests.
+  The shared workflow of supabase/sdk uses this action before it runs the sync, see
+  sync-compliance.yml.
+
+runs:
+  using: composite
+  steps:
+    # The config and the generator import @supabase/sdk-spec-test-sync by name. The folder it is
+    # installed into is ignored by git, so the pull request of the sync does not hold it.
+    - name: Install the spec test project
+      shell: bash
+      run: npm ci --prefix tools/spec-tests --no-audit --no-fund

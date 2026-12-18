@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: spec-tests.sh [--check [--json] [--baseline <file>]]
+# Usage: spec-tests.sh [--check [--json] [--baseline <file>]] [--specs <reference>]
 #
 # Creates and updates the spec tests in Tests/IntegrationTests/Spec: the tests of the scenarios in
 # the capability specs of supabase/sdk, which every SDK implements.
@@ -15,25 +15,38 @@
 # the spec is reported. --json prints one row per test. --baseline <file> names the --json output
 # of a check of the base branch: what that does not have fails too.
 #
-# The sync and the check live in supabase/sdk and are shared by every SDK. What a test file and a
-# stub look like in Swift is this repository's own generator, in tools/spec-tests. See
-# tools/spec-tests/README.md.
+# --specs names the specs to read: a branch, a tag or a commit of supabase/sdk, which is fetched
+# from GitHub, or the folder of a checkout of it. Without it, the script reads the branch below.
+#
+# The sync and the check are the npm package @supabase/sdk-spec-test-sync of supabase/sdk, which
+# every SDK shares. What a test file and a stub look like in Swift is this repository's own
+# generator, in tools/spec-tests. See tools/spec-tests/README.md.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 TOOLS="$ROOT/tools/spec-tests"
 
+# TODO: `main`, once supabase/sdk#422 is merged. Until then only this branch has the tests.
+DEFAULT_SPECS=feature/test-generator
+
 COMMAND=sync
 if [ "${1:-}" = "--check" ]; then
   COMMAND=check
   shift
-elif [ $# -ne 0 ]; then
-  echo "usage: $0 [--check [--json] [--baseline <file>]]" >&2
-  exit 2
+fi
+
+HAS_SPECS=false
+for ARGUMENT in "$@"; do
+  case "$ARGUMENT" in
+    --specs | --specs=*) HAS_SPECS=true ;;
+  esac
+done
+if [ "$HAS_SPECS" = false ]; then
+  set -- --specs "$DEFAULT_SPECS" "$@"
 fi
 
 if [ ! -x "$TOOLS/node_modules/.bin/spec-tests" ]; then
-  echo "tools/spec-tests is not set up. Follow \"Setup\" in tools/spec-tests/README.md, then retry." >&2
+  echo "tools/spec-tests is not set up. Run \"npm ci --prefix tools/spec-tests\", then retry." >&2
   exit 1
 fi
 

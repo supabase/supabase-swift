@@ -1,4 +1,4 @@
-import { defineConfig } from "@supabase/spec-test-sync";
+import { defineConfig } from "@supabase/sdk-spec-test-sync";
 import { SwiftGenerator } from "./generator.mjs";
 import { readSpecTests } from "./reader.mjs";
 
