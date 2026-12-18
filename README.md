@@ -231,7 +231,23 @@ for try await chunk in response.body {
 supabase gen types --lang swift --local > Sources/App/Database.swift
 ```
 
-It runs the `supabase-typegen` executable from this repository. By default, Supabase CLI versions
+The generated file imports `PostgrestMacros`, which the `Supabase` product does not include. Add
+both products to the target that compiles it:
+
+<!-- snippet: no-compile -->
+```swift
+.target(
+    name: "App",
+    dependencies: [
+        .product(name: "Supabase", package: "supabase-swift"),
+        .product(name: "PostgrestMacros", package: "supabase-swift"),
+    ]
+)
+```
+
+In Xcode, add the `PostgrestMacros` library to the app target with the `Supabase` library.
+
+`supabase gen types --lang swift` runs the `supabase-typegen` executable from this repository. By default, Supabase CLI versions
 that bundle `@supabase/typegen` 0.7.0 or later download the prebuilt `supabase-typegen` of the
 supabase-swift version that your `Package.resolved` pins, check it, cache it and run it. This needs
 no Swift toolchain. Prebuilt binaries exist for macOS (arm64 and x86_64) and Linux x86_64 with
