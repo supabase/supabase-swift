@@ -27,7 +27,9 @@ SDK_COMMIT="$(git -C "$SDK_DIR" rev-parse HEAD)"
 (cd "$PACKAGE" && bun install --frozen-lockfile >/dev/null)
 
 CONTAINERS=()
-trap 'if ((${#CONTAINERS[@]})); then docker rm -f "${CONTAINERS[@]}" >/dev/null; fi' EXIT
+# Fixtures go to STAGE first, and reach FIXTURES only after the last SDK check passes.
+STAGE="$(mktemp -d)"
+trap 'rm -rf "$STAGE"; if ((${#CONTAINERS[@]})); then docker rm -f "${CONTAINERS[@]}" >/dev/null; fi' EXIT
 
 introspect() {
   local image="$1" out="$2"
@@ -55,7 +57,7 @@ introspect() {
   local port
   port="$(docker port "$id" 5432/tcp | head -n1 | sed 's/.*://')"
   bun "$ROOT/scripts/refresh-typegen-fixtures.ts" "$SDK_DIR" \
-    "postgres://postgres:postgres@127.0.0.1:$port/postgres" "$FIXTURES/$out"
+    "postgres://postgres:postgres@127.0.0.1:$port/postgres" "$STAGE/$out"
 }
 
 mkdir -p "$FIXTURES"
@@ -71,11 +73,13 @@ if [[ "$(git -C "$SDK_DIR" rev-parse HEAD)" != "$SDK_COMMIT" ]]; then
   exit 1
 fi
 
-cat >"$FIXTURES/provenance.json" <<EOF
+cat >"$STAGE/provenance.json" <<EOF
 {
   "postgrestTypegenVersion": "$(cd "$PACKAGE" && bun -e 'console.log(require("./package.json").version)')",
   "sdkCommit": "$SDK_COMMIT",
   "generatorMetadataVersion": $(cd "$PACKAGE" && bun -e 'console.log((await import("./src/types.ts")).GENERATOR_METADATA_VERSION)')
 }
 EOF
+mv "$STAGE/generator_metadata.json" "$STAGE/postgrest_typegen_metadata.json" \
+  "$STAGE/provenance.json" "$FIXTURES/"
 echo "Wrote $FIXTURES"
