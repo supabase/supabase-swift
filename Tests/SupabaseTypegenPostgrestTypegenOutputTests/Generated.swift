@@ -21,6 +21,11 @@ public enum MemeStatus: String, Codable, Hashable, Sendable, PostgrestFilterValu
   case retired
 }
 
+public enum Mood: String, Codable, Hashable, Sendable, PostgrestFilterValue {
+  case happy
+  case sad
+}
+
 public enum UserStatus: String, Codable, Hashable, Sendable, PostgrestFilterValue {
   case active = "ACTIVE"
   case inactive = "INACTIVE"
@@ -42,13 +47,24 @@ public struct InventoryUsers: Hashable {
 
 @Table("a_view")
 public struct AView: Hashable {
-  public var id: Int?
+  @Default public var id: Int
 }
 
 @Table("category")
 public struct Category: Hashable {
   @PrimaryKey @Default public var id: Int
   public var name: String
+}
+
+@Table("domain_columns")
+public struct DomainColumns: Hashable {
+  @PrimaryKey @Default public var id: Int
+  public var email: String?
+  public var emails: [String]?
+  public var mood: Mood?
+  public var moods: [Mood]?
+  public var stockStatus: InventoryUserStatus?
+  public var stockStatuses: [InventoryUserStatus]?
 }
 
 @Table("empty")
@@ -181,9 +197,9 @@ nonisolated extension Todos.Columns {
 
 @Table("todos_matview", readOnly: true)
 public struct TodosMatview: Hashable {
-  public var id: Int?
+  public var id: Int
   public var details: String?
-  @Column("user-id") public var userID: Int?
+  @Column("user-id") public var userID: Int
 }
 
 nonisolated extension TodosMatview.Columns {
@@ -197,9 +213,9 @@ nonisolated extension TodosMatview.Columns {
 
 @Table("todos_view")
 public struct TodosView: Hashable {
-  public var id: Int?
-  public var details: String?
-  @Column("user-id") public var userID: Int?
+  @Default public var id: Int
+  @Default public var details: String?
+  @Default @Column("user-id") public var userID: Int
 }
 
 nonisolated extension TodosView.Columns {
@@ -219,10 +235,10 @@ public struct UserDetails: Hashable {
 
 @Table("user_todos_summary_view", readOnly: true)
 public struct UserTodosSummaryView: Hashable {
-  public var userID: Int?
+  public var userID: Int
   public var userName: String?
   public var userStatus: UserStatus?
-  public var todoCount: Int?
+  public var todoCount: Int
   public var todoDetails: [String]?
 }
 
@@ -278,11 +294,11 @@ nonisolated extension UsersAudit.Columns {
 
 @Table("users_view")
 public struct UsersView: Hashable {
-  public var id: Int?
-  public var name: String?
-  public var status: UserStatus?
-  public var decimal: Decimal?
-  public var userUuid: UUID?
+  @Default public var id: Int
+  @Default public var name: String?
+  @Default public var status: UserStatus?
+  @Default public var decimal: Decimal?
+  @Default public var userUuid: UUID?
 }
 
 nonisolated extension UsersView.Columns {
@@ -297,10 +313,16 @@ nonisolated extension UsersView.Columns {
 
 @Table("users_view_with_multiple_refs_to_users", readOnly: true)
 public struct UsersViewWithMultipleRefsToUsers: Hashable {
-  public var initialID: Int?
+  public var initialID: Int
   public var initialName: String?
-  public var secondID: Int?
+  public var secondID: Int
   public var secondName: String?
+}
+
+@Table("domain_columns_emails", readOnly: true)
+public struct DomainColumnsEmailsRow: Hashable {
+  public var email: String?
+  public var emails: [String]?
 }
 
 @Table("function_returning_table", readOnly: true)
@@ -320,6 +342,18 @@ public struct AddIntervalToDurationFunction {
   public typealias Result = _PostgresInterval?
   public var additionalInterval: _PostgresInterval
   public var baseDuration: _PostgresInterval
+}
+
+@Function("domain_columns_emails")
+public struct DomainColumnsEmailsFunction {
+  public typealias Result = [DomainColumnsEmailsRow]
+}
+
+@Function("email_list_ints")
+public struct EmailListIntsFunction {
+  public typealias Result = [Int]?
+  public var emails: [String]
+  public var ints: [_PostgresUnmapped]
 }
 
 @Function("function_returning_row")
@@ -368,6 +402,24 @@ public struct GetUserIdsFunction {
 @Function("get_user_summary")
 public struct GetUserSummaryFunction {
   public typealias Result = [_PostgresUnmapped?]
+}
+
+@Function("happiest_moods")
+public struct HappiestMoodsFunction {
+  public typealias Result = [Mood]?
+  public var moods: [Mood]
+}
+
+@Function("normalize_email")
+public struct NormalizeEmailFunction {
+  public typealias Result = String?
+  public var email: String
+}
+
+@Function("normalize_emails")
+public struct NormalizeEmailsFunction {
+  public typealias Result = [String]?
+  public var emails: [String]
 }
 
 @Function("polymorphic_function_with_no_params_or_unnamed")
@@ -451,10 +503,22 @@ public struct SearchTodosByDetailsFunction {
   public var searchDetails: String
 }
 
+@Function("stock_statuses")
+public struct StockStatusesFunction {
+  public typealias Result = [InventoryUserStatus]?
+  public var statuses: [InventoryUserStatus]
+}
+
 @Function("test_unnamed_row_setof")
 public struct TestUnnamedRowSetofFunction {
   public typealias Result = [Todos]
   public var userID: Int
+}
+
+@Function("work_email_domain")
+public struct WorkEmailDomainFunction {
+  public typealias Result = String?
+  public var email: String
 }
 
 extension _PostgrestFunctions {
@@ -464,6 +528,16 @@ extension _PostgrestFunctions {
     try call(
       AddIntervalToDurationFunction(
         additionalInterval: additionalInterval, baseDuration: baseDuration))
+  }
+
+  public func domainColumnsEmails() throws -> _PostgrestFunctionQuery<[DomainColumnsEmailsRow]> {
+    try call(DomainColumnsEmailsFunction())
+  }
+
+  public func emailListInts(emails: [String], ints: [_PostgresUnmapped]) throws
+    -> _PostgrestFunctionQuery<[Int]?>
+  {
+    try call(EmailListIntsFunction(emails: emails, ints: ints))
   }
 
   public func functionReturningRow() throws -> _PostgrestFunctionQuery<Users?> {
@@ -506,6 +580,18 @@ extension _PostgrestFunctions {
 
   public func getUserSummary() throws -> _PostgrestFunctionQuery<[_PostgresUnmapped?]> {
     try call(GetUserSummaryFunction())
+  }
+
+  public func happiestMoods(moods: [Mood]) throws -> _PostgrestFunctionQuery<[Mood]?> {
+    try call(HappiestMoodsFunction(moods: moods))
+  }
+
+  public func normalizeEmail(email: String) throws -> _PostgrestFunctionQuery<String?> {
+    try call(NormalizeEmailFunction(email: email))
+  }
+
+  public func normalizeEmails(emails: [String]) throws -> _PostgrestFunctionQuery<[String]?> {
+    try call(NormalizeEmailsFunction(emails: emails))
   }
 
   public func polymorphicFunctionWithNoParamsOrUnnamed() throws -> _PostgrestFunctionQuery<Int?> {
@@ -573,7 +659,17 @@ extension _PostgrestFunctions {
     try call(SearchTodosByDetailsFunction(searchDetails: searchDetails))
   }
 
+  public func stockStatuses(statuses: [InventoryUserStatus]) throws -> _PostgrestFunctionQuery<
+    [InventoryUserStatus]?
+  > {
+    try call(StockStatusesFunction(statuses: statuses))
+  }
+
   public func testUnnamedRowSetof(userID: Int) throws -> _PostgrestFunctionQuery<[Todos]> {
     try call(TestUnnamedRowSetofFunction(userID: userID))
+  }
+
+  public func workEmailDomain(email: String) throws -> _PostgrestFunctionQuery<String?> {
+    try call(WorkEmailDomainFunction(email: email))
   }
 }

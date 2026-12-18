@@ -81,9 +81,9 @@ public struct Messages: Hashable {
 
 @Table("note_summaries")
 public struct NoteSummaries: Hashable {
-  public var id: Int?
-  public var body: String?
-  public var bodyLength: Int?
+  @Default public var id: Int
+  @Default public var body: String
+  @Default public var bodyLength: Int?
 }
 
 @Table("notes")
@@ -148,10 +148,18 @@ public struct Todos: Hashable {
   @Default public var createdAt: Date?
 }
 
+@Table("trigger_filled")
+public struct TriggerFilled: Hashable {
+  @PrimaryKey @Generated public var id: Int
+  public var amount: Int
+  @Default public var rate: Int
+  @Default public var contribution: Int
+}
+
 @Table("updatable_view")
 public struct UpdatableView: Hashable {
-  public var username: String?
-  public var nonUpdatableColumn: Int?
+  @Default public var username: String?
+  @Default public var nonUpdatableColumn: Int
 }
 
 @Table("users")
