@@ -57,8 +57,9 @@ PLATFORM=IOS XCODEBUILD_ARGUMENT=test ./scripts/xcodebuild.sh
 # Run integration tests (requires Supabase instance)
 ./scripts/test-integration.sh
 
-# Check that Tests/CompileFailures fixtures fail to compile, with the expected error
-./scripts/check-compile-failures.sh
+# Check that code which must not compile gives the expected diagnostics (macOS and Linux).
+# To re-record one, delete its `diagnostics:` closure and run the test again.
+./scripts/swift-test.sh --filter CompilationTests
 
 # Generate code coverage
 DERIVED_DATA_PATH=~/.derivedData/Debug ./scripts/generate-coverage.sh
@@ -257,6 +258,10 @@ supabase start --runtime native
   env -u SUPABASE_EXPERIMENTAL_STACK supabase stop
   ```
 - Linux has no native stack. There, run plain `supabase start`, which uses Docker.
+- CI installs the CLI's `beta` release channel, so CLI regressions show up before they reach a
+  stable release. To match CI, install it with `brew install supabase/tap/supabase-beta`. Both
+  formulas install the same `supabase` binary, so run `brew unlink supabase` first if you have
+  the stable CLI, and `brew unlink supabase-beta && brew link supabase` to switch back.
 
 ### Running several local projects (worktrees, agents)
 

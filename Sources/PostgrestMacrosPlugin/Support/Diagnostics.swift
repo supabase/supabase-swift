@@ -180,7 +180,7 @@ extension DeclGroupSyntax {
   /// Reports a marker attribute whose placement cannot mean what it says.
   ///
   /// Marker attributes sit on the declaration, so every binding of `@Default var a, b: Bool`
-  /// carries them, and `@PrimaryKey var a: Int, b: Int` is a compound key. Two placements have no
+  /// carries them, and `@PrimaryKey var a: Int, b: Int` is a compound key. Three placements have no
   /// such reading:
   ///
   /// - `@Column("a") var x: Int, y: Int` names one column for two properties. Left alone, both
@@ -188,6 +188,8 @@ extension DeclGroupSyntax {
   ///   author never wrote.
   /// - `@PrimaryKey var id: Int?` marks a nullable property as the key, which Postgres never
   ///   allows. Left alone it expands without complaint and nothing downstream notices.
+  /// - `@Default @Generated var id: Int` says that an insert can leave the column out and that an
+  ///   insert can never write it. Left alone, `@Generated` wins and `@Default` does nothing.
   ///
   /// Returns `true` if anything was reported.
   func postgrestDiagnoseMarkerPlacement(in context: some MacroExpansionContext) -> Bool {
@@ -209,6 +211,17 @@ extension DeclGroupSyntax {
           properties — split it into one declaration per property
           """,
           at: column
+        )
+        reported = true
+      }
+
+      if let defaultMarker = attribute("Default"), attribute("Generated") != nil {
+        context.error(
+          """
+          @Default cannot be combined with @Generated — a generated column is never written, \
+          so remove @Default
+          """,
+          at: defaultMarker
         )
         reported = true
       }

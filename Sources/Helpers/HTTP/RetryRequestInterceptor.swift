@@ -82,40 +82,49 @@ package struct RetryRequestInterceptor: ClientMiddleware {
         result = .failure(error)
       }
 
-      guard attempt < policy.maxAttempts, shouldRetry(request, result: result) else {
+      guard attempt < policy.maxAttempts,
+        let delay = retryDelay(request, result: result, retry: attempt)
+      else {
         // A task cancelled while the attempt ran gets no result, whatever the attempt returned.
         try Task.checkCancellation()
         return try result.get()
       }
 
-      if let responseBody = result.value?.1 {
-        _ = try? await Data(collecting: responseBody, truncatingAt: HTTPClient.maxErrorBodyBytes)
-      }
-
-      let retryAfter = result.value?.0.headerFields[.retryAfter]
-      try await clock.sleep(for: policy.delay(retry: attempt, retryAfter: retryAfter))
+      try await clock.sleep(
+        for: delay,
+        drainingFirst: {
+          if let responseBody = result.value?.1 {
+            _ = try? await Data(
+              collecting: responseBody, truncatingAt: HTTPClient.maxErrorBodyBytes)
+          }
+        })
       attempt += 1
     }
   }
 
-  private func shouldRetry(
+  /// The wait before the `retry`-th retry, or `nil` when `result` is the request's outcome.
+  private func retryDelay(
     _ request: HTTPTypes.HTTPRequest,
-    result: Result<(HTTPTypes.HTTPResponse, HTTPBody?), any Error>
-  ) -> Bool {
+    result: Result<(HTTPTypes.HTTPResponse, HTTPBody?), any Error>,
+    retry: Int
+  ) -> Duration? {
     if RequestRetry.connectionFailuresOnly {
-      guard case .failure(let error as URLError) = result else { return false }
-      return Self.connectionFailureURLErrorCodes.contains(error.code)
+      guard case .failure(let error as URLError) = result,
+        Self.connectionFailureURLErrorCodes.contains(error.code)
+      else { return nil }
+      return policy.backoffDelay(retry: retry)
     }
 
-    guard policy.retryableMethods.contains(request.method) else { return false }
+    guard policy.retryableMethods.contains(request.method) else { return nil }
 
     switch result {
     case .success(let (head, _)):
-      return policy.retries(head)
+      return policy.delay(retry: retry, after: head)
     case .failure(let error as URLError):
-      return Self.retryableURLErrorCodes.contains(error.code)
+      guard Self.retryableURLErrorCodes.contains(error.code) else { return nil }
+      return policy.backoffDelay(retry: retry)
     case .failure:
-      return false
+      return nil
     }
   }
 }
@@ -127,4 +136,14 @@ package struct RetryRequestInterceptor: ClientMiddleware {
 /// Replaying a non-idempotent request is safe only when the server never saw the first one.
 package enum RequestRetry {
   @TaskLocal package static var connectionFailuresOnly = false
+}
+
+extension Clock where Duration == Swift.Duration {
+  /// Waits `delay` counted from now, running `drain` inside the wait. A slow drain of a discarded
+  /// response body then does not push the retry past the time a `Retry-After` named.
+  fileprivate func sleep(for delay: Duration, drainingFirst drain: () async -> Void) async throws {
+    let deadline = now.advanced(by: delay)
+    await drain()
+    try await sleep(until: deadline, tolerance: nil)
+  }
 }

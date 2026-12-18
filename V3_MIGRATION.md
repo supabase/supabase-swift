@@ -13,7 +13,7 @@ that apply to every module and to `SupabaseClient`; each module has its own file
 
    <!-- x-release-please-start-version -->
    ```swift
-   .package(url: "https://github.com/supabase/supabase-swift", from: "3.0.0-alpha.4")
+   .package(url: "https://github.com/supabase/supabase-swift", from: "3.0.0-alpha.5")
    ```
    <!-- x-release-please-end -->
 
@@ -396,6 +396,15 @@ called from the main actor stays on the main actor. Move heavy decoding off it w
 ```
 
 `@concurrent` needs a nonisolated `Decodable` conformance on `Todo`.
+
+Your app target does not need `NonisolatedNonsendingByDefault` for this. Without it, a
+`nonisolated async` function of yours still leaves the main actor, and a `nonisolated` SDK
+method runs on the same executor as that function. For example, an `async` method of a
+`nonisolated` repository struct already runs its PostgREST calls off the main actor. You need
+`@concurrent` only for SDK calls that run on the main actor: calls made directly from
+`@MainActor` code, or from a function that runs on its caller's executor, either because the
+setting is on or because you marked it `nonisolated(nonsending)`. SDK types that are isolated to
+an actor, such as the `@MainActor` `LiveQuery`, run on that actor wherever you call them.
 
 ## SupabaseClient
 

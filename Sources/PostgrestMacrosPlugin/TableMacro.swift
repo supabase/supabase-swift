@@ -191,7 +191,9 @@ public struct TableMacro: ExtensionMacro {
   /// have to spell out `nil` for every column it leaves alone.
   ///
   /// A `Date` field is stored as `_PostgresDateWrite` and taken as `any _PostgresDateWritable`, so
-  /// the init accepts a `Date` or `.serverTime`.
+  /// the init accepts a `Date` or `.serverTime`. A `_PostgresDate` field is stored as
+  /// `_PostgresDayWrite` and taken as `any _PostgresDayWritable`, so it accepts a day or
+  /// `.serverTime`, but not a `Date`.
   static func writeShape(
     named name: String,
     access: String,
@@ -234,16 +236,24 @@ public struct TableMacro: ExtensionMacro {
     init(property: StoredProperty, type: String) {
       self.property = property
       isOptional = postgrestIsOptionalType(type)
-      guard property.unwrappedType == "Date" || property.unwrappedType == "Foundation.Date" else {
+      let (write, writable, member): (String, String, String)
+      switch property.unwrappedType {
+      case "Date", "Foundation.Date":
+        (write, writable, member) =
+          ("_PostgresDateWrite", "_PostgresDateWritable", "_postgresDateWrite")
+      case "_PostgresDate", "PostgREST._PostgresDate", "Supabase._PostgresDate":
+        (write, writable, member) =
+          ("_PostgresDayWrite", "_PostgresDayWritable", "_postgresDayWrite")
+      default:
         storedType = type
         parameterType = type
         assignedValue = property.name
         return
       }
       let optional = isOptional ? "?" : ""
-      storedType = "_PostgresDateWrite\(optional)"
-      parameterType = isOptional ? "(any _PostgresDateWritable)?" : "any _PostgresDateWritable"
-      assignedValue = "\(property.name)\(optional)._postgresDateWrite"
+      storedType = "\(write)\(optional)"
+      parameterType = isOptional ? "(any \(writable))?" : "any \(writable)"
+      assignedValue = "\(property.name)\(optional).\(member)"
     }
   }
 }

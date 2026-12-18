@@ -119,12 +119,30 @@ jobs:
           sha256sum supabase-typegen-macos-universal.tar.gz supabase-typegen-linux-x86_64.tar.gz > SHA256SUMS
           cat SHA256SUMS
       - name: Attest build provenance
+        id: attest
         if: inputs.tag
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |
             supabase-typegen-macos-universal.tar.gz
             supabase-typegen-linux-x86_64.tar.gz
+      # One bundle covers both archives. A copy per archive lets the driver fetch it from the
+      # release download URL by name, without the attestations API and its anonymous rate limit.
+      # The check uses the exact signer identity the driver pins, so a bundle the driver would
+      # reject is never published.
+      - name: Bundle the attestation for each archive
+        if: inputs.tag
+        env:
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for archive in supabase-typegen-macos-universal.tar.gz supabase-typegen-linux-x86_64.tar.gz; do
+            cp "$BUNDLE" "$archive.sigstore.json"
+            gh attestation verify "$archive" --repo "$GITHUB_REPOSITORY" \
+              --bundle "$archive.sigstore.json" \
+              --cert-identity "https://github.com/$GITHUB_REPOSITORY/.github/workflows/typegen-binaries.yml@refs/heads/main" \
+              --cert-oidc-issuer https://token.actions.githubusercontent.com
+          done
       # Assets go only to a draft, so a published binary is never replaced, even with immutable
       # releases off. On a draft, --clobber lets a rerun replace the assets of an upload that
       # stopped halfway.
@@ -140,7 +158,9 @@ jobs:
             exit 1
           fi
           gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber \
-            supabase-typegen-macos-universal.tar.gz supabase-typegen-linux-x86_64.tar.gz SHA256SUMS
+            supabase-typegen-macos-universal.tar.gz supabase-typegen-linux-x86_64.tar.gz SHA256SUMS \
+            supabase-typegen-macos-universal.tar.gz.sigstore.json \
+            supabase-typegen-linux-x86_64.tar.gz.sigstore.json
       # Last step: once published, the release is immutable and its assets cannot change. If an
       # earlier step fails, the release stays a draft, and a rerun attaches and publishes it.
       - name: Publish the release

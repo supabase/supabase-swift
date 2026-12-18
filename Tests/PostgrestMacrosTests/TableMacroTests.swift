@@ -904,6 +904,71 @@ struct TableMacroTests {
   }
 
   @Test
+  func aDayFieldOfADraftTakesADayOrServerTime() {
+    assertMacro {
+      """
+      @Table("tasks")
+      struct Task {
+        var dueOn: _PostgresDate
+        var doneOn: PostgREST._PostgresDate?
+        var skipOn: Supabase._PostgresDate?
+      }
+      """
+    } expansion: {
+      """
+      struct Task {
+        var dueOn: _PostgresDate
+        var doneOn: PostgREST._PostgresDate?
+        var skipOn: Supabase._PostgresDate?
+      }
+
+      nonisolated extension Task {
+        static let relationName = "tasks"
+
+        typealias Schema = PostgREST._PublicSchema
+
+        static let selectString = "*"
+
+        nonisolated struct Columns: Sendable {
+          let dueOn = _PostgrestColumn<Task, _PostgresDate>("due_on")
+          let doneOn = _PostgrestNullableColumn<Task, PostgREST._PostgresDate>("done_on")
+          let skipOn = _PostgrestNullableColumn<Task, Supabase._PostgresDate>("skip_on")
+
+          init() {
+          }
+        }
+
+        static let columns = Columns()
+
+        nonisolated enum CodingKeys: String, CodingKey {
+          case dueOn = "due_on"
+          case doneOn = "done_on"
+          case skipOn = "skip_on"
+        }
+
+        nonisolated struct Draft: Encodable, Sendable {
+          var dueOn: _PostgresDayWrite
+          var doneOn: _PostgresDayWrite?
+          var skipOn: _PostgresDayWrite?
+
+          nonisolated enum CodingKeys: String, CodingKey {
+            case dueOn = "due_on"
+            case doneOn = "done_on"
+            case skipOn = "skip_on"
+          }
+
+          init(dueOn: any _PostgresDayWritable, doneOn: (any _PostgresDayWritable)? = nil, skipOn: (any _PostgresDayWritable)? = nil) {
+            self.dueOn = dueOn._postgresDayWrite
+            self.doneOn = doneOn?._postgresDayWrite
+            self.skipOn = skipOn?._postgresDayWrite
+          }
+        }
+      }
+      """
+    }
+  }
+
+  @Test
   func expandsAColumnsNamespace() {
     assertMacro {
       """
