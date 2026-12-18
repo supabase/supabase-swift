@@ -23,19 +23,52 @@ struct RetryPolicyTests {
     #expect(policy.maxDelay == .seconds(20))
     #expect(
       policy.retryableStatuses == [408, 429, 500, 502, 503, 504, 520, 521, 522, 523, 524, 530])
-    #expect(policy.retryableMethods == [.get, .head, .options])
+    #expect(policy.retryableMethods == [.get, .head])
+  }
+
+  func response(
+    _ status: HTTPTypes.HTTPResponse.Status, retryAfter: String? = nil
+  ) -> HTTPTypes.HTTPResponse {
+    var fields = HTTPFields()
+    fields[.retryAfter] = retryAfter
+    return HTTPTypes.HTTPResponse(status: status, headerFields: fields)
+  }
+
+  static let unusableRetryAfters: [String?] = [
+    nil, "0", "soon", "-5", "Wed, 21 Oct 2015 07:27:00 GMT",
+  ]
+
+  @Test(arguments: unusableRetryAfters)
+  func rateLimitWithoutAUsableRetryAfterIsNotRetried(retryAfter: String?) {
+    #expect(
+      RetryPolicy.default.delay(
+        retry: 1, after: response(.tooManyRequests, retryAfter: retryAfter), now: now)
+        == nil)
   }
 
   @Test
-  func rateLimitIsRetryableOnlyWithRetryAfter() {
-    let policy = RetryPolicy.default
-
-    #expect(!policy.retries(HTTPTypes.HTTPResponse(status: .tooManyRequests)))
+  func rateLimitWithAUsableRetryAfterWaitsThatLong() {
     #expect(
-      policy.retries(
-        HTTPTypes.HTTPResponse(status: .tooManyRequests, headerFields: [.retryAfter: "5"])))
-    #expect(policy.retries(HTTPTypes.HTTPResponse(status: .serviceUnavailable)))
-    #expect(!policy.retries(HTTPTypes.HTTPResponse(status: .notFound)))
+      RetryPolicy.default.delay(
+        retry: 1, after: response(.tooManyRequests, retryAfter: "5"), now: now)
+        == .seconds(5))
+  }
+
+  @Test(arguments: [nil, "5"])
+  func nonRetryableStatusHasNoDelay(retryAfter: String?) {
+    #expect(
+      RetryPolicy.default.delay(
+        retry: 1, after: response(.notFound, retryAfter: retryAfter), now: now)
+        == nil)
+  }
+
+  @Test(arguments: unusableRetryAfters)
+  func unusableRetryAfterFallsBackToBackoff(retryAfter: String?) {
+    let policy = RetryPolicy(baseDelay: .seconds(1), maxDelay: .seconds(20))
+    #expect(
+      policy.delay(
+        retry: 1, after: response(.serviceUnavailable, retryAfter: retryAfter), now: now,
+        random: { $0.upperBound }) == .seconds(1))
   }
 
   @Test
@@ -78,11 +111,8 @@ struct RetryPolicyTests {
   }
 
   @Test
-  func retryAfterZeroDeltaSecondsIsAnImmediateRetry() {
-    #expect(RetryPolicy.retryAfterDelay("0", now: now) == .zero)
-
-    let policy = RetryPolicy(baseDelay: .seconds(1), maxDelay: .seconds(20))
-    #expect(policy.delay(retry: 1, retryAfter: "0", now: now) == .zero)
+  func retryAfterZeroIsNotUsable() {
+    #expect(RetryPolicy.retryAfterDelay("0", now: now) == nil)
   }
 
   @Test
@@ -92,35 +122,47 @@ struct RetryPolicyTests {
   }
 
   @Test
-  func retryAfterHTTPDateNotInTheFutureFallsBackToBackoff() {
-    let past = "Wed, 21 Oct 2015 07:27:00 GMT"
-    let exactlyNow = "Wed, 21 Oct 2015 07:28:00 GMT"
-    #expect(RetryPolicy.retryAfterDelay(past, now: now) == nil)
-    #expect(RetryPolicy.retryAfterDelay(exactlyNow, now: now) == nil)
-
-    let policy = RetryPolicy(baseDelay: .seconds(1), maxDelay: .seconds(20))
-    let backoff = Duration.zero...(.seconds(1))
-    #expect(backoff.contains(policy.delay(retry: 1, retryAfter: past, now: now)))
+  func retryAfterHTTPDateNotInTheFutureIsNotUsable() {
+    #expect(RetryPolicy.retryAfterDelay("Wed, 21 Oct 2015 07:27:00 GMT", now: now) == nil)
+    #expect(RetryPolicy.retryAfterDelay("Wed, 21 Oct 2015 07:28:00 GMT", now: now) == nil)
   }
 
   @Test
   func retryAfterGarbageIsIgnored() {
     #expect(RetryPolicy.retryAfterDelay("soon", now: now) == nil)
     #expect(RetryPolicy.retryAfterDelay("-5", now: now) == nil)
+    #expect(RetryPolicy.retryAfterDelay("+5", now: now) == nil)
+  }
+
+  @Test
+  func retryAfterTooLargeForIntIsOverAnyMaxDelay() {
+    let huge = "99999999999999999999"
+    #expect(RetryPolicy.retryAfterDelay(huge, now: now) == .seconds(Int.max))
+    #expect(
+      RetryPolicy.default.delay(
+        retry: 1, after: response(.serviceUnavailable, retryAfter: huge), now: now)
+        == nil)
   }
 
   @Test
   func retryAfterIsHonouredUpToMaxDelay() {
     let policy = RetryPolicy(baseDelay: .seconds(1), maxDelay: .seconds(20))
-    #expect(policy.delay(retry: 1, retryAfter: "7", now: now) == .seconds(7))
-    #expect(policy.delay(retry: 1, retryAfter: "3600", now: now) == .seconds(20))
+    #expect(
+      policy.delay(retry: 1, after: response(.serviceUnavailable, retryAfter: "7"), now: now)
+        == .seconds(7))
+    #expect(
+      policy.delay(retry: 1, after: response(.serviceUnavailable, retryAfter: "20"), now: now)
+        == .seconds(20))
   }
 
-  @Test
-  func missingOrInvalidRetryAfterFallsBackToBackoff() {
+  @Test(arguments: ["21", "3600", "Wed, 21 Oct 2015 07:28:21 GMT"])
+  func retryAfterOverMaxDelayEndsTheRetries(retryAfter: String) {
     let policy = RetryPolicy(baseDelay: .seconds(1), maxDelay: .seconds(20))
-    let backoff = Duration.zero...(.seconds(1))
-    #expect(backoff.contains(policy.delay(retry: 1, retryAfter: nil, now: now)))
-    #expect(backoff.contains(policy.delay(retry: 1, retryAfter: "soon", now: now)))
+    #expect(
+      policy.delay(retry: 1, after: response(.serviceUnavailable, retryAfter: retryAfter), now: now)
+        == nil)
+    #expect(
+      policy.delay(retry: 1, after: response(.tooManyRequests, retryAfter: retryAfter), now: now)
+        == nil)
   }
 }

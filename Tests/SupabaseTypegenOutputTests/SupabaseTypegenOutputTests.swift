@@ -41,6 +41,14 @@ struct SupabaseTypegenOutputTests {
   }
 
   @Test
+  func rowsAreEquatableAndHashable() {
+    let note = PersonalNotes(id: 1, body: "a")
+    #expect(note == PersonalNotes(id: 1, body: "a"))
+    #expect(note != PersonalNotes(id: 1, body: "b"))
+    #expect(Set([note, PersonalNotes(id: 1, body: "a")]).count == 1)
+  }
+
+  @Test
   func snakeCaseColumnKeepsItsName() {
     #expect(Posts.columns.discussionID.postgrestExpression == "discussion_id")
     #expect(Todos.columns.isComplete.postgrestExpression == "is_complete")

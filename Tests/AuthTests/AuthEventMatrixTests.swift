@@ -596,8 +596,8 @@ extension AuthEventMatrixTests.Row {
     },
 
     operation(
-      "refresh fails, terminal, token expired (session revoked)", starting: .expired,
-      emits: [.signedOut], leaves: .signedOut(.sessionRevoked)
+      "refresh fails, terminal, refresh token already used", starting: .expired,
+      emits: [.signedOut], leaves: .signedOut(.sessionExpired)
     ) { world, client in
       world.answerRefresh {
         Race.error(.badRequest, code: "refresh_token_already_used", message: "used")
@@ -703,7 +703,7 @@ extension AuthEventMatrixTests.Row {
 
     operation(
       "session_not_found on an authorized call", starting: .signedIn, emits: [.signedOut],
-      leaves: .signedOut(.sessionRevoked)
+      leaves: .signedOut(.sessionExpired)
     ) { world, client in
       world.transport.stub(.get, "user") { _, _ in
         Race.error(.forbidden, code: "session_not_found", message: "Session not found")

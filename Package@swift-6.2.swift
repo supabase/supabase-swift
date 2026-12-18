@@ -43,6 +43,7 @@ let package = Package(
     .package(url: "https://github.com/open-telemetry/opentelemetry-swift-core.git", from: "2.5.0"),
     .package(url: "https://github.com/pointfreeco/swift-clocks", from: "1.0.0"),
     .package(url: "https://github.com/pointfreeco/swift-concurrency-extras", from: "1.1.0"),
+    .package(url: "https://github.com/pointfreeco/swift-compilation-testing", from: "0.1.0"),
     .package(url: "https://github.com/pointfreeco/swift-custom-dump", from: "1.3.2"),
     .package(url: "https://github.com/pointfreeco/swift-macro-testing", from: "0.6.0"),
     .package(url: "https://github.com/pointfreeco/swift-snapshot-testing", from: "1.17.0"),
@@ -123,6 +124,14 @@ let package = Package(
         .product(name: "CustomDump", package: "swift-custom-dump"),
         .product(name: "InlineSnapshotTesting", package: "swift-snapshot-testing"),
         .product(name: "IssueReporting", package: "xctest-dynamic-overlay"),
+        .product(
+          name: "OpenTelemetryApi", package: "opentelemetry-swift-core",
+          condition: .when(traits: ["OpenTelemetry"])
+        ),
+        .product(
+          name: "OpenTelemetrySdk", package: "opentelemetry-swift-core",
+          condition: .when(traits: ["OpenTelemetry"])
+        ),
         .product(name: "P256K", package: "swift-secp256k1"),
         "Helpers",
         "PostgrestMacros",
@@ -144,6 +153,14 @@ let package = Package(
         .product(name: "ConcurrencyExtras", package: "swift-concurrency-extras"),
         .product(name: "HTTPTypes", package: "swift-http-types"),
         .product(name: "Logging", package: "swift-log"),
+        .product(
+          name: "OpenTelemetryApi", package: "opentelemetry-swift-core",
+          condition: .when(traits: ["OpenTelemetry"])
+        ),
+        .product(
+          name: "OpenTelemetrySdk", package: "opentelemetry-swift-core",
+          condition: .when(traits: ["OpenTelemetry"])
+        ),
         "Helpers",
       ],
       exclude: [
@@ -154,6 +171,14 @@ let package = Package(
       name: "PostgRESTTests",
       dependencies: [
         .product(name: "ConcurrencyExtras", package: "swift-concurrency-extras"),
+        .product(
+          name: "OpenTelemetryApi", package: "opentelemetry-swift-core",
+          condition: .when(traits: ["OpenTelemetry"])
+        ),
+        .product(
+          name: "OpenTelemetrySdk", package: "opentelemetry-swift-core",
+          condition: .when(traits: ["OpenTelemetry"])
+        ),
         "Helpers",
         "PostgREST",
         "TestHelpers",
@@ -305,6 +330,19 @@ let package = Package(
         ),
         "Supabase",
         "TestHelpers",
+      ]
+    ),
+    // Proves that code which must not compile fails with the expected diagnostics.
+    // swift-compilation-testing runs `swiftc`, so these tests run on macOS and Linux only.
+    .testTarget(
+      name: "CompilationTests",
+      dependencies: [
+        .product(
+          name: "CompilationTesting", package: "swift-compilation-testing",
+          condition: .when(platforms: [.macOS, .linux])
+        ),
+        "PostgREST",
+        "Supabase",
       ]
     ),
     .testTarget(
