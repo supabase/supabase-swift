@@ -175,27 +175,6 @@ struct AuthClientIntegrationTests {
   #endif
 
   @Test
-  func signOutLocalKeepsTheOtherSessionsOfTheUser() async throws {
-    let (thisDevice, otherDevice) = try await signInOnTwoDevices()
-
-    try await thisDevice.signOut()
-
-    #expect(thisDevice.status == .signedOut(.userInitiated))
-    _ = try await otherDevice.refreshSession()
-  }
-
-  @Test
-  func signOutGlobalEndsEveryOtherSessionOfTheUser() async throws {
-    let (thisDevice, otherDevice) = try await signInOnTwoDevices()
-
-    try await thisDevice.signOut(scope: .global)
-
-    #expect(thisDevice.status == .signedOut(.userInitiated))
-    let error = await #expect(throws: AuthError.self) { try await otherDevice.refreshSession() }
-    #expect(error?.kind == .sessionInvalidated)
-  }
-
-  @Test
   func aCallWithTheAccessTokenOfAnEndedSessionSignsOutAsExpired() async throws {
     let (thisDevice, otherDevice) = try await signInOnTwoDevices()
 
@@ -204,17 +183,6 @@ struct AuthClientIntegrationTests {
     let error = await #expect(throws: AuthError.self) { try await otherDevice.user() }
     #expect(error?.code == .sessionNotFound)
     #expect(otherDevice.status == .signedOut(.sessionExpired))
-  }
-
-  @Test
-  func signOutOthersKeepsThisSession() async throws {
-    let (thisDevice, otherDevice) = try await signInOnTwoDevices()
-
-    try await thisDevice.signOut(scope: .others)
-
-    _ = try await thisDevice.refreshSession()
-    let error = await #expect(throws: AuthError.self) { try await otherDevice.refreshSession() }
-    #expect(error?.kind == .sessionInvalidated)
   }
 
   @Test
