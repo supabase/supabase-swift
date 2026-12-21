@@ -1,0 +1,19 @@
+name: Spec tests setup
+description: >-
+  Builds what the config of the spec test sync runs: the generator and the reader, two Swift
+  programs in tools/spec-tests. The shared workflow of supabase/sdk uses this action before it
+  runs the sync, see sync-compliance.yml.
+
+runs:
+  using: composite
+  steps:
+    # The runner of the shared workflow is GitHub's ubuntu-latest image, which has a Swift
+    # toolchain, so nothing is installed. The sync runs both programs with `swift run --quiet`,
+    # which says nothing while it builds. So the build is a step of its own: a compile error shows
+    # here. The build folder is ignored by git, and the versions are those of Package.resolved, so
+    # the pull request of the sync holds neither.
+    - name: Build the generator and the reader
+      shell: bash
+      run: |
+        swift --version
+        swift build --disable-automatic-resolution --package-path tools/spec-tests

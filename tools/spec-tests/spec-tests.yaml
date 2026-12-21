@@ -1,0 +1,26 @@
+# What supabase-swift tells the spec test sync of supabase/sdk, the npm package
+# @supabase/sdk-spec-test-sync. Paths are relative to this file, and the sync runs both commands
+# in the folder of this file, the Swift package of the two programs. See README.md.
+
+# A capability gets spec tests when its status here is `implemented` or `partially_implemented`.
+compliance: ../../sdk-compliance.yaml
+
+# What a test file and a stub look like in Swift: Sources/SpecTestGenerator.
+generator:
+  command: [swift, run, --quiet, --disable-automatic-resolution, generate-spec-tests]
+
+# Which spec tests a Swift test file holds, and in which state: Sources/SpecTestReader. The sync
+# adds the paths of the test files.
+reader:
+  command: [swift, run, --quiet, --disable-automatic-resolution, read-spec-tests]
+
+# Capability area to the folder of its test files. Every area goes to the same folder: the name of
+# a file holds the area. An area that is commented out has no spec tests yet. Uncomment it when
+# the first spec of the area gets a `## Tests` section.
+output:
+  auth: ../../Tests/IntegrationTests/Spec
+  # client: ../../Tests/IntegrationTests/Spec
+  # database: ../../Tests/IntegrationTests/Spec
+  # functions: ../../Tests/IntegrationTests/Spec
+  # realtime: ../../Tests/IntegrationTests/Spec
+  # storage: ../../Tests/IntegrationTests/Spec
