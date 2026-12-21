@@ -13,3 +13,6 @@ signing_keys.json
 ..link.json.*.tmp
 .supabase.lock.*.tmp
 .supabase.lock.lease
+
+# Written by `supabase start`; it would pin service versions, such as Auth.
+supabase.lock
