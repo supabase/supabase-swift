@@ -208,13 +208,12 @@ extension PostgrestFilterNode {
   /// Quoting that name keeps it a column: `limit` becomes `"limit"`, `plans.order` becomes
   /// `plans."order"`.
   private static func key(_ column: String) -> String {
-    let path = column.split(separator: ".", omittingEmptySubsequences: false)
-    guard let name = path.last else { return column }
+    let name = column.lastIndex(of: ".").map { column[column.index(after: $0)...] } ?? column[...]
     let isReserved =
-      (path.count == 1 && ["select", "columns", "on_conflict"].contains(name))
+      (name.startIndex == column.startIndex && ["select", "columns", "on_conflict"].contains(name))
       || ["order", "limit", "offset", "and", "or"].contains(name)
     guard isReserved else { return column }
-    return (path.dropLast().map(String.init) + ["\"\(name)\""]).joined(separator: ".")
+    return "\(column[..<name.startIndex])\"\(name)\""
   }
 
   private static func queryItems(for node: Self) -> [URLQueryItem] {
