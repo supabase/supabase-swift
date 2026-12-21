@@ -1164,6 +1164,71 @@ struct AuthClientIntegrationTests {
     #expect(error?.message == "Invalid JWT signature")
   }
 
+  /// Runs alone against `supabase-ecdsa` started with a P-384 key. See
+  /// Tests/IntegrationTests/supabase-ecdsa/supabase/config.toml.
+  @Test
+  func claimsVerifiesES384LocallyAgainstJWKS() async throws {
+    try await assertClaimsVerifiesECDSALocally(
+      alg: "ES384", crv: "P-384", algorithm: .es384, signatureLength: 96)
+  }
+
+  /// Runs alone against `supabase-ecdsa` started with a P-521 key. See
+  /// Tests/IntegrationTests/supabase-ecdsa/supabase/config.toml.
+  @Test
+  func claimsVerifiesES512LocallyAgainstJWKS() async throws {
+    try await assertClaimsVerifiesECDSALocally(
+      alg: "ES512", crv: "P-521", algorithm: .es512, signatureLength: 132)
+  }
+
+  private func assertClaimsVerifiesECDSALocally(
+    alg: String,
+    crv: String,
+    algorithm: JWTVerifier.Algorithm,
+    signatureLength: Int
+  ) async throws {
+    let email = mockEmail()
+    let session = try #require(
+      try await authClient.signUp(email: email, password: mockPassword()).session
+    )
+
+    let decoded = try #require(JWT.decode(session.accessToken))
+    expectNoDifference(decoded.header["alg"] as? String, alg)
+    let kid = try #require(decoded.header["kid"] as? String)
+    expectNoDifference(decoded.signature.count, signatureLength)
+
+    // Auth sends the key set with `max-age=600`, and the ES384 and ES512 runs share this project's
+    // URL, so skip URLCache.shared: it would serve the previous run's key set.
+    var request = URLRequest(
+      url: URL(string: "\(DotEnv.supabaseURL)/auth/v1/.well-known/jwks.json")!)
+    request.cachePolicy = .reloadIgnoringLocalCacheData
+    let (data, _) = try await URLSession.shared.data(for: request)
+    let jwk = try #require(try JSONDecoder().decode(JWKS.self, from: data).key(for: kid))
+    expectNoDifference(jwk.kty, "EC")
+    expectNoDifference(jwk.crv, crv)
+    expectNoDifference(JWTVerifier.algorithm(for: jwk), algorithm)
+    expectNoDifference(JWTVerifier.verify(decoded, with: jwk), true)
+
+    let result = try await authClient.claims()
+
+    expectNoDifference(result.header.alg, alg)
+    expectNoDifference(result.subject, session.user.id.uuidString.lowercased())
+    expectNoDifference(result.email, email)
+
+    // Only local verification throws "Invalid JWT signature": the server fallback would answer
+    // with its own error. So this proves the token never took the fallback route.
+    let parts = session.accessToken.split(separator: ".")
+    var payload = try #require(JWT.decodePayload(session.accessToken))
+    payload["role"] = "service_role"
+    let tamperedPayload = Base64URL.encode(
+      try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys])
+    )
+    let error = await #expect(throws: AuthError.self) {
+      _ = try await authClient.claims(jwt: "\(parts[0]).\(tamperedPayload).\(parts[2])")
+    }
+    #expect(error?.kind == .jwtVerificationFailed)
+    #expect(error?.message == "Invalid JWT signature")
+  }
+
   @Test
   func claimsRejectsTamperedPayload() async throws {
     let session = try #require(

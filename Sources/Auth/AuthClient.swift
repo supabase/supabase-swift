@@ -1880,10 +1880,11 @@ public final class AuthClient: Sendable {
 
   /// Verifies a JSON Web Token and returns its claims.
   ///
-  /// A token signed with an asymmetric key (ES256, RS256, or EdDSA with Ed25519) that names its
-  /// key in the `kid` header is verified on the device against the project's JSON Web Key Set at
-  /// `/.well-known/jwks.json`. Each client caches the key set for 10 minutes, so most calls send
-  /// no request. Prefer this method over ``user(jwt:)``, which sends a request for each token.
+  /// A token signed with an asymmetric key (ES256, ES384, ES512, RS256, or EdDSA with Ed25519)
+  /// that names its key in the `kid` header is verified on the device against the project's JSON
+  /// Web Key Set at `/.well-known/jwks.json`. Each client caches the key set for 10 minutes, so
+  /// most calls send no request. Prefer this method over ``user(jwt:)``, which sends a request for
+  /// each token.
   ///
   /// The Auth server verifies every other token through ``user(jwt:)``: a token signed with a
   /// symmetric key (HS256), a token without a `kid`, and a token whose key the client cannot find.

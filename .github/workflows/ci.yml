@@ -367,6 +367,8 @@ jobs:
       - name: "Setup Supabase CLI"
         uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
         with:
+          # The beta CLI on purpose: it catches CLI and service changes before they reach a stable
+          # release.
           version: beta
       # start applies migrations and seed itself, so no `db reset` is needed.
       - name: "Start Supabase"
@@ -385,7 +387,8 @@ jobs:
         run: >-
           swift test ${{ matrix.swift-flags }}
           --filter IntegrationTests --skip verifyOTPForSecureEmailChange
-          --skip claimsVerifiesEdDSALocallyAgainstJWKS --no-parallel
+          --skip claimsVerifiesEdDSALocallyAgainstJWKS --skip claimsVerifiesES384LocallyAgainstJWKS
+          --skip claimsVerifiesES512LocallyAgainstJWKS --no-parallel
       # The client span suites compile only with the OpenTelemetry trait, so they need a second
       # build. macOS only. The trait unit suites run here too: on Apple platforms OpenTelemetry's
       # default context manager differs from the one the Linux trait job exercises.
@@ -432,6 +435,41 @@ jobs:
         run: swift test ${{ matrix.swift-flags }} --filter claimsVerifiesEdDSALocallyAgainstJWKS --no-parallel
       - name: "Stop Supabase (EdDSA)"
         working-directory: Tests/IntegrationTests/supabase-eddsa
+        if: always()
+        run: supabase stop
+      # claimsVerifiesES512LocallyAgainstJWKS needs an Auth server that signs with a P-521 key. It
+      # runs alone against supabase-ecdsa, which starts once per ECDSA algorithm. See
+      # Tests/IntegrationTests/supabase-ecdsa/supabase/config.toml.
+      - name: "Generate P-521 signing key (ES512)"
+        run: ./scripts/gen-ecdsa-signing-key.sh ES512 Tests/IntegrationTests/supabase-ecdsa/supabase/signing_keys.json
+      - name: "Start Supabase (ES512)"
+        working-directory: Tests/IntegrationTests/supabase-ecdsa
+        run: supabase start ${{ matrix.start-flags }}
+      - name: "Export Supabase endpoints (ES512)"
+        if: matrix.start-flags
+        run: ./scripts/stack-env.sh Tests/IntegrationTests/supabase-ecdsa >> "$GITHUB_ENV"
+      - name: "Run ES512 Integration Test"
+        run: swift test ${{ matrix.swift-flags }} --filter claimsVerifiesES512LocallyAgainstJWKS --no-parallel
+      - name: "Stop Supabase (ES512)"
+        working-directory: Tests/IntegrationTests/supabase-ecdsa
+        if: always()
+        run: supabase stop
+      # claimsVerifiesES384LocallyAgainstJWKS needs an Auth server that signs with a P-384 key. It
+      # runs alone against supabase-ecdsa, which starts once per ECDSA algorithm. See
+      # Tests/IntegrationTests/supabase-ecdsa/supabase/config.toml. It runs after ES512, so on an Auth
+      # image without ES384 signing (supabase/auth#2989) the ES512 test still reports.
+      - name: "Generate P-384 signing key (ES384)"
+        run: ./scripts/gen-ecdsa-signing-key.sh ES384 Tests/IntegrationTests/supabase-ecdsa/supabase/signing_keys.json
+      - name: "Start Supabase (ES384)"
+        working-directory: Tests/IntegrationTests/supabase-ecdsa
+        run: supabase start ${{ matrix.start-flags }}
+      - name: "Export Supabase endpoints (ES384)"
+        if: matrix.start-flags
+        run: ./scripts/stack-env.sh Tests/IntegrationTests/supabase-ecdsa >> "$GITHUB_ENV"
+      - name: "Run ES384 Integration Test"
+        run: swift test ${{ matrix.swift-flags }} --filter claimsVerifiesES384LocallyAgainstJWKS --no-parallel
+      - name: "Stop Supabase (ES384)"
+        working-directory: Tests/IntegrationTests/supabase-ecdsa
         if: always()
         run: supabase stop
 
