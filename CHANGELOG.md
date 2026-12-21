@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.55.9](https://github.com/supabase/supabase-swift/compare/v2.55.8...v2.55.9) (2026-12-17)
+
+
+### Bug Fixes
+
+* **deps:** allow swift-crypto 5.x on release/v2 ([#1976](https://github.com/supabase/supabase-swift/issues/1976)) ([4b11235](https://github.com/supabase/supabase-swift/commit/4b112354bb13e4f89d0c549388b23cfdfdbe4751))
+* **helpers:** apply timestamp offsets when decoding and write UTC when encoding a Date (v2 backport) ([#1693](https://github.com/supabase/supabase-swift/issues/1693)) ([4a6b621](https://github.com/supabase/supabase-swift/commit/4a6b62172823295da97d4ca1d7fb0d1d0dc4e972))
+
+## [2.55.8](https://github.com/supabase/supabase-swift/compare/v2.55.7...v2.55.8) (2026-11-24)
+
+
+### Bug Fixes
+
+* **realtime:** close sockets that open after a cancelled connect ([#1881](https://github.com/supabase/supabase-swift/issues/1881)) ([869e8e0](https://github.com/supabase/supabase-swift/commit/869e8e0dab57500eaccde460d4542e93b706cd70))
+
 ## [2.55.7](https://github.com/supabase/supabase-swift/compare/v2.55.6...v2.55.7) (2026-11-16)
 
 

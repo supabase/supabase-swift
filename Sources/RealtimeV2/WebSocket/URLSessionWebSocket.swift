@@ -91,82 +91,7 @@ final class URLSessionWebSocket: WebSocket {
       preconditionFailure("only ws: and wss: schemes are supported")
     }
 
-    struct MutableState {
-      var continuation: CheckedContinuation<URLSessionWebSocket, any Error>!
-      var webSocket: URLSessionWebSocket?
-    }
-
-    let mutableState = LockIsolated(MutableState())
-
-    // `onComplete`/`onWebSocketTaskOpened` compute what to do while holding
-    // `mutableState`'s lock, then run it (resuming the continuation or
-    // invoking `_connectionClosed`) only after the lock is released. Resuming
-    // a continuation can synchronously reach into the Swift runtime's task
-    // status-record lock; doing that while still holding our own lock risks
-    // a lock-order inversion with cancellation (see the fix for the
-    // equivalent bug in `AsyncValueSubject`, supabase/supabase-swift#1154).
-    let onComplete: @Sendable (URLSession, URLSessionTask, (any Error)?) -> Void = {
-      session, task, error in
-      let afterUnlock: @Sendable () -> Void = mutableState.withValue {
-        if let webSocket = $0.webSocket {
-          // There are three possibilities here:
-          // 1. the peer sent a close Frame, `onWebSocketTaskClosed` was already
-          //    called and `_connectionClosed` is a no-op.
-          // 2. we sent a close Frame (through `close()`) and `_connectionClosed`
-          //    is a no-op.
-          // 3. an error occurred (e.g. network failure) and `_connectionClosed`
-          //    will signal that and close `event`.
-          return {
-            webSocket._connectionClosed(
-              code: 1006,
-              reason: Data("abnormal close".utf8)
-            )
-          }
-        } else if let error {
-          // No `URLSessionWebSocket` was ever created to own this session (connection
-          // failed before `onWebSocketTaskOpened`), so invalidate it here — otherwise
-          // it (and its task/delegate) leak.
-          session.finishTasksAndInvalidate()
-          let continuation = $0.continuation!
-          return {
-            continuation.resume(
-              throwing: WebSocketError.connection(
-                message: "connection ended unexpectedly",
-                error: error
-              )
-            )
-          }
-        } else {
-          // `onWebSocketTaskOpened` should have been called and resumed continuation.
-          // So either there was an error creating the connection or a logic error.
-          return {
-            assertionFailure(
-              "expected an error or `onWebSocketTaskOpened` to have been called first"
-            )
-          }
-        }
-      }
-      afterUnlock()
-    }
-    let onWebSocketTaskOpened: @Sendable (URLSession, URLSessionWebSocketTask, String?) -> Void = {
-      session, task, `protocol` in
-      let (webSocket, continuation) = mutableState.withValue {
-        state -> (URLSessionWebSocket, CheckedContinuation<URLSessionWebSocket, any Error>) in
-        let webSocket = URLSessionWebSocket(
-          _task: task, _protocol: `protocol` ?? "", session: session)
-        state.webSocket = webSocket
-        return (webSocket, state.continuation!)
-      }
-      continuation.resume(returning: webSocket)
-    }
-    let onWebSocketTaskClosed:
-      @Sendable (URLSession, URLSessionWebSocketTask, Int?, Data?) -> Void =
-        { session, task, code, reason in
-          mutableState.withValue {
-            assert($0.webSocket != nil, "connection should exist by this time")
-            $0.webSocket!._connectionClosed(code: code, reason: reason)
-          }
-        }
+    let handshake = Handshake()
 
     func makeTask(on session: URLSession) -> URLSessionWebSocketTask {
       if let headers, !headers.isEmpty {
@@ -196,9 +121,9 @@ final class URLSessionWebSocket: WebSocket {
     // guarantees this instance always owns (and can safely invalidate) its session.
     let dedicatedSession = URLSession.sessionWithConfiguration(
       configuration,
-      onComplete: onComplete,
-      onWebSocketTaskOpened: onWebSocketTaskOpened,
-      onWebSocketTaskClosed: onWebSocketTaskClosed,
+      onComplete: handshake.taskCompleted,
+      onWebSocketTaskOpened: handshake.taskOpened,
+      onWebSocketTaskClosed: handshake.taskClosed,
       wrappedDelegate: delegate
     )
     let task = makeTask(on: dedicatedSession)
@@ -207,11 +132,91 @@ final class URLSessionWebSocket: WebSocket {
     // `_Delegate.associatedTask`).
     (dedicatedSession.delegate as? _Delegate)?.associatedTask.setValue(task)
 
-    return try await withCheckedThrowingContinuation { continuation in
-      mutableState.withValue {
-        $0.continuation = continuation
+    return try await handshake.wait { task.resume() }
+  }
+
+  /// The state of one `connect` call, fed by its dedicated session's delegate callbacks.
+  ///
+  /// It resumes the `connect` continuation at most once, whatever order or count the
+  /// callbacks arrive in.
+  final class Handshake: Sendable {
+    private struct State {
+      var continuation: CheckedContinuation<URLSessionWebSocket, any Error>?
+      var webSocket: URLSessionWebSocket?
+    }
+
+    // The callbacks decide what to do under this lock and act after releasing it: resuming a
+    // continuation can take the runtime's task-status lock, and holding ours at the same time
+    // inverts the order cancellation takes (supabase/supabase-swift#1154).
+    private let state = LockIsolated(State())
+
+    /// Stores the continuation, calls `start`, and waits for the handshake to finish.
+    func wait(start: () -> Void) async throws -> URLSessionWebSocket {
+      try await withCheckedThrowingContinuation { continuation in
+        state.withValue { $0.continuation = continuation }
+        start()
       }
-      task.resume()
+    }
+
+    @Sendable
+    func taskCompleted(session: URLSession, task: URLSessionTask, error: (any Error)?) {
+      let afterUnlock: @Sendable () -> Void = state.withValue {
+        if let webSocket = $0.webSocket {
+          // There are three possibilities here:
+          // 1. the peer sent a close Frame, `taskClosed` was already called and
+          //    `_connectionClosed` is a no-op.
+          // 2. we sent a close Frame (through `close()`) and `_connectionClosed` is a no-op.
+          // 3. an error occurred (e.g. network failure) and `_connectionClosed` will signal
+          //    that and close `event`.
+          return {
+            webSocket._connectionClosed(
+              code: 1006,
+              reason: Data("abnormal close".utf8)
+            )
+          }
+        }
+        // No `URLSessionWebSocket` was ever created to own this session (the connection
+        // ended before `taskOpened`), so invalidate it here — otherwise it (and its
+        // task/delegate) leak.
+        session.finishTasksAndInvalidate()
+        guard let continuation = $0.continuation else { return {} }
+        $0.continuation = nil
+        let underlyingError = error ?? URLError(.networkConnectionLost)
+        return {
+          continuation.resume(
+            throwing: WebSocketError.connection(
+              message: "connection ended unexpectedly",
+              error: underlyingError
+            )
+          )
+        }
+      }
+      afterUnlock()
+    }
+
+    @Sendable
+    func taskOpened(session: URLSession, task: URLSessionWebSocketTask, protocol: String?) {
+      let afterUnlock: @Sendable () -> Void = state.withValue { state in
+        guard let continuation = state.continuation else {
+          // `connect` already finished. A second open for the live socket changes nothing; a
+          // socket that opens after the connect failed has no owner, so close it.
+          if state.webSocket != nil { return {} }
+          return { task.cancel(with: .goingAway, reason: nil) }
+        }
+        state.continuation = nil
+        let webSocket = URLSessionWebSocket(
+          _task: task, _protocol: `protocol` ?? "", session: session)
+        state.webSocket = webSocket
+        return { continuation.resume(returning: webSocket) }
+      }
+      afterUnlock()
+    }
+
+    @Sendable
+    func taskClosed(
+      session: URLSession, task: URLSessionWebSocketTask, code: Int?, reason: Data?
+    ) {
+      state.withValue { $0.webSocket }?._connectionClosed(code: code, reason: reason)
     }
   }
 

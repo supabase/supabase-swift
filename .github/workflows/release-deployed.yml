@@ -1,0 +1,21 @@
+name: Release deployed
+
+# Swarmia counts a successful run of this job as a production deployment.
+# A release event runs this file from the tagged commit, so it must exist on
+# every branch that releases are cut from (main and release/v2).
+# v2 releases use their own environment, so Swarmia links each release only to
+# the PRs merged since the previous release of the same major version.
+on:
+  release:
+    types: [published]
+
+permissions: {}
+
+jobs:
+  production:
+    runs-on: ubuntu-latest
+    environment: ${{ startsWith(github.event.release.tag_name, 'v2.') && 'production-v2' || 'production' }}
+    steps:
+      - env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: echo "Released $TAG"
