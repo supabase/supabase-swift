@@ -24,10 +24,6 @@ with a generator and a reader. Both are Swift programs, in one Swift package: th
 | [`Sources/ReadSpecTests`](Sources/ReadSpecTests/main.swift)                      | The reader as the program the tool runs, `read-spec-tests`                                                                     |
 | `Package.swift` and `Package.resolved`                                           | A package of its own, like [`tools/supabase-typegen`](../supabase-typegen): tooling of this repository, and no part of the SDK |
 
-> **Prototype.** The tool is a dev version on npm, `0.0.x`, and the specs with tests are on the
-> branch `feature/test-generator` of supabase/sdk until supabase/sdk#422 is merged. Then the specs
-> are on `main`, and the first release of the tool is `0.1.0`.
-
 ## Setup
 
 Needs git, Node 22.12 or later, and a Swift 6.2 toolchain or later. There is nothing to install:
@@ -64,9 +60,9 @@ whose spec has scenarios, and whose area is in `spec-tests.yaml`:
   - It replaces the link of a test whose scenario was retired with a line that starts with
     `// spec-test-retired:`. Delete each such test.
 
-The specs come from supabase/sdk on GitHub. The script reads the branch `feature/test-generator`,
-and `--specs <reference>` names another branch, a tag or a commit by all 40 characters. It prints
-the commit it read, and the link above each new stub names that commit.
+The specs come from supabase/sdk on GitHub. The script reads the branch `main`, and
+`--specs <reference>` names another branch, a tag or a commit by all 40 characters. It prints the
+commit it read, and the link above each new stub names that commit.
 
 `--specs` also takes the folder of a checkout of supabase/sdk, such as `../sdk`, and reads it as
 it is checked out. Push the commit there before you share the test file, or the links lead

@@ -28,8 +28,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 TOOLS=tools/spec-tests
 WORKFLOW=.github/workflows/sync-compliance.yml
 
-# TODO: `main`, once supabase/sdk#422 is merged. Until then only this branch has the tests.
-DEFAULT_SPECS=feature/test-generator
+DEFAULT_SPECS=main
 
 COMMAND=sync
 if [ "${1:-}" = "--check" ]; then

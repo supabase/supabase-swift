@@ -10,16 +10,14 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    # TODO: pin a release of supabase/sdk once supabase/sdk#422 is merged. Until then this is a
-    # commit of its branch `feature/test-generator`.
-    uses: supabase/sdk/.github/workflows/sync-sdk-compliance.yml@69d2d1724cdcee3afdc003255d2e3ca3ae7417c8
+    uses: supabase/sdk/.github/workflows/sync-sdk-compliance.yml@7a6f2fabf08cbb4a1e80174521d01985a92d01fd # capability-matrix/v3.1.0
     with:
       # Also syncs the spec tests in Tests/IntegrationTests/Spec, with this version of
       # @supabase/sdk-spec-test-sync from npm. scripts/spec-tests.sh reads the version from this
       # file, so a local run uses the same one. The specs are those of the commit above, so move
       # the pin and the version together. See tools/spec-tests/README.md.
       spec-tests-config: tools/spec-tests/spec-tests.yaml
-      spec-tests-version: 0.0.2
+      spec-tests-version: 0.1.1
     secrets:
       client-id: ${{ secrets.APP_ID }}
       private-key: ${{ secrets.PRIVATE_KEY }}
