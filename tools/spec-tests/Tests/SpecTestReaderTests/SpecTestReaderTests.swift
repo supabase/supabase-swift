@@ -97,6 +97,55 @@ private let file = #"""
     #expect(try readSpecTests(in: source).map(\.state) == [.notImplemented, .implemented])
   }
 
+  @Test func aSuiteThatIsPendingOrNotApplicableCountsWithItsDetail() throws {
+    let source = #"""
+      @Suite(.pending("SDK-123"))
+      struct Pending {
+        @Test(.spec("a.b.c.one")) func one() {}
+        @Test(.spec("a.b.c.two"), .notImplemented) func two() {}
+      }
+
+      @Suite(.notApplicable("No such scope"))
+      struct NotApplicable {
+        @Test(.spec("a.b.c.three"), .mock) func three() {}
+        @Test(.spec("a.b.c.four"), .pending("SDK-456")) func four() {}
+      }
+      """#
+
+    #expect(
+      try readSpecTests(in: source) == [
+        FoundTest(id: "a.b.c.one", state: .pending, detail: "SDK-123", backend: .stack, line: 3),
+        FoundTest(id: "a.b.c.two", state: .notImplemented, backend: .stack, line: 4),
+        FoundTest(
+          id: "a.b.c.three", state: .notApplicable, detail: "No such scope", backend: .mock,
+          line: 9),
+        FoundTest(id: "a.b.c.four", state: .pending, detail: "SDK-456", backend: .stack, line: 10),
+      ]
+    )
+  }
+
+  @Test func theNearestSuiteWithAStateMarkerCounts() throws {
+    let source = #"""
+      @Suite(.pending("SDK-123"))
+      struct Outer {
+        @Suite(.notImplemented) struct Inner {
+          @Test(.spec("a.b.c.inner")) func inner() {}
+        }
+
+        @Suite struct Plain {
+          @Test(.spec("a.b.c.plain")) func plain() {}
+        }
+      }
+      """#
+
+    #expect(
+      try readSpecTests(in: source) == [
+        FoundTest(id: "a.b.c.inner", state: .notImplemented, backend: .stack, line: 4),
+        FoundTest(id: "a.b.c.plain", state: .pending, detail: "SDK-123", backend: .stack, line: 8),
+      ]
+    )
+  }
+
   @Test func aDetailIsTheValueOfItsString() throws {
     let source = #"""
       @Test(.spec("a.b.c.one"), .pending("An \"escaped\" issue"))

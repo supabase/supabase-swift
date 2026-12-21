@@ -150,7 +150,8 @@ A spec test is in one of four states. The markers are in
 
 - The three markers skip the test. A skipped test is never a failure.
 - A stub fails when it runs. So a stub that loses its marker and gets no body is red.
-- `.notImplemented` on the `@Suite` mutes every test in the file.
+- A marker on the `@Suite` counts for every test in the file with no marker of its own. So
+  `.notImplemented` there mutes the file.
 - A pending test means the SDK does not meet the spec. Set the capability to
   `partially_implemented` in `sdk-compliance.yaml` in the same pull request.
 
@@ -193,8 +194,9 @@ to write them, needs a change to the reader and a case in
 - **It parses, and does not resolve.** It reads the syntax tree of a file with SwiftSyntax, so it
   knows what is a string, a comment or an attribute. It never looks at where a file is: the sync
   reads its own result back before it writes it, from a copy in a temporary folder.
-- **`.notImplemented` on a `@Suite`** counts for each test in that suite, and in the suites inside
-  it, that has no state marker of its own.
+- **A state marker on a `@Suite`** counts for each test in that suite, and in the suites inside
+  it, that has no state marker of its own. Of several suites around a test, the nearest one with
+  a state marker counts.
 - **A reason or an issue that is no plain string** is left out, and the check reports it as
   missing.
 - **A file that does not parse fails the run.** A test the reader leaves out does not exist for the

@@ -14,7 +14,7 @@
 //    @Test(.spec("<id>"), .notApplicable("<reason>"))    not_applicable
 //    @Test(.spec("<id>"), .pending("<issue>"))           pending
 //    @Test(.spec("<id>"), .mock, ...)                    backend mock; stack without it
-//    @Suite(..., .notImplemented)                        for each test in it with no state marker
+//    @Suite(..., <one of the three state markers>)       for each test in it with no state marker
 //
 //  The text is parsed with SwiftSyntax and nothing is resolved, so a file reads the same
 //  wherever it is.
@@ -132,6 +132,25 @@ private enum Marker {
   }
 }
 
+/// The state that `markers` give a test, with the reason or the issue: not applicable before
+/// pending, and pending before not implemented. `nil` when none of them is a state marker.
+private func markedState(in markers: [Marker]) -> (state: FoundTest.State, detail: String?)? {
+  var isNotImplemented = false
+  var notApplicable: String??
+  var pending: String??
+  for marker in markers {
+    switch marker {
+    case .notImplemented: isNotImplemented = true
+    case .notApplicable(let reason): notApplicable = notApplicable ?? .some(reason)
+    case .pending(let issue): pending = pending ?? .some(issue)
+    case .spec, .mock: break
+    }
+  }
+  if let notApplicable { return (.notApplicable, notApplicable) }
+  if let pending { return (.pending, pending) }
+  return isNotImplemented ? (.notImplemented, nil) : nil
+}
+
 /// The markers in the `@<name>(...)` attributes of a declaration.
 private func markers(in attributes: AttributeListSyntax, of name: String) -> [Marker] {
   attributes.flatMap { element -> [Marker] in
@@ -158,37 +177,22 @@ private final class SpecTestVisitor: SyntaxVisitor {
     let markers = markers(in: node.attributes, of: "Test")
     var spec: (id: String, position: AbsolutePosition)?
     var isMock = false
-    var isNotImplemented = false
-    var notApplicable: String??
-    var pending: String??
     for marker in markers {
       switch marker {
       case .spec(let id?, let position): spec = spec ?? (id, position)
-      case .spec(nil, _): break
       case .mock: isMock = true
-      case .notImplemented: isNotImplemented = true
-      case .notApplicable(let reason): notApplicable = notApplicable ?? .some(reason)
-      case .pending(let issue): pending = pending ?? .some(issue)
+      case .spec(nil, _), .notImplemented, .notApplicable, .pending: break
       }
     }
     // An id that is no plain string is not one the sync could have written.
     if let spec {
-      let state: FoundTest.State
-      var detail: String?
-      if let notApplicable {
-        (state, detail) = (.notApplicable, notApplicable)
-      } else if let pending {
-        (state, detail) = (.pending, pending)
-      } else if isNotImplemented || isInSuiteThatIsNotImplemented(node) {
-        state = .notImplemented
-      } else {
-        state = .implemented
-      }
+      // The markers of the test itself count before those of a suite around it.
+      let marked = markedState(in: markers) ?? markedStateOfTheSuites(around: node)
       tests.append(
         FoundTest(
           id: spec.id,
-          state: state,
-          detail: detail,
+          state: marked?.state ?? .implemented,
+          detail: marked?.detail,
           backend: isMock ? .mock : .stack,
           line: converter.location(for: spec.position).line
         )
@@ -198,20 +202,21 @@ private final class SpecTestVisitor: SyntaxVisitor {
     return .skipChildren
   }
 
-  /// Whether a suite around `node` has `.notImplemented`. A trait of a suite counts for every
-  /// test in it, so it is the state of each test there that has no state marker of its own.
-  private func isInSuiteThatIsNotImplemented(_ node: FunctionDeclSyntax) -> Bool {
+  /// The state that the suites around `node` give it: that of the nearest one with a state
+  /// marker. A trait of a suite counts for every test in it, so it is the state of each test
+  /// there that has no state marker of its own.
+  private func markedStateOfTheSuites(
+    around node: FunctionDeclSyntax
+  ) -> (state: FoundTest.State, detail: String?)? {
     var parent = node.parent
     while let current = parent {
       if let declaration = current.asProtocol((any WithAttributesSyntax).self),
-        markers(in: declaration.attributes, of: "Suite").contains(where: {
-          if case .notImplemented = $0 { true } else { false }
-        })
+        let marked = markedState(in: markers(in: declaration.attributes, of: "Suite"))
       {
-        return true
+        return marked
       }
       parent = current.parent
     }
-    return false
+    return nil
   }
 }
