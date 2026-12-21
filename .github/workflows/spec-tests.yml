@@ -10,6 +10,7 @@ on:
     paths:
       - tools/spec-tests/**
       - Tests/IntegrationTests/Spec/**
+      - sdk-compliance.yaml
       - scripts/spec-tests.sh
       - .github/actions/spec-tests-setup/**
       - .github/workflows/spec-tests.yml
@@ -18,6 +19,7 @@ on:
     paths:
       - tools/spec-tests/**
       - Tests/IntegrationTests/Spec/**
+      - sdk-compliance.yaml
       - scripts/spec-tests.sh
       - .github/actions/spec-tests-setup/**
       - .github/workflows/spec-tests.yml

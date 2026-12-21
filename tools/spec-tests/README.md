@@ -98,7 +98,7 @@ file, it opens one pull request with both. The description holds the output of t
 - Every run replaces the branch of that pull request. Write the bodies in later pull requests.
 
 The workflow [`spec-tests.yml`](../../.github/workflows/spec-tests.yml) runs when this folder, the
-script or a spec test file changes:
+script, a spec test file or `sdk-compliance.yaml` changes:
 
 - The tests of the generator and the reader, on Linux with Swift 6.2, the oldest toolchain the
   package supports.
