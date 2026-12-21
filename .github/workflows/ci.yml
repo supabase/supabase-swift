@@ -42,10 +42,10 @@ jobs:
         with:
           path: ~/.derivedData
           key: |
-            deriveddata-xcodebuild-${{ matrix.platform }}-${{ matrix.xcode }}-${{ matrix.command }}-${{ hashFiles('**/Package.resolved') }}
+            v2-deriveddata-xcodebuild-${{ matrix.platform }}-${{ matrix.xcode }}-${{ matrix.command }}-${{ hashFiles('**/Package.resolved') }}
           restore-keys: |
-            deriveddata-xcodebuild-${{ matrix.platform }}-${{ matrix.xcode }}-${{ matrix.command }}-
-            deriveddata-xcodebuild-${{ matrix.platform }}-${{ matrix.xcode }}-
+            v2-deriveddata-xcodebuild-${{ matrix.platform }}-${{ matrix.xcode }}-${{ matrix.command }}-
+            v2-deriveddata-xcodebuild-${{ matrix.platform }}-${{ matrix.xcode }}-
       - name: Select Xcode ${{ matrix.xcode }}
         run: sudo xcode-select -s /Applications/Xcode_${{ matrix.xcode }}.app
       - name: List available devices
@@ -101,10 +101,10 @@ jobs:
           path: |
             ~/.derivedData
           key: |
-            deriveddata-xcodebuild-${{ matrix.platform }}-${{ matrix.xcode }}-${{ matrix.command }}-${{ hashFiles('**/Package.resolved') }}
+            v2-deriveddata-xcodebuild-${{ matrix.platform }}-${{ matrix.xcode }}-${{ matrix.command }}-${{ hashFiles('**/Package.resolved') }}
           restore-keys: |
-            deriveddata-xcodebuild-${{ matrix.platform }}-${{ matrix.xcode }}-${{ matrix.command }}-
-            deriveddata-xcodebuild-${{ matrix.platform }}-${{ matrix.xcode }}-
+            v2-deriveddata-xcodebuild-${{ matrix.platform }}-${{ matrix.xcode }}-${{ matrix.command }}-
+            v2-deriveddata-xcodebuild-${{ matrix.platform }}-${{ matrix.xcode }}-
       - name: Select Xcode ${{ matrix.xcode }}
         run: sudo xcode-select -s /Applications/Xcode_${{ matrix.xcode }}.app
       - name: List available devices
@@ -135,9 +135,9 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .build
-          key: ${{ runner.os }}-spm-${{ hashFiles('**/Package.resolved') }}
+          key: v2-${{ runner.os }}-spm-${{ hashFiles('**/Package.resolved') }}
           restore-keys: |
-            ${{ runner.os }}-spm-
+            v2-${{ runner.os }}-spm-
       - run: swift build -c ${{ matrix.config }}
 
   linux:
@@ -150,9 +150,9 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .build
-          key: ${{ runner.os }}-spm-${{ hashFiles('**/Package.resolved') }}
+          key: v2-${{ runner.os }}-spm-${{ hashFiles('**/Package.resolved') }}
           restore-keys: |
-            ${{ runner.os }}-spm-
+            v2-${{ runner.os }}-spm-
       - name: "Build Swift Package"
         run: swift build
       - name: "Test Swift Package"
@@ -170,9 +170,9 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .build
-          key: ${{ runner.os }}-spm-${{ hashFiles('**/Package.resolved') }}
+          key: v2-${{ runner.os }}-spm-${{ hashFiles('**/Package.resolved') }}
           restore-keys: |
-            ${{ runner.os }}-spm-
+            v2-${{ runner.os }}-spm-
       - name: "Setup Supabase CLI"
         uses: supabase/setup-cli@46f7f98c7f948ad727d22c1e67fab04c223a0520 # v3.0.0
         with:
@@ -221,10 +221,10 @@ jobs:
         with:
           path: ~/.derivedData
           key: |
-            deriveddata-library-evolution-${{ matrix.xcode }}-${{ hashFiles('**/Package.resolved') }}
+            v2-deriveddata-library-evolution-${{ matrix.xcode }}-${{ hashFiles('**/Package.resolved') }}
           restore-keys: |
-            deriveddata-library-evolution-${{ matrix.xcode }}-
-            deriveddata-library-evolution-
+            v2-deriveddata-library-evolution-${{ matrix.xcode }}-
+            v2-deriveddata-library-evolution-
       - name: Select Xcode ${{ matrix.xcode }}
         run: sudo xcode-select -s /Applications/Xcode_${{ matrix.xcode }}.app
       - name: Build for library evolution
@@ -244,10 +244,10 @@ jobs:
         with:
           path: ~/.derivedData
           key: |
-            deriveddata-examples-${{ matrix.scheme }}-${{ hashFiles('**/Package.resolved') }}
+            v2-deriveddata-examples-${{ matrix.scheme }}-${{ hashFiles('**/Package.resolved') }}
           restore-keys: |
-            deriveddata-examples-${{ matrix.scheme }}-
-            deriveddata-examples-
+            v2-deriveddata-examples-${{ matrix.scheme }}-
+            v2-deriveddata-examples-
       - name: Select Xcode 26.4
         run: sudo xcode-select -s /Applications/Xcode_26.4.app
       - name: Set IgnoreFileSystemDeviceInodeChanges flag
@@ -270,9 +270,9 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: Examples/${{ matrix.example }}/.build
-          key: ${{ runner.os }}-spm-${{ matrix.example }}-${{ hashFiles('Examples/${{ matrix.example }}/Package.resolved') }}
+          key: v2-${{ runner.os }}-spm-${{ matrix.example }}-${{ hashFiles('Examples/${{ matrix.example }}/Package.resolved') }}
           restore-keys: |
-            ${{ runner.os }}-spm-${{ matrix.example }}-
+            v2-${{ runner.os }}-spm-${{ matrix.example }}-
       - name: Build example ${{ matrix.example }}
         working-directory: Examples/${{ matrix.example }}
         run: swift build
@@ -301,9 +301,9 @@ jobs:
         with:
           path: .build
           key: |
-            docs-${{ runner.os }}-${{ hashFiles('**/Package.resolved') }}
+            v2-docs-${{ runner.os }}-${{ hashFiles('**/Package.resolved') }}
           restore-keys: |
-            docs-${{ runner.os }}-
+            v2-docs-${{ runner.os }}-
       - name: Test docs
         run: ./scripts/test-docs.sh
 
