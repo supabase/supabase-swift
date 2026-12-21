@@ -367,9 +367,9 @@ jobs:
       - name: "Setup Supabase CLI"
         uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
         with:
-          # The first CLI with Auth v2.200.0 (ES384 signing) for claimsVerifiesES384LocallyAgainstJWKS.
-          # Go back to `latest` once a stable v3.8.0 ships Auth v2.200.0 or later.
-          version: 3.8.0-beta.12
+          # The beta CLI ships Auth v2.200.0 (ES384 signing) for claimsVerifiesES384LocallyAgainstJWKS.
+          # Go back to `latest` once a stable CLI ships Auth v2.200.0 or later.
+          version: beta
       # start applies migrations and seed itself, so no `db reset` is needed.
       - name: "Start Supabase"
         working-directory: Tests/IntegrationTests
