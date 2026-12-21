@@ -74,6 +74,8 @@ struct PostgrestReservedColumnIntegrationTests {
       .eq("tag", value: tag)
       .eq("order", value: 10)
       .execute()
+    #expect(try await remainingLimits(tag: tag) == [9, 2])
+
     try await client.from("reserved_columns").update(["limit": 8])
       .eq("tag", value: tag)
       .filter("select", operator: "eq", value: "200")
