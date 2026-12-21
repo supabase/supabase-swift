@@ -270,6 +270,70 @@ struct WebSocketTests {
     #endif
   #endif
 
+  // MARK: - URLSessionWebSocket.Handshake Tests
+
+  // A live server cannot make URLSession deliver its delegate callbacks out of order, so these
+  // tests call the handshake's callbacks directly, with a task that never starts.
+
+  private func makeIdleTask() -> (URLSession, URLSessionWebSocketTask) {
+    let session = URLSession(configuration: .default)
+    return (session, session.webSocketTask(with: URL(string: "ws://127.0.0.1:1")!))
+  }
+
+  @Test
+  func handshakeThrowsOnceAndCancelsTaskThatOpensAfterFailing() async {
+    let (session, task) = makeIdleTask()
+    let handshake = URLSessionWebSocket.Handshake()
+
+    await #expect(throws: WebSocketError.self) {
+      try await handshake.wait {
+        handshake.taskCompleted(
+          session: session, task: task, error: URLError(.networkConnectionLost))
+        handshake.taskOpened(session: session, task: task, protocol: nil)
+      }
+    }
+
+    // swift-corelibs-foundation does not update `state` when a task is cancelled.
+    #if !canImport(FoundationNetworking)
+      #expect(task.state == .canceling || task.state == .completed)
+    #endif
+  }
+
+  @Test
+  func handshakeThrowsWhenTaskCompletesWithoutErrorBeforeOpening() async {
+    let (session, task) = makeIdleTask()
+    let handshake = URLSessionWebSocket.Handshake()
+
+    await #expect(throws: WebSocketError.self) {
+      try await handshake.wait {
+        handshake.taskCompleted(session: session, task: task, error: nil)
+      }
+    }
+  }
+
+  @Test
+  func handshakeReturnsOnceWhenTaskOpensTwice() async throws {
+    let (session, task) = makeIdleTask()
+    let handshake = URLSessionWebSocket.Handshake()
+
+    let socket = try await handshake.wait {
+      handshake.taskOpened(session: session, task: task, protocol: "first")
+      handshake.taskOpened(session: session, task: task, protocol: "second")
+    }
+
+    #expect(socket.protocol == "first")
+    socket.close(code: 1000, reason: nil)
+  }
+
+  @Test
+  func handshakeIgnoresCloseWithoutASocket() {
+    let (session, task) = makeIdleTask()
+    let handshake = URLSessionWebSocket.Handshake()
+
+    handshake.taskClosed(session: session, task: task, code: 1000, reason: nil)
+    task.cancel()
+  }
+
   // MARK: - _Delegate Auth Challenge Forwarding Tests
 
   // `URLAuthenticationChallenge`/`URLProtectionSpace` live in `FoundationNetworking` on Linux,
