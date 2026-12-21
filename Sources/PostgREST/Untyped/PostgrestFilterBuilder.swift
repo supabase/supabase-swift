@@ -157,8 +157,13 @@ extension PostgrestRequestBuilder where Phase: PostgrestFilterablePhase {
     _ filters: any PostgrestFilterValue,
     referencedTable: String? = nil
   ) -> Self {
-    let key = referencedTable.map { "\($0).or" } ?? "or"
-    return appending(.raw(column: key, operand: "(\(filters.rawValue))"))
+    var copy = self
+    copy.request.query.append(
+      URLQueryItem(
+        name: referencedTable.map { "\($0).or" } ?? "or",
+        value: "(\(filters.rawValue))"
+      ))
+    return copy
   }
 
   /// Matches only rows where `column` equals `value`.

@@ -92,6 +92,9 @@ struct RealtimeChannelTypedPostgresChangesTests {
       (c.tags.raw("cs.{home}"), "tags=cs.{home}"),
       (c.title.raw("eq"), "title=eq"),
       (Filter.raw("priority::text", "eq.1"), "priority::text=eq.1"),
+      // The PostgREST renderer quotes `limit` and `order`; the Realtime grammar has no such names.
+      (Filter.raw("limit", "eq.1"), "limit=eq.1"),
+      (Filter.raw("order", "eq.1"), "order=eq.1"),
     ]
   }()
 
