@@ -365,6 +365,41 @@ struct PostgrestRpcTests {
     #expect(untyped.bodyString == #"{"ids":[1,2]}"#)
   }
 
+  /// A count on a function call made without the read-only option is a `HEAD`, as before, so a
+  /// count never runs a function that writes.
+  @Test
+  func countOnAPlainCallIsAHead() async throws {
+    let typed = try QueryCapture(responseHeaders: ["Content-Range": "0-1/2"])
+    _ = try await typed.client.rpc(TodosByIDs(ids: [1, 2])).rows().count(.exact)
+    #expect(typed.httpMethod == "HEAD")
+
+    let untyped = try QueryCapture(responseHeaders: ["Content-Range": "0-1/2"])
+    _ = try await untyped.client.rpc("todos_by_ids", params: ["ids": [1, 2]] as JSONObject)
+      .execute(options: FetchOptions(head: true, count: .exact))
+    #expect(untyped.httpMethod == "HEAD")
+  }
+
+  /// A count after a fallback reads the count even when at most one row was asked for: the rows
+  /// the `POST` returns are not checked.
+  @Test
+  func countAfterAFallbackIgnoresTheOneRowLimit() async throws {
+    let rows = #"[{"id":1,"is_done":true},{"id":2,"is_done":false}]"#
+
+    let typed = try QueryCapture(body: rows, responseHeaders: ["Content-Range": "0-1/2"])
+    let count = try await typed.client.rpc(TodosByIDs(ids: [1, 2])).readOnly().rows()
+      .maybeSingle().count(.exact)
+    #expect(count == 2)
+    #expect(typed.httpMethod == "POST")
+
+    let untyped = try QueryCapture(body: rows, responseHeaders: ["Content-Range": "0-1/2"])
+    let response = try await untyped.client
+      .rpc("todos_by_ids", params: ["ids": [1, 2]] as JSONObject, get: true)
+      .maybeSingle()
+      .execute(options: FetchOptions(head: true, count: .exact))
+    #expect(response.count == 2)
+    #expect(untyped.httpMethod == "POST")
+  }
+
   /// A count on a call that travels in the query string is a `HEAD`, as before.
   @Test
   func countWithoutABodyIsAHead() async throws {

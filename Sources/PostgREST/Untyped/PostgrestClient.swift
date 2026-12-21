@@ -284,6 +284,7 @@ public struct PostgrestClient: Sendable {
       request.leadingQuery.append(contentsOf: arguments)
     } else if !(params is NoParams) {
       request.body = bodyData
+      request.isReadOnlyFallback = head || get
     }
 
     if let count {

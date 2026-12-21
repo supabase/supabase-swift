@@ -440,6 +440,7 @@ extension PostgrestRequestBuilder where Phase: PostgrestExecutablePhase {
     var request = request
     if options.head {
       request.method = request.countOnlyMethod
+      request.expectsAtMostOneRow = false
     }
     if let count = options.count {
       request.setPreference("count=\(count.rawValue)")

@@ -68,10 +68,12 @@ public struct _PostgrestFunctionQuery<Result: Sendable>: Sendable {
   ///   object, so only a hand-written conformance can throw. Nothing is sent.
   public func readOnly() throws -> Self {
     // `rpc(_:)` always sets a body, so a call without one is already read-only.
-    guard let body = request.body,
-      let arguments = try PostgrestClient.readOnlyQueryArguments(forJSONObject: body)
-    else { return self }
+    guard let body = request.body else { return self }
     var copy = self
+    guard let arguments = try PostgrestClient.readOnlyQueryArguments(forJSONObject: body) else {
+      copy.request.isReadOnlyFallback = true
+      return copy
+    }
     copy.request.method = .get
     copy.request.body = nil
     copy.request.leadingQuery = arguments

@@ -302,8 +302,9 @@ public struct ExplainFormat: RawRepresentable, Hashable, Sendable, ExpressibleBy
 public struct FetchOptions: Sendable {
   /// When `true`, the request uses the HTTP HEAD method and the response body is omitted.
   ///
-  /// Combine with ``count`` to retrieve a total row count without fetching data. A function call
-  /// sent as a `POST`, whose arguments travel in the body, stays a `POST` and receives its rows.
+  /// Combine with ``count`` to retrieve a total row count without fetching data. A read-only
+  /// function call that fell back to `POST`, whose arguments travel in the body, stays a `POST`
+  /// and receives its rows.
   public let head: Bool
 
   /// The algorithm to use for counting rows, or `nil` to skip counting.
