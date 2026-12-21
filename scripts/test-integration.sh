@@ -59,6 +59,11 @@ start_project() {
     stack_args=(--stack "$STACK")
   fi
 
+  if [[ "$NATIVE" != true && "$project" == "$VARIANTS_DIR" ]]; then
+    # The Docker variants share one project. Stop whatever an interrupted earlier run left
+    # running, so `supabase start` applies this variant's overrides instead of resuming another's.
+    (cd "$project" && supabase stop)
+  fi
   # shellcheck disable=SC2064 # expand now: the locals are gone when the trap runs
   trap "stop_project \$? '$project' ${stack_args[*]-}" EXIT
   (cd "$project" && supabase start ${START_FLAGS[@]+"${START_FLAGS[@]}"} ${stack_args[@]+"${stack_args[@]}"})
