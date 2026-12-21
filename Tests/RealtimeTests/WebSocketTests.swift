@@ -12,6 +12,10 @@ import Testing
 @testable import Realtime
 @testable import RealtimeV2
 
+#if canImport(FoundationNetworking)
+  import FoundationNetworking
+#endif
+
 // Cert-pinning tests generate self-signed identities via `SecPKCS12Import`, which is
 // flaky when invoked concurrently (observed intermittent `errSecInternalComponent`/-26276
 // failures under Swift Testing's default parallel execution). Serialize the suite so these
