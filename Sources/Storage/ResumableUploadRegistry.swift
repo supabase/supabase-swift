@@ -48,6 +48,11 @@ public struct ResumableUploadRegistry: Sendable {
     ResumableStore(configuration: api.configuration.resumable)
   }
 
+  /// Removes a record from `store` unless its upload is in flight here, which replaces it itself.
+  private func removeUnlessLive(_ record: ResumableUploadRecord, from store: ResumableStore) {
+    ResumableUpload.removeUnlessLive(record, from: store, api: api)
+  }
+
   /// A handle for every record on disk, oldest first. An upload already in flight in this
   /// process is returned as the same handle; the others are ``ResumableUpload/Status/pending``
   /// until ``ResumableUpload/start()``. A record that does not decode is deleted; one that
@@ -61,7 +66,8 @@ public struct ResumableUploadRegistry: Sendable {
   @concurrent
   public func pending() async throws -> [ResumableUpload] {
     let owner = api.configuration.resumableOwner()
-    return try store.records()
+    let store = store
+    return try store.records(prune: { removeUnlessLive($0, from: store) })
       .filter { api.requests.isTusUploadURL($0.uploadURL) && $0.owner == owner }
       .map { ResumableUpload.handle(record: $0, api: api) }
   }
@@ -114,8 +120,8 @@ public struct ResumableUploadRegistry: Sendable {
   @concurrent
   public func clear() async throws {
     let store = store
-    for record in try store.records() {
-      ResumableUpload.removeUnlessLive(record, from: store, api: api)
+    for record in try store.records(prune: { removeUnlessLive($0, from: store) }) {
+      removeUnlessLive(record, from: store)
     }
   }
 
@@ -128,8 +134,9 @@ public struct ResumableUploadRegistry: Sendable {
   package func removeRecordsAtSignOut() async throws {
     await ResumableUpload.pauseUserUploads(api: api)
     let store = store
-    for record in try store.records() where api.requests.isTusUploadURL(record.uploadURL) {
-      ResumableUpload.removeUnlessLive(record, from: store, api: api)
+    for record in try store.records(prune: { removeUnlessLive($0, from: store) })
+    where api.requests.isTusUploadURL(record.uploadURL) {
+      removeUnlessLive(record, from: store)
     }
   }
 }

@@ -234,6 +234,28 @@ struct SupabaseClientTests {
   }
 
   @Test
+  func authInitialRefreshTimeoutForwardsToAuthClient() throws {
+    let defaultClient = try SupabaseClient(
+      supabaseURL: URL(string: "https://project-ref.supabase.co")!,
+      supabaseKey: "PUBLISHABLE_KEY",
+      configuration: SupabaseClient.Configuration(
+        auth: SupabaseClient.Configuration.Auth(storage: InMemoryAuthStorage())
+      )
+    )
+    #expect(defaultClient.auth.configuration.initialRefreshTimeout == .seconds(5))
+
+    let noWaitClient = try SupabaseClient(
+      supabaseURL: URL(string: "https://project-ref.supabase.co")!,
+      supabaseKey: "PUBLISHABLE_KEY",
+      configuration: SupabaseClient.Configuration(
+        auth: SupabaseClient.Configuration.Auth(
+          storage: InMemoryAuthStorage(), initialRefreshTimeout: .zero)
+      )
+    )
+    #expect(noWaitClient.auth.configuration.initialRefreshTimeout == .zero)
+  }
+
+  @Test
   func dbRetryOptionForwardsToPostgrestClient() throws {
     let defaultClient = try SupabaseClient(
       supabaseURL: URL(string: "https://project-ref.supabase.co")!,

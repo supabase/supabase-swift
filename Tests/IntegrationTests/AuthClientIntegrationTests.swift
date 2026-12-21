@@ -196,6 +196,17 @@ struct AuthClientIntegrationTests {
   }
 
   @Test
+  func aCallWithTheAccessTokenOfAnEndedSessionSignsOutAsExpired() async throws {
+    let (thisDevice, otherDevice) = try await signInOnTwoDevices()
+
+    try await thisDevice.signOut(scope: .global)
+
+    let error = await #expect(throws: AuthError.self) { try await otherDevice.user() }
+    #expect(error?.code == .sessionNotFound)
+    #expect(otherDevice.status == .signedOut(.sessionExpired))
+  }
+
+  @Test
   func signOutOthersKeepsThisSession() async throws {
     let (thisDevice, otherDevice) = try await signInOnTwoDevices()
 
@@ -1179,8 +1190,12 @@ struct AuthClientIntegrationTests {
     let kid = try #require(decoded.header["kid"] as? String)
     expectNoDifference(decoded.signature.count, signatureLength)
 
-    let url = URL(string: "\(DotEnv.supabaseURL)/auth/v1/.well-known/jwks.json")!
-    let (data, _) = try await URLSession.shared.data(from: url)
+    // Auth sends the key set with `max-age=600`, and on the Docker stack the ES384 and ES512
+    // variants share one URL, so skip URLCache.shared: it would serve the previous run's key set.
+    var request = URLRequest(
+      url: URL(string: "\(DotEnv.supabaseURL)/auth/v1/.well-known/jwks.json")!)
+    request.cachePolicy = .reloadIgnoringLocalCacheData
+    let (data, _) = try await URLSession.shared.data(for: request)
     let jwk = try #require(try JSONDecoder().decode(JWKS.self, from: data).key(for: kid))
     expectNoDifference(jwk.kty, "EC")
     expectNoDifference(jwk.crv, crv)

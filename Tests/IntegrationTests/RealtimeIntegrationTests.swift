@@ -789,6 +789,61 @@
       }
     }
 
+    /// The server builds a Postgres array literal from `in.(…)` without changing the inner text,
+    /// so an element the SDK leaves unquoted is read as array syntax: `NULL` as SQL NULL, an empty
+    /// element as nothing, and braces as array structure. Each of these keys must still match.
+    @Test
+    func postgresChangesInFilterMatchesArrayLiteralUnsafeKeys() async throws {
+      let client = client
+      try await withMainSerialExecutor {
+        try await client.realtime.connect()
+
+        let channel = await client.realtime.channel("postgres-in-filter-unsafe-elements")
+
+        struct Entry: Codable, Equatable {
+          let key: String
+        }
+
+        let matchingKeys = [
+          "", "NULL", "null", "a{b", "a}b", "a(b", "a)b", "a,b", #"a"b"#, "plain",
+        ]
+        let decoyKey = UUID().uuidString
+
+        let filtered = await channel.postgresChanges(
+          event: .insert,
+          schema: "public",
+          table: "key_value_storage",
+          filter: .in("key", values: matchingKeys)
+        )
+        let events = await channel.events()
+
+        try await channel.subscribe()
+
+        _ = try await withTimeout(.seconds(10)) {
+          await events.first(where: { $0 == .postgresChangesReady })
+        }
+
+        _ = try await client.from("key_value_storage")
+          .insert(["key": decoyKey, "value": "decoy"]).execute()
+        for key in matchingKeys {
+          _ = try await client.from("key_value_storage")
+            .insert(["key": key, "value": "match"]).execute()
+        }
+
+        let received = try await withTimeout(.seconds(10)) {
+          await filtered.prefix(matchingKeys.count).collect()
+        }
+
+        let receivedKeys = try received.map {
+          try #require(try $0.record?.decode(as: Entry.self)).key
+        }
+        #expect(Set(receivedKeys) == Set(matchingKeys))
+        #expect(!receivedKeys.contains(decoyKey))
+
+        await channel.unsubscribe()
+      }
+    }
+
     @Test
     func postgresChangesForARelationWithATypedFilter() async throws {
       let client = client

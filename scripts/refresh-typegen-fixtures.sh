@@ -12,10 +12,24 @@ SUPABASE_IMAGE="${SUPABASE_IMAGE:-public.ecr.aws/supabase/postgres:15.19.0.004}"
 # The image postgrest-typegen's own introspection tests use.
 POSTGRES_IMAGE="${POSTGRES_IMAGE:-postgres:15-alpine}"
 
+# provenance.json records only the commit, so the fixtures must come from that commit as it is.
+require_clean_sdk() {
+  local status
+  status="$(git -C "$SDK_DIR" status --porcelain --untracked-files=all -- packages/postgrest-typegen)"
+  if [[ -n "$status" ]]; then
+    echo "refresh-typegen-fixtures: $PACKAGE has uncommitted changes; commit or remove them first" >&2
+    exit 1
+  fi
+}
+require_clean_sdk
+SDK_COMMIT="$(git -C "$SDK_DIR" rev-parse HEAD)"
+
 (cd "$PACKAGE" && bun install --frozen-lockfile >/dev/null)
 
 CONTAINERS=()
-trap 'if ((${#CONTAINERS[@]})); then docker rm -f "${CONTAINERS[@]}" >/dev/null; fi' EXIT
+# Fixtures go to STAGE first, and reach FIXTURES only after the last SDK check passes.
+STAGE="$(mktemp -d)"
+trap 'rm -rf "$STAGE"; if ((${#CONTAINERS[@]})); then docker rm -f "${CONTAINERS[@]}" >/dev/null; fi' EXIT
 
 introspect() {
   local image="$1" out="$2"
@@ -43,7 +57,7 @@ introspect() {
   local port
   port="$(docker port "$id" 5432/tcp | head -n1 | sed 's/.*://')"
   bun "$ROOT/scripts/refresh-typegen-fixtures.ts" "$SDK_DIR" \
-    "postgres://postgres:postgres@127.0.0.1:$port/postgres" "$FIXTURES/$out"
+    "postgres://postgres:postgres@127.0.0.1:$port/postgres" "$STAGE/$out"
 }
 
 mkdir -p "$FIXTURES"
@@ -53,11 +67,19 @@ introspect "$SUPABASE_IMAGE" generator_metadata.json \
 introspect "$POSTGRES_IMAGE" postgrest_typegen_metadata.json \
   "$PACKAGE"/test/introspection/fixtures/*.sql
 
-cat >"$FIXTURES/provenance.json" <<EOF
+require_clean_sdk
+if [[ "$(git -C "$SDK_DIR" rev-parse HEAD)" != "$SDK_COMMIT" ]]; then
+  echo "refresh-typegen-fixtures: the commit in $SDK_DIR changed during the refresh; run it again" >&2
+  exit 1
+fi
+
+cat >"$STAGE/provenance.json" <<EOF
 {
   "postgrestTypegenVersion": "$(cd "$PACKAGE" && bun -e 'console.log(require("./package.json").version)')",
-  "sdkCommit": "$(git -C "$SDK_DIR" rev-parse HEAD)",
+  "sdkCommit": "$SDK_COMMIT",
   "generatorMetadataVersion": $(cd "$PACKAGE" && bun -e 'console.log((await import("./src/types.ts")).GENERATOR_METADATA_VERSION)')
 }
 EOF
+mv "$STAGE/generator_metadata.json" "$STAGE/postgrest_typegen_metadata.json" \
+  "$STAGE/provenance.json" "$FIXTURES/"
 echo "Wrote $FIXTURES"

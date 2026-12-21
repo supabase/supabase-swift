@@ -313,7 +313,7 @@ import Testing
 
     let signOut = Task { [sut] in try await sut.signOut(scope: .global) }
     try #require(await waitUntil(timeout: 5) { refreshStarted.value })
-    try await sut.dependencies.sessionStore.commit(.signedOut(.sessionRevoked, event: .signedOut))
+    try await sut.dependencies.sessionStore.commit(.signedOut(.sessionExpired, event: .signedOut))
     releaseContinuation.yield()
 
     try await signOut.value

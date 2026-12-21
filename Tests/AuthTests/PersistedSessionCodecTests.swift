@@ -58,7 +58,7 @@ struct PersistedSessionCodecTests {
     session.user.factors = [
       Factor(
         id: UUID(),
-        friendlyName: nil,
+        friendlyName: "Authenticator",
         factorType: "totp",
         status: .verified,
         createdAt: Date(),

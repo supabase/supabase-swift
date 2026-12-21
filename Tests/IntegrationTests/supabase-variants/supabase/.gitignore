@@ -7,8 +7,8 @@
 .env.local
 .env.*.local
 
-# Written by a variant's setup command before each start.
-signing_keys.json
+# Written by a variant's setup command before each start, one per variant.
+signing_keys.*.json
 
 # Written by `supabase start`. Each run resolves the service versions afresh, as the main project does.
 supabase.lock

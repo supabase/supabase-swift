@@ -31,32 +31,25 @@ PLATFORM=MACOS ./scripts/xcodebuild.sh
 
 ### macOS test flags
 
-On macOS, every SwiftPM command that compiles the tests needs these flags: `swift test` and
-`swift build --build-tests`. Define them once per shell:
-
-```bash
-SWIFT_FLAGS=(--triple "$(uname -m)-apple-macosx14.0" -Xswiftc -Xfrontend -Xswiftc -enable-cross-import-overlays)
-swift test "${SWIFT_FLAGS[@]}"
-```
+On macOS, every SwiftPM command that compiles the tests needs extra flags. `./scripts/swift-test.sh`
+adds them: it runs `swift test`, or `swift build --build-tests` with `--build-only`. To run
+SwiftPM yourself, copy the flags from that script.
 
 - Why: swift-snapshot-testing 1.19+ records Swift Testing attachments through cross-import
   overlays (`_Testing_Foundation`, `_Testing_AppKit`). Xcode turns them on; SwiftPM does not, so
   `SnapshotTesting` fails to compile with "requires that 'Data' conform to 'Attachable'". The
   overlays need macOS 14, hence the triple. Upstream:
   [pointfreeco/swift-snapshot-testing#1085](https://github.com/pointfreeco/swift-snapshot-testing/issues/1085).
-- Keep `SWIFT_FLAGS` an array and expand it as `"${SWIFT_FLAGS[@]}"`. zsh, the macOS default
-  shell, does not split a plain string, so `swift test $SWIFT_FLAGS` fails with "Unknown option".
-- Linux, plain `swift build`, and Xcode (`./scripts/xcodebuild.sh`) need no flags. On Linux, set
-  `SWIFT_FLAGS=()`: an empty array expands to nothing, so the commands below work unchanged. Library code never imports Swift Testing, so this affects only test builds, not
-  apps that use the SDK.
+- Linux, plain `swift build`, and Xcode (`./scripts/xcodebuild.sh`) need no flags; the script adds
+  none on Linux. Library code never imports Swift Testing, so the flags affect only test builds.
 
 ```bash
 # Run all tests via Swift Package Manager
-swift test "${SWIFT_FLAGS[@]}"
+./scripts/swift-test.sh
 
 # Run tests for a specific module
-swift test "${SWIFT_FLAGS[@]}" --filter AuthTests
-swift test "${SWIFT_FLAGS[@]}" --filter StorageTests
+./scripts/swift-test.sh --filter AuthTests
+./scripts/swift-test.sh --filter StorageTests
 
 # Run tests via Xcode
 PLATFORM=IOS XCODEBUILD_ARGUMENT=test ./scripts/xcodebuild.sh
@@ -64,8 +57,9 @@ PLATFORM=IOS XCODEBUILD_ARGUMENT=test ./scripts/xcodebuild.sh
 # Run integration tests (requires Supabase instance)
 ./scripts/test-integration.sh
 
-# Check that Tests/CompileFailures fixtures fail to compile, with the expected error
-./scripts/check-compile-failures.sh
+# Check that code which must not compile gives the expected diagnostics (macOS and Linux).
+# To re-record one, delete its `diagnostics:` closure and run the test again.
+./scripts/swift-test.sh --filter CompilationTests
 
 # Generate code coverage
 DERIVED_DATA_PATH=~/.derivedData/Debug ./scripts/generate-coverage.sh
@@ -264,6 +258,10 @@ supabase start --runtime native
   env -u SUPABASE_EXPERIMENTAL_STACK supabase stop
   ```
 - Linux has no native stack. There, run plain `supabase start`, which uses Docker.
+- CI installs the CLI's `beta` release channel, so CLI regressions show up before they reach a
+  stable release. To match CI, install it with `brew install supabase/tap/supabase-beta`. Both
+  formulas install the same `supabase` binary, so run `brew unlink supabase` first if you have
+  the stable CLI, and `brew unlink supabase-beta && brew link supabase` to switch back.
 
 ### Running several local projects (worktrees, agents)
 
@@ -328,12 +326,11 @@ Docker stack on macOS, drop the experimental-stack variable, every flag, and the
 ```bash
 export INTEGRATION_TESTS=1  # the suites skip themselves without it
 export SUPABASE_EXPERIMENTAL_STACK=1
-SWIFT_FLAGS=(--triple "$(uname -m)-apple-macosx14.0" -Xswiftc -Xfrontend -Xswiftc -enable-cross-import-overlays)
 cd Tests/IntegrationTests
 supabase start --runtime native --eager
 cd ../..
 export $(scripts/stack-env.sh Tests/IntegrationTests)
-swift test "${SWIFT_FLAGS[@]}" --filter IntegrationTests --no-parallel
+./scripts/swift-test.sh --filter IntegrationTests --no-parallel
 cd Tests/IntegrationTests
 supabase stop
 ```
@@ -394,7 +391,10 @@ another service) does not fit this project; discuss it first.
 
 To run variants alone, name them: `./scripts/test-integration.sh es512 eddsa`. The script runs
 every variant even after an earlier run fails, prints a summary, and exits non-zero if any run
-failed. On the native stack each variant is its own stack (`--stack variant-<name>`), so
+failed. A run fails before its tests when its setup, `supabase start`, or endpoint export fails,
+and it fails when its project does not stop. A setup command writes its files under a name that
+holds `$INTEGRATION_TEST_VARIANT` (for example `signing_keys.es512.json`), so two variants never
+share an input. On the native stack each variant is its own stack (`--stack variant-<name>`), so
 `supabase stack list` shows it. The Docker stack runs the variants one after another on one stack.
 
 Notes on the current variants:

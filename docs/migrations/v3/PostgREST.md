@@ -182,7 +182,7 @@ throws gives kind `.accessToken`. `PostgrestError` is no longer `Codable`.
 } catch PostgrestError.Code.uniqueViolation {
   showDuplicate()
 } catch let error as PostgrestError {
-  if error.code == "PGRST116" { showNotFound() }
+  if error.code == .notExactlyOneRow { showNotFound() }
   print(error.response?.status.code ?? 0, error.response?.requestID ?? "")
 }
 ```

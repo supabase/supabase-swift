@@ -177,7 +177,8 @@ Features:
 
 ## Other Example Apps
 
-This folder also has complete apps. Each one is a target in `Examples.xcodeproj`:
+This folder also has complete apps. Each one is a target in `Examples.xcodeproj`. Build them
+through `Supabase.xcworkspace`:
 
 - **[Reminders](Reminders/README.md)**: a clone of the iOS Reminders app with Auth, Row Level Security, Realtime sync, list sharing, and image attachments. It uses a local Supabase stack with declarative schemas, and it has database tests and UI tests.
 - **SlackClone**: a chat app with Realtime.
@@ -253,7 +254,7 @@ This is the default publishable key for local Supabase development.
 
 ### 4. Running the App
 
-1. Open `Examples.xcodeproj` in Xcode
+1. Open `Supabase.xcworkspace` at the repository root in Xcode
 2. Ensure local Supabase is running (`supabase start`)
 3. Select your target device or simulator
 4. Build and run (⌘R)
@@ -547,6 +548,14 @@ enum ActionState<Success, Failure: Error> {
 - `DetailRow`: Key-value information display
 
 ## Troubleshooting
+
+### "Missing package product 'Supabase'"
+`Examples.xcodeproj` has no reference to the Supabase package. The package comes from
+`Supabase.xcworkspace` at the repository root. Open or build the workspace, not the project:
+
+```bash
+xcodebuild -workspace Supabase.xcworkspace -scheme Reminders build
+```
 
 ### Supabase not running
 ```bash

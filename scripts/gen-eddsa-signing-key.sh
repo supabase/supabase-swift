@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Writes a JWK Set for a local Auth server that signs access tokens with a fresh Ed25519 key.
 #
-#   scripts/gen-eddsa-signing-key.sh Tests/IntegrationTests/supabase-variants/supabase/signing_keys.json
+#   scripts/gen-eddsa-signing-key.sh Tests/IntegrationTests/supabase-variants/supabase/signing_keys.eddsa.json
 #
 # The set holds two keys:
 # - An ES256 key with `key_ops: ["verify"]`, first. The CLI reads the first key to mint the local

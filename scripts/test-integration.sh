@@ -9,7 +9,9 @@
 # A variant is one supabase-variants/<name>.env file, read with `source`. It sets:
 # - FILTER: the `swift test --filter` for its tests, which carry `.variant("<name>")`.
 # - SETUP (optional): a command to run from the repository root before `supabase start`.
-#   VARIANT_SUPABASE_DIR holds the path of supabase-variants/supabase.
+#   VARIANT_SUPABASE_DIR holds the path of supabase-variants/supabase, and
+#   INTEGRATION_TEST_VARIANT the variant's name: write generated files under a name that holds
+#   it, so variants never share an input.
 # - SUPABASE_* overrides of supabase-variants/supabase/config.toml. The CLI maps
 #   SUPABASE_AUTH_EMAIL_ENABLE_CONFIRMATIONS to auth.email.enable_confirmations, and so on.
 #
@@ -27,28 +29,38 @@ export VARIANT_SUPABASE_DIR="$VARIANTS_DIR/supabase"
 
 NATIVE=false
 START_FLAGS=()
-SWIFT_FLAGS=()
 if [[ "$(uname)" == "Darwin" ]]; then
   NATIVE=true
   export SUPABASE_EXPERIMENTAL_STACK=1
   START_FLAGS=(--runtime native --eager)
-  SWIFT_FLAGS=(--triple "$(uname -m)-apple-macosx14.0" -Xswiftc -Xfrontend -Xswiftc -enable-cross-import-overlays)
 fi
 
-# Starts the project in $1, runs `swift test` with the other arguments, and stops the project.
+# Stops the project in $1 (with `--stack <name>` after it, if any). Run from the EXIT trap that
+# start_project sets: it keeps a failed run's status, and fails a passed run whose stop fails, so
+# the next variant never starts on a project that may still be running.
+stop_project() {
+  local status="$1" project="$2"
+  shift 2
+  if ! (cd "$project" && supabase stop "$@"); then
+    echo "test-integration.sh: could not stop $project $*" >&2
+    if [[ $status -eq 0 ]]; then status=1; fi
+  fi
+  exit "$status"
+}
+
+# Starts the project in $1, points the tests at it, and stops it when the calling subshell exits.
 # On the native stack, STACK names the stack, so each variant gets its own and never resumes
 # another variant's settings. The Docker stack has no named stacks, so the variants share one
 # there, one after another. Call it in a subshell: it sets a trap and exports variables.
-run_suite() {
+start_project() {
   local project="$1"
-  shift
   local stack_args=()
   if [[ "$NATIVE" == true && -n "${STACK:-}" ]]; then
     stack_args=(--stack "$STACK")
   fi
 
   # shellcheck disable=SC2064 # expand now: the locals are gone when the trap runs
-  trap "cd '$project' && supabase stop ${stack_args[*]-}" EXIT
+  trap "stop_project \$? '$project' ${stack_args[*]-}" EXIT
   (cd "$project" && supabase start ${START_FLAGS[@]+"${START_FLAGS[@]}"} ${stack_args[@]+"${stack_args[@]}"})
   if [[ "$NATIVE" == true ]]; then
     # The native stack picks its own ports; point the tests at them.
@@ -62,11 +74,19 @@ run_suite() {
     ./scripts/enable-storage-test-features.sh
     export STORAGE_TEST_FEATURES=1
   fi
-  swift test ${SWIFT_FLAGS[@]+"${SWIFT_FLAGS[@]}"} "$@" --no-parallel
 }
 
 run_main() {
-  run_suite "$MAIN_PROJECT" --filter IntegrationTests
+  start_project "$MAIN_PROJECT"
+  ./scripts/swift-test.sh --filter IntegrationTests --no-parallel
+  if [[ "$NATIVE" == true ]]; then
+    # The client span suites compile only with the OpenTelemetry trait, so they need a second
+    # build. macOS only: on Apple platforms OpenTelemetry's default context manager differs from
+    # the one the Linux trait job exercises, so the trait unit suites run here too.
+    ./scripts/swift-test.sh --traits OpenTelemetry \
+      --filter 'PostgrestTelemetryIntegrationTests|PostgrestInstrumentationTests|TracingTests' \
+      --no-parallel
+  fi
 }
 
 run_variant() {
@@ -76,16 +96,17 @@ run_variant() {
     echo "test-integration.sh: no variant '$name' ($file not found)" >&2
     return 1
   fi
+  export INTEGRATION_TEST_VARIANT="$name"
   set -a
   # shellcheck source=/dev/null
   source "$file"
   set +a
   : "${FILTER:?$file sets no FILTER}"
-  export INTEGRATION_TEST_VARIANT="$name"
   if [[ -n "${SETUP:-}" ]]; then
     eval "$SETUP"
   fi
-  STACK="variant-$name" run_suite "$VARIANTS_DIR" --filter "$FILTER"
+  STACK="variant-$name" start_project "$VARIANTS_DIR"
+  ./scripts/swift-test.sh --filter "$FILTER" --no-parallel
 }
 
 runs=("$@")
@@ -100,13 +121,13 @@ passed=()
 failed=()
 for run in "${runs[@]}"; do
   if [[ -n "${GITHUB_ACTIONS:-}" ]]; then echo "::group::$run"; else echo "==> $run"; fi
-  # A plain statement, not `( ... ) || ...`: bash ignores `set -e` inside a subshell on the left
-  # of `||`, so a failed `supabase start` would not stop the run.
+  # Each run is a subshell with `set -e` of its own: a failed setup, start, or endpoint export
+  # ends that run as failed, before its tests. `set +e` here only lets the loop go on.
   set +e
   if [[ "$run" == main ]]; then
-    (run_main)
+    (set -e; run_main)
   else
-    (run_variant "$run")
+    (set -e; run_variant "$run")
   fi
   status=$?
   set -e
