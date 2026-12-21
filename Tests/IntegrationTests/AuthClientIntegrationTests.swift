@@ -1196,8 +1196,12 @@ struct AuthClientIntegrationTests {
     let kid = try #require(decoded.header["kid"] as? String)
     expectNoDifference(decoded.signature.count, signatureLength)
 
-    let url = URL(string: "\(DotEnv.supabaseURL)/auth/v1/.well-known/jwks.json")!
-    let (data, _) = try await URLSession.shared.data(from: url)
+    // Auth sends the key set with `max-age=600`, and the ES384 and ES512 runs share this project's
+    // URL, so skip URLCache.shared: it would serve the previous run's key set.
+    var request = URLRequest(
+      url: URL(string: "\(DotEnv.supabaseURL)/auth/v1/.well-known/jwks.json")!)
+    request.cachePolicy = .reloadIgnoringLocalCacheData
+    let (data, _) = try await URLSession.shared.data(for: request)
     let jwk = try #require(try JSONDecoder().decode(JWKS.self, from: data).key(for: kid))
     expectNoDifference(jwk.kty, "EC")
     expectNoDifference(jwk.crv, crv)
