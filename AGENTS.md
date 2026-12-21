@@ -304,10 +304,14 @@ cd Tests/IntegrationTests
 supabase start
 supabase db reset
 cd ../..
-swift test --filter IntegrationTests
+INTEGRATION_TESTS=1 swift test --filter IntegrationTests --no-parallel
 cd Tests/IntegrationTests
 supabase stop
 ```
+
+The integration suites run only when `INTEGRATION_TESTS` is set. Without it, every suite is skipped and the run still reports success. `scripts/test-integration.sh` and CI set it for you.
+
+The tests connect to `127.0.0.1:54321`. Stop any other local Supabase stack on that port first.
 
 ## Important Notes for AI Coding Agents
 
