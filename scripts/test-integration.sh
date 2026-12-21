@@ -33,7 +33,8 @@ run_suite() {
 }
 
 run_suite Tests/IntegrationTests --filter IntegrationTests --skip verifyOTPForSecureEmailChange \
-  --skip claimsVerifiesEdDSALocallyAgainstJWKS
+  --skip claimsVerifiesEdDSALocallyAgainstJWKS --skip SessionLimits
 run_suite Tests/IntegrationTests/supabase-secure-email-change --filter verifyOTPForSecureEmailChange
 ./scripts/gen-eddsa-signing-key.sh Tests/IntegrationTests/supabase-eddsa/supabase/signing_keys.json
 run_suite Tests/IntegrationTests/supabase-eddsa --filter claimsVerifiesEdDSALocallyAgainstJWKS
+run_suite Tests/IntegrationTests/supabase-session-limits --filter SessionLimits

@@ -1,0 +1,109 @@
+# A fourth, minimal local Supabase project used only by the spec tests in
+# `AuthSessionSignOutSpecTests.OnAStackWithSessionLimits`.
+#
+# A scenario of a capability spec in supabase/sdk can name a setting of the Auth server that
+# differs from the default. Its test then needs a stack that has that setting. These scenarios
+# name two: a session inactivity timeout, and a refresh token reuse interval of 0 seconds. With the
+# timeout, every session on this stack ends 2 seconds after its last token refresh, so the rest of
+# the suite cannot run here.
+#
+# Non-Auth services are disabled here since this project only exists to run those tests.
+#
+# See DEVELOPMENT.md for how this is wired into CI and local runs.
+project_id = "IntegrationTestsSessionLimits"
+
+[api]
+enabled = true
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[api.tls]
+enabled = false
+
+[db]
+major_version = 15
+
+[db.pooler]
+enabled = false
+
+[db.migrations]
+schema_paths = []
+
+[db.seed]
+enabled = false
+
+[realtime]
+enabled = false
+
+[studio]
+enabled = false
+
+[local_smtp]
+enabled = false
+
+[storage]
+enabled = false
+
+[auth]
+enabled = true
+site_url = "http://127.0.0.1:3000"
+additional_redirect_urls = ["https://127.0.0.1:3000", "http://localhost:3000"]
+jwt_expiry = 3600
+enable_refresh_token_rotation = true
+# The first setting this project exists to change relative to ../supabase/config.toml. The server
+# does not accept a used refresh token again, apart from the one just before the current one.
+refresh_token_reuse_interval = 0
+enable_signup = true
+enable_anonymous_sign_ins = true
+enable_manual_linking = true
+minimum_password_length = 6
+password_requirements = ""
+
+# The second setting this project exists to change. A session that sends no token refresh for
+# this long ends. `SpecStack.sessionInactivityTimeout` in the spec tests holds the same value.
+[auth.sessions]
+inactivity_timeout = "2s"
+
+[auth.rate_limit]
+email_sent = 100
+sms_sent = 30
+anonymous_users = 30
+token_refresh = 150
+sign_in_sign_ups = 100
+token_verifications = 100
+
+[auth.email]
+enable_signup = true
+double_confirm_changes = true
+enable_confirmations = false
+secure_password_change = false
+max_frequency = "1s"
+otp_length = 6
+otp_expiry = 3600
+
+[auth.sms]
+enable_signup = false
+enable_confirmations = false
+template = "Your code is {{ .Code }}"
+max_frequency = "5s"
+
+[auth.mfa]
+max_enrolled_factors = 10
+
+[auth.mfa.totp]
+enroll_enabled = false
+verify_enabled = false
+
+[auth.mfa.phone]
+enroll_enabled = false
+verify_enabled = false
+otp_length = 6
+template = "Your code is {{ .Code }}"
+max_frequency = "5s"
+
+[edge_runtime]
+enabled = false
+
+[analytics]
+enabled = false
