@@ -34,8 +34,8 @@ struct GetUsernameAndStatus {
   var nameParam: String
 }
 
-/// The typed `rpc(_:)` against a live PostgREST: a scalar function, a void one, and a set-returning
-/// one whose rows take a filter.
+/// The typed `rpc(_:)` against a live PostgREST: a scalar function, a void one, a set-returning
+/// one whose rows take a filter, and one that returns one row or none.
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["INTEGRATION_TESTS"] != nil))
 struct PostgrestFunctionIntegrationTests {
   let client = try! PostgrestClient(
@@ -74,5 +74,24 @@ struct PostgrestFunctionIntegrationTests {
       .where { $0.status.eq("OFFLINE") }
       .execute().value
     #expect(filteredOut.isEmpty)
+  }
+
+  /// `message_by_id` returns `public.messages`, not a set, through the generated method.
+  @Test
+  func aFunctionReturningOneRowReturnsTheRow() async throws {
+    let message = try await client.rpc.messageByID(messageID: 1).execute().value
+    #expect(message?.id == 1)
+    #expect(message?.username == "supabot")
+  }
+
+  /// For an id with no message the function returns `NULL`, which PostgREST answers with an object
+  /// whose every field is `null`.
+  @Test
+  func aFunctionReturningNoRowReturnsNil() async throws {
+    let message = try await client.rpc.messageByID(messageID: -1).execute().value
+    #expect(message == nil)
+
+    let readOnly = try await client.rpc.messageByID(messageID: -1).readOnly().execute().value
+    #expect(readOnly == nil)
   }
 }

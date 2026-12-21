@@ -1,4 +1,4 @@
--- One column per Postgres date/time type that supabase-typegen maps to `Date`, for
+-- One column per Postgres date/time type that supabase-typegen maps to `Date` or `_PostgresDate`, for
 -- PostgrestTemporalRoundTripIntegrationTests.
 CREATE TABLE temporal_values (
   id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

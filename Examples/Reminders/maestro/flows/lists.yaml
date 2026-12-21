@@ -20,7 +20,14 @@ env:
 - assertVisible:
     id: listEditor.save
     enabled: false
-- eraseText: 10
+# Start again in a new editor. Erasing the spaces and typing the name in the
+# same field adds a stray character on some simulators.
+- tapOn:
+    id: listEditor.cancel
+- tapOn:
+    id: home.addList
+- tapOn:
+    id: listEditor.name
 - inputText: Groceries
 - tapOn:
     id: listEditor.color.green

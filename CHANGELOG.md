@@ -1,5 +1,48 @@
 # Changelog
 
+## [3.0.0-alpha.5](https://github.com/supabase/supabase-swift/compare/v3.0.0-alpha.4...v3.0.0-alpha.5) (2026-12-17)
+
+
+### Features
+
+* add unavailable stubs that name the v3 replacement for common v2 names ([#1946](https://github.com/supabase/supabase-swift/issues/1946)) ([0a8943a](https://github.com/supabase/supabase-swift/commit/0a8943acfa89f0310672108e7f6a41e2159eab4c))
+* **postgrest,typegen:** add _PostgresDate for date columns ([#1951](https://github.com/supabase/supabase-swift/issues/1951)) ([3e3e9da](https://github.com/supabase/supabase-swift/commit/3e3e9daab67eb7e1d483cc2d93f34fe0b276fb72))
+* **postgrest:** emit an OpenTelemetry client span and duration metric per call ([#1885](https://github.com/supabase/supabase-swift/issues/1885)) ([489beb9](https://github.com/supabase/supabase-swift/commit/489beb9dd9f45d305827a814854e1d639ee24cd4))
+* **postgrest:** name common PGRST error codes on PostgrestError.Code ([#1945](https://github.com/supabase/supabase-swift/issues/1945)) ([a83c131](https://github.com/supabase/supabase-swift/commit/a83c13190ee2c36b33cb7f439a615e333a71b5ab))
+* **supabase:** expose initialRefreshTimeout on SupabaseClient.Configuration.Auth ([#1949](https://github.com/supabase/supabase-swift/issues/1949)) ([e3eca10](https://github.com/supabase/supabase-swift/commit/e3eca10deb9875784f0130be7b5c905c5d9f01cf))
+* **typegen:** generate typed RPC calls for functions that return one row ([#1940](https://github.com/supabase/supabase-swift/issues/1940)) ([5ffcb07](https://github.com/supabase/supabase-swift/commit/5ffcb07bf4c2051cbad4f8fc9017b221b1e92ee6))
+* **typegen:** make generated rows Equatable and Hashable ([#1954](https://github.com/supabase/supabase-swift/issues/1954)) ([94bf2c3](https://github.com/supabase/supabase-swift/commit/94bf2c365feb79a52c26fc43b336082fc8a1cd8e))
+
+
+### Bug Fixes
+
+* **auth:** check nbf in claims only after local verification, with 60s skew ([#1934](https://github.com/supabase/supabase-swift/issues/1934)) ([1d76e73](https://github.com/supabase/supabase-swift/commit/1d76e7369d7ef22667355985eff7c35cd195e64f))
+* **auth:** remove SignOutReason.sessionRevoked and report server-ended sessions as sessionExpired ([#1956](https://github.com/supabase/supabase-swift/issues/1956)) ([7b061a9](https://github.com/supabase/supabase-swift/commit/7b061a9c2e0cea22a88f2333c59591cfb5ed6136))
+* **ci:** wait for the iOS simulator to boot before xcodebuild tests ([#1950](https://github.com/supabase/supabase-swift/issues/1950)) ([9525ff5](https://github.com/supabase/supabase-swift/commit/9525ff5d3eb961c55da4e5611ec4d148e4e14d92))
+* **examples:** fix the Reminders Maestro lists flow and run.sh, and say to build through the workspace ([#1944](https://github.com/supabase/supabase-swift/issues/1944)) ([4fb5d01](https://github.com/supabase/supabase-swift/commit/4fb5d019d9a9db90f76481d2bfbc1e29111bb6ad))
+* **postgrest:** reject @Default combined with @Generated ([#1979](https://github.com/supabase/supabase-swift/issues/1979)) ([dd73758](https://github.com/supabase/supabase-swift/commit/dd73758ffea45482735b0d93d50a34d787fa05b6))
+* **realtime:** quote array-literal-unsafe elements in postgres changes in filter ([#1937](https://github.com/supabase/supabase-swift/issues/1937)) ([9141e08](https://github.com/supabase/supabase-swift/commit/9141e0895711c9122d88c7d0a6959baa1983ca44))
+* **retry:** end retries on a Retry-After over the cap, and ignore Retry-After: 0 ([#1957](https://github.com/supabase/supabase-swift/issues/1957)) ([d7e4e88](https://github.com/supabase/supabase-swift/commit/d7e4e880727b9b2618fb487e43ed081b1726bdf6))
+* **storage:** retry 408, 429 and 5xx in resumable uploads with the spec's retry bounds ([#1941](https://github.com/supabase/supabase-swift/issues/1941)) ([b32a36d](https://github.com/supabase/supabase-swift/commit/b32a36dc59d78a9d94eb690d7511380823f83ee2))
+
+## [3.0.0-alpha.4](https://github.com/supabase/supabase-swift/compare/v3.0.0-alpha.3...v3.0.0-alpha.4) (2026-12-04)
+
+
+### Features
+
+* **auth:** verify EdDSA (Ed25519) tokens locally in claims() ([#1901](https://github.com/supabase/supabase-swift/issues/1901)) ([bfe79da](https://github.com/supabase/supabase-swift/commit/bfe79daf97f025275bac0156e571a9c1b26a5650))
+* **postgrest:** let typed writes set a date or time column to the server's time ([#1916](https://github.com/supabase/supabase-swift/issues/1916)) ([ed74c55](https://github.com/supabase/supabase-swift/commit/ed74c5552469d6fd9c0e369d5eaabf2f84592f9a))
+
+
+### Bug Fixes
+
+* **auth:** keep a sign-out over a late MFA verify or identity link, and stop replaying transient refresh failures ([#1929](https://github.com/supabase/supabase-swift/issues/1929)) ([9fbcae7](https://github.com/supabase/supabase-swift/commit/9fbcae7bf40151cbb3aac4ab1f9d769e054212c4))
+* drop apikey and Authorization on a cross-origin redirect ([#1904](https://github.com/supabase/supabase-swift/issues/1904)) ([f039ca3](https://github.com/supabase/supabase-swift/commit/f039ca37296f5100708e62e1df61bf4c809246c5))
+* **examples:** scope storage policies by owner and remove the SlackClone email role grant ([#1924](https://github.com/supabase/supabase-swift/issues/1924)) ([12584d2](https://github.com/supabase/supabase-swift/commit/12584d2fadb7b354ee765ca6e500b48a49d1df55))
+* **helpers:** create the spool and download temp files with mode 0600 ([#1925](https://github.com/supabase/supabase-swift/issues/1925)) ([8a251bc](https://github.com/supabase/supabase-swift/commit/8a251bce59d80bd4a42310c2b17ab9c6fafaf8a9))
+* restore green CI on main (watchOS simulator, Linux nightly, Linux upload cancel) ([#1930](https://github.com/supabase/supabase-swift/issues/1930)) ([d974632](https://github.com/supabase/supabase-swift/commit/d974632bcc5c7f80113768121ba3c13b7644e513))
+* **storage:** bind resumable uploads to the user and bound the upload loop ([#1910](https://github.com/supabase/supabase-swift/issues/1910)) ([f0b5bdb](https://github.com/supabase/supabase-swift/commit/f0b5bdbc578369f7c711c5c40c18c886c942b9d8))
+
 ## [3.0.0-alpha.3](https://github.com/supabase/supabase-swift/compare/v3.0.0-alpha.2...v3.0.0-alpha.3) (2026-11-27)
 
 

@@ -1,13 +1,7 @@
 # Code Style and Conventions
 
-## Swift Style
-
-- Use 2 spaces for indentation (configured in `.editorconfig`)
-- Enable strict concurrency checking (`StrictConcurrency` feature)
-- Use `ExistentialAny` feature for explicit existential types
-- Follow Swift API Design Guidelines
-- Prefer `async/await` over completion handlers
-- Mark types as `Sendable` where appropriate for concurrency safety
+These rules need judgment. The rules a tool can check are custom rules in `.swiftlint.yml`, and
+`./scripts/precommit.sh` runs them. Do not restate a lint rule here.
 
 ## Enum-like Values
 
@@ -41,8 +35,7 @@
 
 These rules add to the Swift API Design Guidelines. They make the same idea read the same way in every module.
 
-- **Acronyms.** Write acronyms in uniform case in every public name: `ID`, `URL`, `URI`, `JWT`, `OTP` (`userID`, `redirectURL`, `jwksURI`; `id` and `url` when they start a name). Never write `Id`, `Url`, or `Uri`. When the wire key differs, map it in `CodingKeys` (see "Codable Conformance").
-- **One concept, one type, one name.** A concept has one Swift type and one name, in requests and in responses. Links and endpoints are `URL`. An ID is `UUID` when the wire format guarantees a UUID. An opaque ID, such as the OAuth authorization ID, is `String`. Spans are `Duration`, and points in time are `Date`; never `TimeInterval`. A typed wrapper the SDK accepts (`CacheControl`, `WebSocketCloseCode`) is also the type it returns. Metadata is `JSONObject`, not a spelled-out `[String: JSONValue]`.
+- **One concept, one type, one name.** A concept has one Swift type and one name, in requests and in responses. Links and endpoints are `URL`. An ID is `UUID` when the wire format guarantees a UUID. An opaque ID, such as the OAuth authorization ID, is `String`. A typed wrapper the SDK accepts (`CacheControl`, `WebSocketCloseCode`) is also the type it returns. Metadata is `JSONObject`, not a spelled-out `[String: JSONValue]`.
 - **Same setting, same name.** A setting that means the same thing in two modules has the same name and type (`redirectTo`, `observesAppLifecycle`, `retryEnabled`, `clock`). A facade option has the same name as the module field it forwards to.
 - **Booleans.** Boolean properties and settings read as assertions: `isEnabled`, `isPrivate`, `observesAppLifecycle`.
 - **Type suffixes.** `<Action>Options` is a struct of optional request settings (see "Method Parameters"). `<Noun>Result` is a closed enum of outcomes. `<Noun>Page` is one page of a paged list. `<Owner>Status` is a state value. A request payload is named for its action (`CreateOAuthClient`), not `*Params` or `*Attributes`, and is passed without a label. A plain value gets a plain noun. A term of art from the server or a standard keeps its name, even when it breaks these suffixes: `PasskeyRegistrationOptions` carries the W3C WebAuthn credential creation options, and the server calls its endpoint `passkeys/registration/options`.
@@ -57,14 +50,12 @@ These rules add to the Swift API Design Guidelines. They make the same idea read
 
 ## Client Configuration
 
-- Client setup types end in `Configuration`. Per-call settings end in `Options` (see "Method Parameters"). Never use one suffix for the other, and never use `Config`.
 - Each module client has `init(configuration: <Module>Client.Configuration)`. The configuration is a struct nested in the client, and it holds every setting, `url` included. Clients have no flat convenience inits.
 - Each client exposes the value it was created with as `public let configuration`. Every configuration field is `public var`.
 - Configuration init parameters come in this order: `url`, required module fields, `headers: HTTPFields = [:]`, optional module fields, `http: HTTPClientConfiguration`, `logger: Logger` (never optional; defaults to `supabaseDefaultLogger(label: "io.supabase.<module>")`), `encoder`/`decoder`, `retryEnabled`, `clock`.
 - An HTTP module has no `accessToken` setting. The caller adds `AccessTokenMiddleware` to `http.middlewares`; that is the one way to put a token on a request (see ARCHITECTURE.md "HTTP Layer"). Realtime is the one exception: its socket needs the token outside any HTTP request, so `RealtimeClient.Configuration.accessToken` is its only token source, and it also covers `httpSend`.
 - Every module that retries takes `retryEnabled:`. Every module that waits or retries takes a `clock:`, behind `@_spi(Testing)`: it is a test hook, not a user setting.
 - The facade follows the same naming: `SupabaseClient(supabaseURL:supabaseKey:configuration:)` takes a `SupabaseClient.Configuration`, with one nested type per sub-client (`SupabaseClient.Configuration.Auth`, `.Database`, `.Storage`, `.Functions`, `.Realtime`) and `.Global` for shared settings. A facade type never reuses a module configuration type, because the facade derives `url` and the key itself.
-- Public header APIs use `HTTPFields` and `HTTPField.Name`, never `[String: String]`.
 
 ## Streams and Events
 
@@ -120,26 +111,6 @@ These are deliberate exceptions. They keep their inline parameters:
 - Realtime `postgresChanges(...)`. Its parameters describe the subscription, so rule 1 applies.
 - Initializers of configuration, model, error, and options types.
 
-## File Headers
-
-Use standard file headers with copyright:
-
-```swift
-//
-//  FileName.swift
-//  ModuleName
-//
-//  Created by Author Name on DD/MM/YY.
-//
-```
-
-## Module Organization
-
-- Each module is independent and can be used standalone
-- Use `@_exported import` in main Supabase module to re-export all sub-modules
-- Keep module dependencies minimal
-- Prefer protocol-oriented design
-
 ## Codable Conformance
 
 - Only conform a type to the direction the SDK actually uses: a type the SDK
@@ -160,22 +131,14 @@ Use standard file headers with copyright:
   symmetry" — dead coders accumulate and mislead readers about how the type
   is actually used. See `docs/migrations/v3/` for prior cleanup along these
   lines (the SDK-1473 pass).
-- SDK models map wire keys with explicit `CodingKeys` that spell the literal wire key
-  (`case userID = "user_id"`). Do not set `keyDecodingStrategy` or `keyEncodingStrategy` on SDK
-  coders: a key strategy fights acronym names and silently drops fields that have their own
-  `CodingKeys`.
 
 ## Error Handling
-
-- Report issues using `IssueReporting` (from swift-issue-reporting on Swift 6.4+, from
-  xctest-dynamic-overlay on earlier toolchains — see the comment atop `Package@swift-6.2.swift`)
 
 ### The error model
 
 - **One error per module.** Each module has one public error struct, `<Module>Error`. It conforms
   to `SupabaseError` and lives in its own module, never in Helpers. Its fields are `kind`,
-  `message`, `code`, `response`, and `underlyingError`. Errors are not `Equatable`. Public API uses
-  untyped `throws`.
+  `message`, `code`, `response`, and `underlyingError`.
 - **Kinds.** `Kind` is a nested open-set struct. Every module defines `server`, `transport`,
   `decoding`, and `invalidRequest`. Every module that can send an access token also defines
   `accessToken`. A module adds its own kinds only for failures these cannot describe
@@ -183,9 +146,6 @@ Use standard file headers with copyright:
 - **Server codes.** A machine-readable code from the server is `public var code: <Module>Error.Code?`.
   `Code` is a nested open set (see "Enum-like Values"). It is `nil` when the server sent no code;
   never use a placeholder such as `.unknown`. Store the code once.
-- **Retry classification.** Retry decisions belong to the SDK, so no public error exposes
-  `isRetryable`, and `SupabaseError` does not require it. A module that retries on its own keeps
-  the flag at `package` access and derives it from `kind` by default, as `RealtimeError` does.
 - **Wrapping.** A client-side refusal (a value that cannot be encoded, a URL that cannot be built)
   is `.invalidRequest`, with the cause in `underlyingError`. A `DecodingError` from a 2xx body is
   `.decoding`. A `URLError` is `.transport`; an HTTP timeout is `.transport` with
@@ -227,53 +187,19 @@ SDK-1793.
 
 ## Testing Conventions
 
-This project uses the [Swift Testing](https://developer.apple.com/documentation/testing) framework, and only Swift Testing — do not use XCTest or `XCTestCase`.
-
-- Test files should mirror source file structure (`Foo.swift` → `FooTests.swift`)
-- Suite naming: the type name matches the file name (`FooTests.swift` → `struct FooTests`), with an explicit `@Suite` attribute even when no custom name/tags are needed
-- Test function names drop the `test` prefix (the `@Test` attribute already conveys that) — write `fooBehavior()`, not `testFooBehavior()`
-- Use `@testable import` for internal access
-- Prefer `#expect`/`#require` for assertions; `#expect(x != nil, "message")` reads the same as `XCTAssertNotNil(x, "message")` did
-- `expectNoDifference` (CustomDump) and `withExpectedIssue`/`reportIssue` (IssueReporting) work unchanged at call sites
-- Use snapshot testing for complex data structures (via swift-snapshot-testing); `assertSnapshot`/`assertInlineSnapshot` work inside `@Test` functions
+- A test file mirrors its source file (`Foo.swift` → `FooTests.swift`, `@Suite struct FooTests`).
+- Use snapshot testing (swift-snapshot-testing) for complex data structures.
 - Stub HTTP at the `ClientTransport` seam with `ClosureTransport` or `RecordingTransport` from
   TestHelpers, passed as `http: HTTPClientConfiguration(transport:)`. Facade tests pass it through
   `global.http`. `RecordingTransport.stub(_:_:status:data:headers:) { snapshot }` answers a method
   and path and compares an inline curl snapshot of the request. Use `URLProtocol` only in the tests
   of the URLSession adapters (`URLSessionTransportTests`, `WebSocketTests`). Do not copy these
   stubs into a test target.
-- Use CustomDump for test assertions with better output
-- Keep integration tests separate in `IntegrationTests` directory
-- Test targets get full Swift 6 language mode checking, matching production targets
-
-Example test structure (Swift Testing):
-
-```swift
-import Testing
-@testable import ModuleName
-
-@Suite
-struct FeatureTests {
-  @Test
-  func featureBehavior() {
-    // Arrange
-    let input = "test"
-
-    // Act
-    let result = feature(input)
-
-    // Assert
-    #expect(result == expected)
-  }
-}
-```
 
 ## Documentation
 
-- Every public symbol has a `///` summary, including the static members of open sets and the
-  properties of error structs.
-- Every public `throws` function has a `- Throws:` line that names the module error and the
-  conditions.
+- The `///` summary rule (AGENTS.md) covers the static members of open sets and the properties of
+  error structs. A `- Throws:` line names the module error and the conditions.
 - Every library product has a `Sources/<Module>/<Module>.docc` catalog. Its landing page follows one
   template: a one-line summary, `## Overview`, then `## Topics` with `### Essentials` (the
   articles), the type groups, and `### Errors` last. Each catalog has a `HandlingErrors` article

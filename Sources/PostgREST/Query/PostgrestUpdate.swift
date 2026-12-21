@@ -131,6 +131,47 @@ public struct _PostgrestUpdate<R: _PostgrestWritableRelation>: Encodable, Sendab
     }
   }
 
+  /// Assigns ``_PostgresDayWrite/serverTime`` to a `date` column.
+  ///
+  /// ```swift
+  /// $0.dueOn = .serverTime   // {"due_on": "now"}
+  /// ```
+  ///
+  /// A ``_PostgresDate`` still goes to the overload that takes the column's own type.
+  ///
+  /// - Parameter keyPath: A key path to one of the relation's `_PostgresDate` columns.
+  public subscript(
+    dynamicMember keyPath: KeyPath<R.Columns, _PostgrestColumn<R, _PostgresDate>>
+  ) -> _PostgresDayWrite {
+    @available(
+      *, unavailable,
+      message: "An update names the columns it writes; it does not read them back."
+    )
+    get { fatalError("_PostgrestUpdate is write-only") }
+    set {
+      values[R.columns[keyPath: keyPath].postgrestExpression] = PostgrestUpdateValue(newValue)
+    }
+  }
+
+  /// Assigns ``_PostgresDayWrite/serverTime`` to a nullable `date` column.
+  ///
+  /// The assigned type is not optional, so `nil` and a `_PostgresDate?` still go to the overload
+  /// that takes the column's own type.
+  ///
+  /// - Parameter keyPath: A key path to one of the relation's nullable `_PostgresDate` columns.
+  public subscript(
+    dynamicMember keyPath: KeyPath<R.Columns, _PostgrestNullableColumn<R, _PostgresDate>>
+  ) -> _PostgresDayWrite {
+    @available(
+      *, unavailable,
+      message: "An update names the columns it writes; it does not read them back."
+    )
+    get { fatalError("_PostgrestUpdate is write-only") }
+    set {
+      values[R.columns[keyPath: keyPath].postgrestExpression] = PostgrestUpdateValue(newValue)
+    }
+  }
+
   /// Encodes the assigned columns as one object, keyed by database column name.
   ///
   /// A column assigned `nil` encodes as an explicit `null`.

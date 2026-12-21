@@ -56,6 +56,10 @@ struct DatabaseModel: Equatable {
     var typeSchema: String
     /// The id of the enum type of the column, or of its elements for an array column.
     var enumID: Int?
+    /// Whether an insert may leave the column out: the document says so, or the column belongs to
+    /// a view that accepts inserts. The catalog has no default for a view column, and the base
+    /// table's default or an `INSTEAD OF` trigger fills one the insert leaves out; without this a
+    /// view column that postgrest-typegen infers `NOT NULL` would be required in `Draft`.
     var hasDefault: Bool
     var identityGeneration: IdentityGeneration?
     var isGenerated: Bool
@@ -270,6 +274,8 @@ extension DatabaseModel {
           .sorted { ($0.ordinalPosition, $0.name) < ($1.ordinalPosition, $1.name) }
         let positions = Dictionary(
           columns.map { ($0.name, $0.ordinalPosition) }, uniquingKeysWith: { first, _ in first })
+        let acceptsInserts =
+          if case .view(isInsertEnabled: true, _) = kind { true } else { false }
         return Relation(
           name: QualifiedName(schema: relation.schema, name: relation.name),
           kind: kind,
@@ -280,7 +286,7 @@ extension DatabaseModel {
               format: column.format,
               typeSchema: column.typeSchema,
               enumID: enumIDs[QualifiedName(schema: column.typeSchema, name: element)],
-              hasDefault: column.hasDefault,
+              hasDefault: column.hasDefault || acceptsInserts,
               identityGeneration: column.identityGeneration,
               isGenerated: column.isGenerated,
               isNullable: column.isNullable

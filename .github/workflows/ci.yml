@@ -236,9 +236,9 @@ jobs:
             ${{ runner.os }}-spm-${{ matrix.config }}-${{ hashFiles('**/Package.resolved') }}-
             ${{ runner.os }}-spm-${{ matrix.config }}-
       - run: swift build -c ${{ matrix.config }}
-      - name: Check compile-failure fixtures
+      - name: Run CompilationTests
         if: matrix.config == 'debug'
-        run: ./scripts/check-compile-failures.sh debug
+        run: ./scripts/swift-test.sh --filter CompilationTests
 
   # Each suite runs in its own job so the slow ones overlap instead of queueing behind one
   # another. The nightly toolchain only runs outside pull requests: it is allowed to fail, so
@@ -300,7 +300,7 @@ jobs:
       - name: "Test Swift Package (OpenTelemetry trait)"
         if: matrix.suite == 'opentelemetry'
         timeout-minutes: ${{ env.SWIFT_NIGHTLY == 'true' && 7 || 30 }}
-        run: swift test --traits OpenTelemetry --filter SupabaseTests
+        run: swift test --traits OpenTelemetry --filter 'SupabaseTests|PostgRESTTests'
       - name: "Test supabase-typegen"
         if: matrix.suite == 'typegen'
         timeout-minutes: ${{ env.SWIFT_NIGHTLY == 'true' && 3 || 30 }}
@@ -389,6 +389,15 @@ jobs:
           --filter IntegrationTests --skip verifyOTPForSecureEmailChange
           --skip claimsVerifiesEdDSALocallyAgainstJWKS --skip claimsVerifiesES384LocallyAgainstJWKS
           --skip claimsVerifiesES512LocallyAgainstJWKS --no-parallel
+      # The client span suites compile only with the OpenTelemetry trait, so they need a second
+      # build. macOS only. The trait unit suites run here too: on Apple platforms OpenTelemetry's
+      # default context manager differs from the one the Linux trait job exercises.
+      - name: "Run PostgREST Telemetry Tests (OpenTelemetry trait)"
+        if: matrix.name == 'macOS'
+        run: >-
+          swift test ${{ matrix.swift-flags }} --traits OpenTelemetry
+          --filter 'PostgrestTelemetryIntegrationTests|PostgrestInstrumentationTests|TracingTests'
+          --no-parallel
       - name: "Stop Supabase"
         working-directory: Tests/IntegrationTests
         if: always()
@@ -717,6 +726,8 @@ jobs:
           echo "SwiftLint $INSTALLED"
       - name: Run SwiftLint
         run: swiftlint lint --strict
+      - name: Check that every custom SwiftLint rule fires
+        run: ./scripts/check-lint-rules.sh
 
   ci-success:
     name: CI Success

@@ -41,6 +41,14 @@ struct SupabaseTypegenOutputTests {
   }
 
   @Test
+  func rowsAreEquatableAndHashable() {
+    let note = PersonalNotes(id: 1, body: "a")
+    #expect(note == PersonalNotes(id: 1, body: "a"))
+    #expect(note != PersonalNotes(id: 1, body: "b"))
+    #expect(Set([note, PersonalNotes(id: 1, body: "a")]).count == 1)
+  }
+
+  @Test
   func snakeCaseColumnKeepsItsName() {
     #expect(Posts.columns.discussionID.postgrestExpression == "discussion_id")
     #expect(Todos.columns.isComplete.postgrestExpression == "is_complete")
@@ -140,5 +148,26 @@ struct SupabaseTypegenOutputTests {
 
     #expect(echoed == [1, 2])
     #expect(transport.requests.first?.body.map { String(decoding: $0, as: UTF8.self) } == "[1,2]")
+  }
+
+  @Test
+  func generatedFunctionReturningOneRowDecodesTheRow() async throws {
+    let (client, _) = try recordingClient(
+      body: #"{"id":7,"channel_id":1,"data":null,"message":"hi","username":"supabot"}"#)
+    let message = try await client.rpc.messageByID(messageID: 7).execute().value
+
+    #expect(message?.id == 7)
+    #expect(message?.message == "hi")
+  }
+
+  /// PostgREST answers a function that returns a `NULL` row with an object whose every field is
+  /// `null`.
+  @Test
+  func generatedFunctionReturningOneRowDecodesAnAllNullRowAsNil() async throws {
+    let (client, _) = try recordingClient(
+      body: #"{"id":null,"channel_id":null,"data":null,"message":null,"username":null}"#)
+    let message = try await client.rpc.messageByID(messageID: 0).execute().value
+
+    #expect(message == nil)
   }
 }

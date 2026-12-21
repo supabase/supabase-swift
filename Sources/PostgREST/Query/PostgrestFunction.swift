@@ -34,7 +34,8 @@ public protocol _PostgrestFunction: Encodable, Sendable {
 
   /// What the function returns, decoded from the response. Defaults to `Void` for a function that
   /// returns nothing. Spell a set-returning function as an array of a relation, `[Todo]`, to filter
-  /// and order its rows.
+  /// and order its rows, and one that returns one row as an optional relation, `Todo?`, so a `NULL`
+  /// result decodes as `nil`.
   associatedtype Result: Sendable = Void
 }
 
@@ -77,14 +78,32 @@ public struct _PostgrestFunctionQuery<Result: Sendable>: Sendable {
 extension _PostgrestFunctionQuery where Result: Decodable {
   /// Sends the call and decodes its result.
   ///
+  /// A function that is not set-returning and returns a row, spelled as an optional relation such
+  /// as `Todo?`, decodes as `nil` when it returns `NULL`. PostgREST answers that with an object
+  /// whose every field is `null`, which Postgres also counts as `NULL`.
+  ///
   /// - Throws: ``PostgrestError`` when the request fails or the response cannot be decoded.
   @discardableResult
   public func execute() async throws -> PostgrestResponse<Result> {
     try await request.execute(on: client) { [client] in
-      try client.configuration.typedDecoder.decode(Result.self, from: $0)
+      let body = Self.isNoRow($0) ? Data("null".utf8) : $0
+      return try client.configuration.typedDecoder.decode(Result.self, from: body)
     }
   }
+
+  /// Whether `Result` is an optional relation row and `body` is an object with no non-null field.
+  private static func isNoRow(_ body: Data) -> Bool {
+    guard Result.self is any OptionalRelationRow.Type,
+      let object = try? JSONSerialization.jsonObject(with: body) as? [String: Any]
+    else { return false }
+    return object.values.allSatisfy { $0 is NSNull }
+  }
 }
+
+/// An optional relation row, the result of a function that returns one row or `NULL`.
+private protocol OptionalRelationRow {}
+
+extension Optional: OptionalRelationRow where Wrapped: _PostgrestRelation {}
 
 extension _PostgrestFunctionQuery where Result == Void {
   /// Sends the call to a function that returns nothing.

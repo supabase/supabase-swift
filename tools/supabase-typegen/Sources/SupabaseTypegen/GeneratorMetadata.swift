@@ -50,7 +50,10 @@ struct GeneratorMetadata: Decodable {
     var name: String
     var format: String
     var typeSchema: String
-    /// Whether `default_value` is non-null. The value itself is any JSON and is not read.
+    /// Whether an insert may leave the column out: `has_default` (a `DEFAULT`, or an `@hasDefault`
+    /// line in the column comment for a column a trigger fills), or, in a document produced before
+    /// postgrest-typegen added it, whether `default_value` is non-null. `default_value` itself is
+    /// any JSON and is not read.
     var hasDefault: Bool
     var identityGeneration: IdentityGeneration?
     var isGenerated: Bool
@@ -58,7 +61,7 @@ struct GeneratorMetadata: Decodable {
 
     enum CodingKeys: String, CodingKey {
       case tableId, ordinalPosition, name, format, typeSchema, defaultValue, identityGeneration
-      case isGenerated, isNullable
+      case isGenerated, isNullable, hasDefault
     }
 
     init(from decoder: any Decoder) throws {
@@ -68,7 +71,9 @@ struct GeneratorMetadata: Decodable {
       name = try container.decode(String.self, forKey: .name)
       format = try container.decode(String.self, forKey: .format)
       typeSchema = try container.decode(String.self, forKey: .typeSchema)
-      hasDefault = try !container.decodeNil(forKey: .defaultValue)
+      hasDefault =
+        try container.decodeIfPresent(Bool.self, forKey: .hasDefault)
+        ?? !container.decodeNil(forKey: .defaultValue)
       identityGeneration = try container.decode(
         IdentityGeneration?.self, forKey: .identityGeneration)
       isGenerated = try container.decode(Bool.self, forKey: .isGenerated)

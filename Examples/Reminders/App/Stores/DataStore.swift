@@ -278,7 +278,7 @@ final class DataStore {
     }
     pendingEdits[new.id] = state.count > 0 ? state : nil
 
-    if case .failure(let error as PostgrestError) = result, error.code == "PGRST116" {
+    if case .failure(let error as PostgrestError) = result, error.code == .notExactlyOneRow {
       // `.single()` got 0 rows.
       changeCount += 1
       self[keyPath: keyPath].removeAll { $0.id == new.id }

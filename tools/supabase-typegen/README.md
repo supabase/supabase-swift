@@ -7,6 +7,29 @@ swift-format dependency would reach every app that depends on `Supabase` and pin
 swift-syntax to one major. Its `CamelToSnake.swift` is a symlink to the `@Table` macro's source, so
 the generator decides `@Column` with the macro's own function.
 
+## Running it on an app
+
+An app does not build or install this package. `supabase gen types --lang swift` downloads the
+prebuilt binary of the supabase-swift version in the app's `Package.resolved` from its release
+(Supabase CLI versions that bundle `@supabase/typegen` 0.7.0 or later). Before it runs the binary,
+it verifies the release's Sigstore build provenance attestation (signed by `typegen-binaries.yml` on
+`main` from the pinned commit), the archive's digest, and the version that `--version` prints, then
+caches the binary per version and commit. A branch or a commit pin, a platform without a prebuilt
+binary (anything but macOS and Linux x86_64 with glibc 2.35 or newer), and a release without an
+archive or without an attestation of the pinned commit (3.0.0-alpha.3 and earlier have none) are
+built from source instead, with the app's own `git` and Swift 6.2 (Xcode 26) or newer. Any other
+failed check stops the run. Supabase CLI 3.3.0 and later with an older `@supabase/typegen` build
+every version from source. A source build needs network access to github.com, and the first one for
+a commit takes a few minutes, about 5.5 minutes on an Apple M3 with Swift 6.4, and 4.5 to 5.3
+minutes on Linux aarch64 with Swift 6.2.4 in Docker, mostly for swift-syntax. It is cached per
+commit, and later runs reuse it. supabase-swift 2.x has no generator, so a 2.x pin fails with a
+request to update to 3.0.0-alpha.1 or newer. To run a build of your own, such as a change to the
+generator, pass `--swift-typegen-source ./path/to/supabase-swift`: it builds in that checkout's
+`.build` folder, so later runs are incremental. See "Generate database types" in the
+[README](../../README.md#generate-database-types).
+
+## Building and testing it
+
 Run these from the repository root:
 
 ```bash
@@ -36,9 +59,10 @@ test target cannot depend on another), so the Postgrest integration tests query 
 schema with its generated models. After changing a migration there, refresh the fixtures and record
 the goldens.
 
-The generated file starts with a comment that says not to edit it and names the generator release
-(`version` in `Version.swift`). The goldens hold `VERSION` in its place, so a release bump does not
-change them.
+The generated file starts with a comment that says not to edit it, names the generator release
+(`version` in `Version.swift`), and names the `PostgrestMacros` product that its import needs, since
+the `Supabase` product does not include it. The goldens hold `VERSION` in place of the release, so
+a release bump does not change them.
 
 A Postgres enum becomes a Swift `enum` (`String, Codable, Hashable, Sendable,
 PostgrestFilterValue`), generated for every enum in a selected schema and for any other enum a
@@ -47,6 +71,12 @@ generated column uses. The set is closed on purpose. "Enum-like Values" in
 generated enum mirrors the app's own schema instead, so the app regenerates its types when that
 schema changes, as it does for a new column. Until it does, a label added to the Postgres enum
 fails to decode.
+
+Every generated row, whether it is a table, a view or a `<Function>Row`, declares `Hashable`, and so
+`Equatable`. Swift synthesizes both only where the struct is declared, so an app that holds a row in
+its own `Equatable` model cannot add them from another file. Every column type conforms, so the
+conformance is not conditional. A row that the app already makes `Equatable` or `Hashable` in an
+extension needs that extension removed when the app regenerates.
 
 Generated code names PostgREST types that start with an underscore: the `_Postgres…` value types
 below, `_PostgrestComputedField`, `_PostgrestToOneRelation`, `_PostgrestToManyRelation`,
@@ -66,6 +96,7 @@ value is encoded, and a plain Swift type otherwise:
 | -------- | ----- |
 | `json`, `jsonb` | `JSONValue`, and nothing else is |
 | `int4range`, `int8range` / `numrange` / `tsrange`, `tstzrange`, `daterange` | `_PostgresRange<_Int4Range>`, `<_Int8Range>` / `<_NumRange>` / `<_TSRange>`, `<_TSTZRange>`, `<_DateRange>`: one bound marker per range type, so a filter operand must be the column's own range type |
+| `date` | `_PostgresDate`, a calendar day with no time zone: `year`, `month`, `day`, and `infinity` |
 | `interval` | `_PostgresInterval`, the text PostgREST sends, not parsed (it depends on `IntervalStyle`) |
 | `time`, `timetz` | `_PostgresTime` |
 | `bytea` | `_PostgresBytes`, `Data` in the `\x…` hex form, not base64 |
@@ -76,8 +107,11 @@ value is encoded, and a plain Swift type otherwise:
 unchanged, so one such column never stops generation, and the generator writes a note naming the
 column on standard error. It has no filters: Postgres has no equality for a composite or a `point`.
 
-A Postgres `date` becomes `Date`, read and written as midnight UTC. A caller who builds "today" at
-local midnight east of UTC writes the previous day; build the value in a UTC calendar.
+A Postgres `date` becomes `_PostgresDate`, not `Date`, because it names a day and not an instant.
+`_PostgresDate(Date(), in: .current)` is today on the device, and `day.date(in: .current)` is the
+start of that day. `date(in:)` returns an optional: it is `nil` for `infinity` and `-infinity`,
+which a `date` column can hold, so handle those values. A `Draft` takes a `_PostgresDate` or `.serverTime` for a `date` column, but not a
+`Date`.
 
 To let the database server's clock set a `date`, `timestamp`, `timestamptz`, `time` or `timetz`
 column, write `.serverTime` in a `Draft` or an update: `Event.Draft(startsAt: .serverTime)`,
@@ -115,9 +149,23 @@ The return type decides the struct's `Result`:
 | Postgres result | `Result` |
 | --------------- | -------- |
 | `SETOF` a generated relation | `[Relation]`, filterable through its columns |
-| `RETURNS TABLE` or `OUT` parameters | `[<Function>Row]`, a read-only `@Table` struct, filterable through its columns |
+| `RETURNS TABLE`, or `SETOF` `OUT` parameters whose columns the document lists | `[<Function>Row]`, a read-only `@Table` struct, filterable through its columns |
+| a generated relation's row, not `SETOF` | `Relation?` |
+| `OUT` parameters whose columns the document lists, not `SETOF` | `<Function>Row?` |
 | a scalar, an array, or a set of scalars | `T?`, or `[T?]` for a set |
 | `void` | none, so `Void` |
+
+A function that returns one row, not a set, decodes as `nil` when it returns `NULL`. PostgREST
+answers that with an object whose every field is `null`, and Postgres counts such a row as `NULL`
+too, so `execute()` reads an all-null object as no row when `Result` is an optional relation. A
+`single()` or `maybeSingle()` request could not tell it apart, since PostgREST counts the result as
+one row.
+
+postgrest-typegen lists result columns only for `RETURNS TABLE`, not for `OUT` parameters. A function
+with one `OUT` parameter returns that parameter's type, so it maps as a scalar. From its document, a
+function with two or more `OUT` parameters returns `_PostgresUnmapped?`, or `[_PostgresUnmapped?]`
+for a set, until it lists them. Such a result is not an optional relation, so an all-null object
+decodes as a `_PostgresUnmapped` that holds it, not as `nil`.
 
 A `<Function>Row` struct names the function as its relation, so `client.from(_:)` accepts it but
 sends a request for a relation that does not exist: reach its rows through the function's method.
@@ -130,11 +178,9 @@ the ones after it.
 A function whose sole parameter is an unnamed `json` or `jsonb` takes the whole body as
 `_ body: JSONValue`; its struct is written out by hand instead of with `@Function`, because the
 body is not an object. An overload PostgREST cannot resolve, one with another unnamed parameter,
-one that takes a row, one that returns a single row, and one that returns the rows of a relation
-the file does not declare get no method, only a note on standard error. A single row is skipped
-because PostgREST answers a function that finds none with an object whose every field is `null`,
-which a typed call cannot yet decode as `nil`; a computed field is left to its relation's `Columns`
-without a note. A document without `rpcFunctions` still generates, with a note and no function
+one that takes a row, and one that returns the rows of a relation the file does not declare get no
+method, only a note on standard error; a computed field is left to its relation's `Columns` without
+a note. A document without `rpcFunctions` still generates, with a note and no function
 calls.
 
 ## Releasing the typegen binary

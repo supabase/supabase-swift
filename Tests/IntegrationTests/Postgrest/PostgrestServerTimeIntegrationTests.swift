@@ -28,8 +28,9 @@ struct PostgrestServerTimeIntegrationTests {
       .execute()
   }
 
-  private func midnightUTC(of date: Date) -> Date {
-    Date(timeIntervalSince1970: (date.timeIntervalSince1970 / 86_400).rounded(.down) * 86_400)
+  /// The local stack's session time zone is UTC, so Postgres reads `now` as a `date` in UTC.
+  private func dayInUTC(of date: Date) -> _PostgresDate {
+    _PostgresDate(date, in: .gmt)
   }
 
   @Test
@@ -45,7 +46,7 @@ struct PostgrestServerTimeIntegrationTests {
 
     #expect(abs(row.atInstant.timeIntervalSinceNow) < tolerance)
     #expect(row.atLocal == row.atInstant)
-    #expect(row.onDay == midnightUTC(of: row.atInstant))
+    #expect(row.onDay == dayInUTC(of: row.atInstant))
     try await delete([row])
   }
 
@@ -68,8 +69,9 @@ struct PostgrestServerTimeIntegrationTests {
   @Test
   func serverTimeAndAClientDateMixInOneInsert() async throws {
     let past = Date(timeIntervalSince1970: 86_400)
+    let pastDay = _PostgresDate(year: 1970, month: 1, day: 2)
     let row = try await client.from(TemporalValues.self)
-      .insert(TemporalValues.Draft(atInstant: .serverTime, atLocal: past, onDay: past))
+      .insert(TemporalValues.Draft(atInstant: .serverTime, atLocal: past, onDay: pastDay))
       .returning()
       .single()
       .execute()
@@ -77,7 +79,7 @@ struct PostgrestServerTimeIntegrationTests {
 
     #expect(abs(row.atInstant.timeIntervalSinceNow) < tolerance)
     #expect(row.atLocal == past)
-    #expect(row.onDay == past)
+    #expect(row.onDay == pastDay)
     try await delete([row])
   }
 
@@ -85,14 +87,20 @@ struct PostgrestServerTimeIntegrationTests {
   func updateSetsAColumnToTheServerTime() async throws {
     let past = Date(timeIntervalSince1970: 86_400)
     let inserted = try await client.from(TemporalValues.self)
-      .insert(TemporalValues.Draft(atInstant: past, atLocal: past, onDay: past))
+      .insert(
+        TemporalValues.Draft(
+          atInstant: past, atLocal: past, onDay: _PostgresDate(year: 1970, month: 1, day: 2))
+      )
       .returning()
       .single()
       .execute()
       .value
 
     let updated = try await client.from(TemporalValues.self)
-      .update { $0.atInstant = .serverTime }
+      .update {
+        $0.atInstant = .serverTime
+        $0.onDay = .serverTime
+      }
       .where { $0.id.eq(inserted.id) }
       .returning()
       .single()
@@ -101,6 +109,7 @@ struct PostgrestServerTimeIntegrationTests {
 
     #expect(abs(updated.atInstant.timeIntervalSinceNow) < tolerance)
     #expect(updated.atLocal == past)
+    #expect(updated.onDay == dayInUTC(of: updated.atInstant))
     try await delete([updated])
   }
 

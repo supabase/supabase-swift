@@ -71,10 +71,10 @@ public struct PostgrestError: SupabaseError {
   /// A PostgreSQL `SQLSTATE` or a PostgREST `PGRST` code, as PostgREST sends it in the `code`
   /// field of an error body.
   ///
-  /// The static members name common PostgreSQL codes. Any other code, such as `"PGRST116"`,
-  /// round-trips through ``rawValue``, so compare with a string literal and keep a fallback
-  /// branch. The full lists are the PostgreSQL "Error Codes" appendix and the PostgREST "Errors"
-  /// reference.
+  /// The static members name common PostgreSQL codes and common PostgREST `PGRST` codes, such
+  /// as ``notExactlyOneRow`` for `PGRST116`. Any other code round-trips through ``rawValue``, so
+  /// compare it with a string literal and keep a fallback branch. The full lists are the
+  /// PostgreSQL "Error Codes" appendix and the PostgREST "Errors" reference.
   public struct Code: RawRepresentable, Hashable, Sendable, ExpressibleByStringLiteral {
     /// The code as PostgREST sends it, such as `"23505"`.
     public let rawValue: String
@@ -115,6 +115,45 @@ public struct PostgrestError: SupabaseError {
     public static let queryCanceled: Code = "57014"
     /// `P0001`: a PL/pgSQL `RAISE EXCEPTION` without its own `ERRCODE`.
     public static let raiseException: Code = "P0001"
+
+    /// `PGRST003`: the request timed out while it waited for a database connection. Retry it.
+    public static let connectionPoolTimeout: Code = "PGRST003"
+    /// `PGRST100`: PostgREST could not parse a query string parameter, such as a filter or an
+    /// order.
+    public static let invalidQueryParameter: Code = "PGRST100"
+    /// `PGRST102`: the request body is not valid, for example empty or malformed JSON.
+    public static let invalidRequestBody: Code = "PGRST102"
+    /// `PGRST103`: the requested range is not valid, for example an offset past the last row.
+    public static let invalidRange: Code = "PGRST103"
+    /// `PGRST116`: a request for a single object got no row or more than one row, for example
+    /// from ``PostgrestRequestBuilder/single()``.
+    public static let notExactlyOneRow: Code = "PGRST116"
+    /// `PGRST124`: the request would change more rows than the `max-affected` preference
+    /// allows, so it changed none.
+    public static let maxAffectedExceeded: Code = "PGRST124"
+    /// `PGRST200`: the schema cache has no relationship between the tables of an embedding.
+    /// The relationship does not exist, or the schema cache is stale.
+    public static let relationshipNotFound: Code = "PGRST200"
+    /// `PGRST201`: more than one relationship matches an embedding. Name the one to use, as the
+    /// error's hint shows.
+    public static let ambiguousEmbedding: Code = "PGRST201"
+    /// `PGRST202`: the schema cache has no function with this name and these arguments. Compare
+    /// ``undefinedFunction``, which PostgreSQL sends.
+    public static let functionNotFound: Code = "PGRST202"
+    /// `PGRST203`: more than one overloaded function matches the call.
+    public static let ambiguousFunction: Code = "PGRST203"
+    /// `PGRST204`: the schema cache has no column with this name. Compare ``undefinedColumn``,
+    /// which PostgreSQL sends.
+    public static let columnNotFound: Code = "PGRST204"
+    /// `PGRST205`: the schema cache has no table or view with this name. Compare
+    /// ``undefinedTable``, which PostgreSQL sends.
+    public static let tableNotFound: Code = "PGRST205"
+    /// `PGRST301`: the JWT could not be decoded, or it is not valid.
+    public static let invalidJWT: Code = "PGRST301"
+    /// `PGRST302`: the request has no JWT, and the server allows no anonymous role.
+    public static let anonymousAccessDisabled: Code = "PGRST302"
+    /// `PGRST303`: the JWT claims failed validation, for example because the JWT expired.
+    public static let invalidJWTClaims: Code = "PGRST303"
   }
 
   /// The error body PostgREST returns for a rejected request, without its code, which is
@@ -145,7 +184,7 @@ public struct PostgrestError: SupabaseError {
   /// A human-readable description of the failure.
   public var message: String
   /// The PostgreSQL or PostgREST error code, such as ``Code-swift.struct/uniqueViolation`` or
-  /// `"PGRST116"`. `nil` when the server sent none.
+  /// ``Code-swift.struct/notExactlyOneRow``. `nil` when the server sent none.
   public var code: Code?
   /// The decoded error body. Set when ``kind`` is ``Kind-swift.struct/server`` and the body was
   /// a PostgREST error payload; `nil` otherwise.

@@ -58,7 +58,7 @@ let package = Package(
     dependencies: [
         .package(
             url: "https://github.com/supabase/supabase-swift.git",
-            from: "3.0.0-alpha.3"
+            from: "3.0.0-alpha.5"
         ),
     ],
     targets: [
@@ -231,23 +231,99 @@ for try await chunk in response.body {
 supabase gen types --lang swift --local > Sources/App/Database.swift
 ```
 
-It runs the `supabase-typegen` executable from this repository. Supabase CLI 3.3.0 and later build
-it from supabase-swift's source with your own `git` and Swift 6.2 (Xcode 26) or newer, and cache it
-per commit. By default, the CLI builds the supabase-swift version that your `Package.resolved`
-pins. To choose another source, pass `--swift-typegen-source` with a version, a branch, a full
-commit SHA, or a local checkout. Before the build, the CLI checks that the commit is supabase-swift's
-own: the version tag must point at it, or it must be on the upstream branch. It does not build a
-commit from a fork or a pull request. Windows is not supported.
+The generated file imports `PostgrestMacros`, which the `Supabase` product does not include. Add
+both products to the target that compiles it:
 
-Supabase CLI 3.2.0 and earlier download the prebuilt `supabase-typegen` from the release and do not
-check its checksum. Upgrade the CLI. When those versions cannot download it, for example without
+<!-- snippet: no-compile -->
+```swift
+.target(
+    name: "App",
+    dependencies: [
+        .product(name: "Supabase", package: "supabase-swift"),
+        .product(name: "PostgrestMacros", package: "supabase-swift"),
+    ]
+)
+```
+
+In Xcode, add the `PostgrestMacros` library to the app target with the `Supabase` library.
+
+`supabase gen types --lang swift` runs the `supabase-typegen` executable from this repository. By default, Supabase CLI versions
+that bundle `@supabase/typegen` 0.7.0 or later download the prebuilt `supabase-typegen` of the
+supabase-swift version that your `Package.resolved` pins, check it, cache it and run it. This needs
+no Swift toolchain. Prebuilt binaries exist for macOS (arm64 and x86_64) and Linux x86_64 with
+glibc 2.35 or newer. Before the CLI runs a downloaded binary, it checks all of these:
+
+- The release's build provenance attestation verifies against the Sigstore public-good trust root,
+  and this repository's `typegen-binaries.yml` workflow on `main` signed it.
+- The attestation covers the archive's SHA-256 under the archive's name.
+- The workflow ran on the commit your `Package.resolved` pins, which is the commit the version's
+  tag points at.
+- `supabase-typegen --version` prints the pinned version.
+
+A failed check stops the run, and nothing goes into the cache. Before each later run, the CLI
+checks the cached binary against the digest it stored. The download needs network access to
+github.com, to tuf-repo-cdn.sigstore.dev for the trust root and, for releases without
+`<archive>.sigstore.json` assets (3.0.0-alpha.4), to api.github.com. Set `GITHUB_TOKEN` if
+GitHub's rate limit of 60 anonymous API calls an hour gets in the way. The check covers only this
+download: the macOS binary is not notarized, and the CLI runs no `supabase-typegen` from your
+`PATH`.
+
+To choose another source, pass `--swift-typegen-source` with a version, a branch, a full commit SHA,
+or a local checkout. A version gets that release's prebuilt binary. A branch or a commit is built
+from supabase-swift's source with your own `git` and Swift 6.2 (Xcode 26) or newer, and cached per
+commit. A local checkout is built the same way, but never cached. The CLI also builds a version from
+source, and prints why on standard error, when your platform has no prebuilt binary (for example
+Linux arm64, or a Linux with an older glibc or musl), when the release has no archive for your
+platform or no attestation (3.0.0-alpha.3 and earlier), or when its attestation names another commit
+than the pinned one. Any other failed check, such as a wrong signer, digest or version, stops the
+run: the CLI does not build around it. Before it builds a version, a branch or a commit, the CLI
+checks that the commit is supabase-swift's own: the version tag must point at it, or it must be on
+the upstream branch. It does not build a commit from a fork or a pull request. A local checkout
+skips this check, because the CLI builds that working tree as it is, with any uncommitted changes.
+Windows is not supported.
+
+The first source build for a commit takes a few minutes, mostly to compile swift-syntax: about 5.5
+minutes on an Apple M3 with Swift 6.4, and 4.5 to 5.3 minutes on Linux aarch64 with Swift 6.2.4 in
+Docker. The CLI prints a line to standard error when the build starts. A prebuilt binary is cached
+per version and commit, and a source build per commit. Later runs for a version pin in
+`Package.resolved` or a full SHA use the cache and need no network. A version passed to
+`--swift-typegen-source`, a branch or the latest release is resolved with `git ls-remote` on every
+run, which needs network access, and then uses the cache when it holds that commit or version. A
+local checkout is never cached: it runs `swift build` on every run, which is incremental after the
+first. To avoid a download or a build on a CI machine, keep the cache directory
+(`$XDG_CACHE_HOME/supabase/typegen`, or `~/Library/Caches/supabase/typegen` on macOS and
+`~/.cache/supabase/typegen` elsewhere) between runs.
+
+A column that the database fills when an insert leaves it out is optional in the generated `Draft`
+(`@Default`): a column with a `DEFAULT`, a `GENERATED BY DEFAULT AS IDENTITY` column, and every
+column of a view that accepts inserts. A `BEFORE INSERT` trigger can fill a
+`NOT NULL` column that has no `DEFAULT`, but the catalog does not show which columns it sets. Mark
+each such column with a line that holds only `@hasDefault` in its comment:
+
+```sql
+comment on column asset_values.fx_rate is '@hasDefault';
+```
+
+A `nil` field leaves the column out of the request, so the trigger fills it. A value you set is
+sent, and the trigger receives it. The directive needs a Supabase CLI that bundles
+`@supabase/typegen` 0.6.3 or later (postgrest-typegen 0.11.0).
+
+supabase-swift 2.x has no generator. When your `Package.resolved` pins a 2.x version, the run
+fails with a request to update to 3.0.0-alpha.1 or newer.
+
+Supabase CLI 3.3.0 and later with an older `@supabase/typegen` (0.4.0 to 0.6.x) build every
+version from source, as described above for a branch or a commit. Supabase CLI 3.2.0 and earlier
+download the prebuilt `supabase-typegen` from the release and do not check it. Upgrade the CLI.
+Supabase CLI 3.3.0 and later with `@supabase/typegen` 0.4.0 to 0.6.x also run `git ls-remote` for
+a version passed to `--swift-typegen-source` before they check the cache, so those runs always need
+network access. When Supabase CLI 3.2.0 and earlier cannot download the binary, for example without
 network access, they use the `supabase-typegen` on your `PATH`. For that case, each release carries
 prebuilt binaries with checksums and build provenance. Install the build that matches the
 supabase-swift version your project uses:
 
 <!-- x-release-please-start-version -->
 ```bash
-VERSION=3.0.0-alpha.3 # your supabase-swift version
+VERSION=3.0.0-alpha.5 # your supabase-swift version
 ASSET=supabase-typegen-macos-universal.tar.gz # or supabase-typegen-linux-x86_64.tar.gz
 URL="https://github.com/supabase/supabase-swift/releases/download/v$VERSION"
 TMP=$(mktemp -d)

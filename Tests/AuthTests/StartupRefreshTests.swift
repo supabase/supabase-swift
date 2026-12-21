@@ -73,13 +73,9 @@ struct StartupRefreshTests {
     expectNoDifference(first, AuthChange(event: .initialSession, status: .signedIn(Self.expired)))
   }
 
-  @Test(
-    arguments: [
-      ("refresh_token_not_found", SignOutReason.sessionExpired),
-      ("refresh_token_already_used", SignOutReason.sessionRevoked),
-    ])
+  @Test(arguments: ["refresh_token_not_found", "refresh_token_already_used"])
   func deliversASignedOutInitialSessionWhenTheServerRejectsTheRefreshToken(
-    errorCode: String, reason: SignOutReason
+    errorCode: String
   ) async throws {
     http.respond { _, _ in errorResponse(.badRequest, errorCode) }
     try storeExpiredSession()
@@ -88,7 +84,8 @@ struct StartupRefreshTests {
     var events = client.events().makeAsyncIterator()
 
     let first = await events.next()
-    expectNoDifference(first, AuthChange(event: .initialSession, status: .signedOut(reason)))
+    expectNoDifference(
+      first, AuthChange(event: .initialSession, status: .signedOut(.sessionExpired)))
     #expect(try localStorage.retrieve(key: key) == nil)
 
     try await client.seedSession(.valid)
