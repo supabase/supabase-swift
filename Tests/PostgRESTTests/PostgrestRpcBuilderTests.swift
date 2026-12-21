@@ -100,9 +100,9 @@ struct PostgrestRpcBuilderTests {
   }
 
   @Test
-  func rpcWithGetMethodAndJSONObjectShouldCleanArray() async throws {
+  func rpcWithGetMethodAndAnArrayArgumentSendsAPost() async throws {
     transport.stub(
-      .get, url.appendingPathComponent("rpc/sum"),
+      .post, url.appendingPathComponent("rpc/sum"),
       data: Data(
         """
         {
@@ -113,11 +113,14 @@ struct PostgrestRpcBuilderTests {
     ) {
       #"""
       curl \
+      	--request POST \
       	--header "Accept: application/json" \
+      	--header "Content-Length: 33" \
       	--header "Content-Type: application/json" \
       	--header "X-Client-Info: postgrest-swift/0.0.0; platform=macOS; platform-version=0.0.0; runtime=swift; runtime-version=0.0.0" \
       	--header "apikey: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0" \
-      	"http://localhost:54321/rest/v1/rpc/sum?key=value&numbers=%7B1,2,3%7D"
+      	--data "{\"key\":\"value\",\"numbers\":[1,2,3]}" \
+      	"http://localhost:54321/rest/v1/rpc/sum"
       """#
     }
 
@@ -142,15 +145,16 @@ struct PostgrestRpcBuilderTests {
   }
 
   @Test
-  func rpcWithGetMethodEncodesScalarParamsByJSONType() async throws {
-    transport.stub(.get, url.appendingPathComponent("rpc/scalar"), data: Data("{}".utf8)) {
+  func rpcWithHeadMethodEncodesParamsByJSONType() async throws {
+    transport.stub(.head, url.appendingPathComponent("rpc/scalar"), data: Data()) {
       #"""
       curl \
+      	--head \
       	--header "Accept: application/json" \
       	--header "Content-Type: application/json" \
       	--header "X-Client-Info: postgrest-swift/0.0.0; platform=macOS; platform-version=0.0.0; runtime=swift; runtime-version=0.0.0" \
       	--header "apikey: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0" \
-      	"http://localhost:54321/rest/v1/rpc/scalar?disabled=false&enabled=true&flags=%7Btrue,false,null%7D&maybe=null&nested=%7B%22a%22:1%7D&number=42"
+      	"http://localhost:54321/rest/v1/rpc/scalar?disabled=false&enabled=true&number=42"
       """#
     }
 
@@ -161,35 +165,8 @@ struct PostgrestRpcBuilderTests {
           "enabled": true,
           "disabled": false,
           "number": 42,
-          "maybe": .null,
-          "nested": ["a": 1],
-          "flags": [true, false, .null],
         ] as JSONObject,
-        get: true
-      )
-      .execute()
-  }
-
-  @Test
-  func rpcWithGetMethodQuotesArrayElements() async throws {
-    transport.stub(.get, url.appendingPathComponent("rpc/tagged"), data: Data("{}".utf8)) {
-      #"""
-      curl \
-      	--header "Accept: application/json" \
-      	--header "Content-Type: application/json" \
-      	--header "X-Client-Info: postgrest-swift/0.0.0; platform=macOS; platform-version=0.0.0; runtime=swift; runtime-version=0.0.0" \
-      	--header "apikey: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0" \
-      	"http://localhost:54321/rest/v1/rpc/tagged?tags=%7B%22Paris,%20France%22,Oslo,%22%22,%22NULL%22,%22a%5C%22b%22,%22%7Bx%7D%22%7D"
-      """#
-    }
-
-    try await sut
-      .rpc(
-        "tagged",
-        params: [
-          "tags": ["Paris, France", "Oslo", "", "NULL", "a\"b", "{x}"]
-        ] as JSONObject,
-        get: true
+        head: true
       )
       .execute()
   }

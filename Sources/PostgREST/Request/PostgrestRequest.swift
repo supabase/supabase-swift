@@ -58,6 +58,12 @@ public struct _PostgrestRequest: Sendable {
   /// The SDK features used to build this request, added to its `X-Client-Info` header.
   var clientInfoFeatures: Set<ClientInfoFeature> = []
 
+  /// The method this request takes when only its count is wanted: `HEAD`, except for a function
+  /// call sent as a `POST`, whose arguments are its body, which a `HEAD` drops.
+  var countOnlyMethod: HTTPTypes.HTTPRequest.Method {
+    relation.hasPrefix("rpc/") && body != nil ? method : .head
+  }
+
   init(
     method: HTTPTypes.HTTPRequest.Method = .get,
     relation: String,

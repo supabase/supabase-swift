@@ -92,7 +92,8 @@ extension _PostgrestQuery {
   /// Asks the server how many rows match, without transferring any of them.
   ///
   /// This is a HEAD request: PostgREST reports the total in the `Content-Range` header and sends
-  /// no body, so counting a large table costs no rows.
+  /// no body, so counting a large table costs no rows. A function call sent as a `POST`, whose
+  /// arguments travel in the body, stays a `POST` and also receives its rows.
   ///
   /// ```swift
   /// let remaining = try await client.from(Todo.self).select()
@@ -110,7 +111,7 @@ extension _PostgrestQuery {
   ///   request itself.
   public func count(_ option: CountOption) async throws -> Int {
     var request = request
-    request.method = .head
+    request.method = request.countOnlyMethod
     request.setPreference("count=\(option.rawValue)")
     let response = try await request.execute(on: client) { _ in () }
     guard let count = response.count else {

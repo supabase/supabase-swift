@@ -259,6 +259,12 @@ public struct PostgrestClient: Sendable {
   ///   - params: An `Encodable` value whose properties are passed as function arguments.
   ///   - head: When `true`, the response body is omitted (HEAD request). Useful for retrieving only the count.
   ///   - get: When `true`, parameters are sent as query string items and the function runs in read-only mode.
+  ///
+  ///   With `head` or `get`, the call is sent as a `POST` with the parameters as its body instead
+  ///   when one of them cannot reach the function as a query parameter: a name PostgREST reads as
+  ///   an option, such as `limit` or `select`, a name with a `.`, a `null`, array or object value,
+  ///   or a string that starts like a filter, such as `eq.5`. A `count` still comes back. A call
+  ///   sent as a `POST` is not retried.
   ///   - count: The row-count algorithm to use for [set-returning functions](https://www.postgresql.org/docs/current/functions-srf.html), or `nil` to skip counting.
   /// - Returns: A ``PostgrestFilterBuilder`` that you can further filter or execute.
   /// - Throws: ``PostgrestError`` with kind `.invalidRequest` when `params` does not encode, or
@@ -271,10 +277,11 @@ public struct PostgrestClient: Sendable {
     count: CountOption? = nil
   ) throws -> PostgrestFilterBuilder {
     let bodyData = try configuration.encoder.encodeRequestBody(params)
-    var request = makeRequest("rpc/\(fn)", method: head ? .head : get ? .get : .post)
+    let arguments = head || get ? try Self.readOnlyQueryArguments(forJSONObject: bodyData) : nil
+    var request = makeRequest("rpc/\(fn)", method: arguments == nil ? .post : head ? .head : .get)
 
-    if head || get {
-      request.leadingQuery.append(contentsOf: try Self.queryArguments(forJSONObject: bodyData))
+    if let arguments {
+      request.leadingQuery.append(contentsOf: arguments)
     } else if !(params is NoParams) {
       request.body = bodyData
     }
@@ -331,61 +338,65 @@ public struct PostgrestClient: Sendable {
     return PostgrestClient(checkedConfiguration: configuration)
   }
 
-  /// The arguments of a `GET` or `HEAD` function call, as ``queryItems(forJSONObject:)`` renders
-  /// them. The typed and untyped calls share it, so both reject the same arguments the same way.
+  /// The arguments of a `GET` or `HEAD` function call, one query item per key in key order, or
+  /// `nil` when one of them cannot reach the function as a query parameter, so the call is sent
+  /// as a `POST` with `body` instead. The typed and untyped calls share it, so both treat the same
+  /// arguments the same way.
+  ///
+  /// An argument cannot travel as a query parameter when PostgREST would read its name as an
+  /// option of the request (`select`, `columns`, `on_conflict`, `order`, `limit`, `offset`, `and`,
+  /// `or`) or as an embedded resource path (a name with a `.`), when its value is `null`, an array
+  /// or an object, whose text form depends on the parameter's type, or when its value starts like
+  /// a filter, which PostgREST applies to the result instead of passing it to the function. A
+  /// number keeps its exact digits.
   ///
   /// - Throws: ``PostgrestError`` with kind `.invalidRequest` when `body` is not a JSON object.
-  static func queryArguments(forJSONObject body: Data) throws -> [URLQueryItem] {
-    guard let arguments = queryItems(forJSONObject: body) else {
+  static func readOnlyQueryArguments(forJSONObject body: Data) throws -> [URLQueryItem]? {
+    guard case .object(let arguments)? = try? JSONDecoder().decode(JSONValue.self, from: body)
+    else {
       throw PostgrestError(
         kind: .invalidRequest,
         message: "Params should be a key-value type when using `GET` or `HEAD` options."
       )
     }
-    return arguments
-  }
-
-  /// The arguments in `body`, one query item per key in key order, or `nil` when `body` is not a
-  /// JSON object. A number keeps its exact digits.
-  static func queryItems(forJSONObject body: Data) -> [URLQueryItem]? {
-    guard case .object(let arguments)? = try? JSONDecoder().decode(JSONValue.self, from: body)
-    else { return nil }
-    return arguments.sorted { $0.key < $1.key }.map { key, value in
-      URLQueryItem(name: key, value: queryValue(for: value))
+    var items: [URLQueryItem] = []
+    for (name, value) in arguments.sorted(by: { $0.key < $1.key }) {
+      guard !requestOptionNames.contains(name), !name.contains(".") else { return nil }
+      switch value {
+      case .bool(let bool):
+        items.append(URLQueryItem(name: name, value: bool ? "true" : "false"))
+      case .number(let number):
+        items.append(URLQueryItem(name: name, value: number.description))
+      case .string(let string) where !startsLikeFilter(string):
+        items.append(URLQueryItem(name: name, value: string))
+      case .string, .null, .array, .object:
+        return nil
+      }
     }
+    return items
   }
 
-  /// A Postgres array literal for an array, compact JSON with sorted keys for an object, and the
-  /// plain text of any other value.
-  private static func queryValue(for value: JSONValue) -> String {
-    switch value {
-    case .null:
-      return "null"
-    case .bool(let bool):
-      return bool ? "true" : "false"
-    case .number(let number):
-      return number.description
-    case .string(let string):
-      return string
-    case .array(let array):
-      return "{\(array.map(arrayElementValue(for:)).joined(separator: ","))}"
-    case .object:
-      let encoder = JSONEncoder()
-      encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-      guard let data = try? encoder.encode(value) else { return "" }
-      return String(decoding: data, as: UTF8.self)
-    }
-  }
+  private static let requestOptionNames: Set = [
+    "select", "columns", "on_conflict", "order", "limit", "offset", "and", "or",
+  ]
 
-  /// One element of a Postgres array literal. An element that is empty, spells NULL, or holds
-  /// `,` `{` `}` `"` `\` is double-quoted, as for the `cs`/`cd` filters, so it stays one element
-  /// with its own text. A nested array stays a bare sub-literal, and a JSON null a bare `null`.
-  private static func arrayElementValue(for value: JSONValue) -> String {
-    switch value {
-    case .null, .array:
-      return queryValue(for: value)
-    case .bool, .number, .string, .object:
-      return escapePostgRESTArrayLiteralElement(queryValue(for: value))
+  /// The operators of `_PostgrestFilterOperator`, without their modifiers. Keep the two in step.
+  private static let filterOperators = [
+    "eq", "neq", "gt", "gte", "lt", "lte", "like", "ilike", "match", "imatch", "cs", "cd", "ov",
+    "sl", "sr", "nxl", "nxr", "adj", "in", "is", "isdistinct", "fts", "plfts", "phfts", "wfts",
+  ]
+
+  /// Whether `text` starts as a PostgREST filter does: `not.`, or an operator with an optional
+  /// parenthesised modifier and then a `.`, as in `eq.5`, `like(any).{a*}` and `fts(english).cat`.
+  private static func startsLikeFilter(_ text: String) -> Bool {
+    if text.hasPrefix("not.") { return true }
+    return filterOperators.contains { op in
+      guard text.hasPrefix(op) else { return false }
+      var rest = text.dropFirst(op.count)
+      if rest.hasPrefix("("), let close = rest.firstIndex(of: ")") {
+        rest = rest[rest.index(after: close)...]
+      }
+      return rest.hasPrefix(".")
     }
   }
 }
