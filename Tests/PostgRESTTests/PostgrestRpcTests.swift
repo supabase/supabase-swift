@@ -335,12 +335,12 @@ struct PostgrestRpcTests {
     #expect(untyped.query == nil)
     #expect(untyped.bodyString == String(decoding: expectedBody, as: UTF8.self))
 
+    // `head: true` asks for a `HEAD`, which PostgREST runs read-only, so it never falls back.
     let head = try QueryCapture(body: "")
     _ = try await head.client.rpc("raw", params: arguments, head: true, count: .exact).execute()
-    #expect(head.httpMethod == "POST")
-    #expect(head.query == nil)
-    #expect(head.header("Prefer") == "count=exact")
-    #expect(head.bodyString == String(decoding: expectedBody, as: UTF8.self))
+    #expect(head.httpMethod == "HEAD")
+    #expect(head.query != nil)
+    #expect(head.bodyString == nil)
   }
 
   /// A count on a call that fell back to `POST` keeps the `POST`, so the arguments still reach

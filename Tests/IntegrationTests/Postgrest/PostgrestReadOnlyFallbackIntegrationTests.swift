@@ -46,14 +46,9 @@ struct PostgrestReadOnlyFallbackIntegrationTests {
   /// and PostgREST still reports the count. Over `HEAD`, `eq.5` would be read as a filter.
   @Test
   func aCountAfterTheFallbackReachesTheFunction() async throws {
-    let params = ["note": "eq.5"]
-
-    let head = try await client.rpc("repeat_note", params: params, head: true, count: .exact)
-      .execute()
-    let readOnly = try await client.rpc("repeat_note", params: params, get: true)
+    let response = try await client.rpc("repeat_note", params: ["note": "eq.5"], get: true)
       .execute(options: FetchOptions(head: true, count: .exact))
 
-    #expect(head.count == 3)
-    #expect(readOnly.count == 3)
+    #expect(response.count == 3)
   }
 }
