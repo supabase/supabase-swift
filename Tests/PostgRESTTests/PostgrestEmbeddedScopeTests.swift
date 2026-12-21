@@ -149,6 +149,19 @@ struct PostgrestEmbeddedScopeTests {
   }
 
   @Test
+  func aScopedFilterOnAReservedColumnIsQuotedAfterTheAlias() async throws {
+    let capture = try QueryCapture()
+    _ = try await capture.client.from(Todo.self)
+      .select(TodoWithThreads.self)
+      .embedded(\.comments) { $0.where { _ in .raw("order", "eq.1") }.limit(5) }
+      .execute()
+
+    let query = try #require(capture.query)
+    #expect(query.contains("comments.\"order\"=eq.1"))
+    #expect(query.contains("comments.limit=5"))
+  }
+
+  @Test
   func nestedScopesRenderDottedPaths() async throws {
     let capture = try QueryCapture()
     _ = try await capture.client.from(Todo.self)

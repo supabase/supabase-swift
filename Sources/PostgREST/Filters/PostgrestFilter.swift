@@ -109,7 +109,8 @@ public struct _PostgrestFilter<R: _PostgrestRelation>: Sendable {
   /// > the root is `&&` throughout stays in the top-level grammar.
   ///
   /// - Parameters:
-  ///   - column: The query-parameter name, for example `"cost::text"`.
+  ///   - column: The query-parameter name, for example `"cost::text"`. A name PostgREST reads as
+  ///     a request option, such as `limit` or `plans.order`, is sent quoted so it stays a column.
   ///   - operand: Everything after the `=`, for example `"eq.10"`.
   /// - Returns: A filter to return from a `where` closure.
   public static func raw(_ column: String, _ operand: String) -> Self {
@@ -201,13 +202,28 @@ extension PostgrestFilterNode {
     Self.queryItems(for: self)
   }
 
+  /// The query-parameter key for a filter on `column`. PostgREST reads a key as an option of
+  /// the request, and drops the filter, when the whole key is `select`, `columns` or
+  /// `on_conflict`, or when its last `.` segment is `order`, `limit`, `offset`, `and` or `or`.
+  /// Quoting that name keeps it a column: `limit` becomes `"limit"`, `plans.order` becomes
+  /// `plans."order"`.
+  private static func key(_ column: String) -> String {
+    let path = column.split(separator: ".", omittingEmptySubsequences: false)
+    guard let name = path.last else { return column }
+    let isReserved =
+      (path.count == 1 && ["select", "columns", "on_conflict"].contains(name))
+      || ["order", "limit", "offset", "and", "or"].contains(name)
+    guard isReserved else { return column }
+    return (path.dropLast().map(String.init) + ["\"\(name)\""]).joined(separator: ".")
+  }
+
   private static func queryItems(for node: Self) -> [URLQueryItem] {
     switch node {
     case .comparison(let column, let `operator`, let operand):
-      return [URLQueryItem(name: column, value: "\(`operator`.token).\(operand.topLevel)")]
+      return [URLQueryItem(name: key(column), value: "\(`operator`.token).\(operand.topLevel)")]
 
     case .raw(let column, let operand):
-      return [URLQueryItem(name: column, value: operand)]
+      return [URLQueryItem(name: key(column), value: operand)]
 
     case .and(let children):
       // PostgREST ANDs separate parameters, so a top-level AND needs no grouping.
@@ -228,10 +244,10 @@ extension PostgrestFilterNode {
         ]
       case .comparison(let column, let `operator`, let operand):
         return [
-          URLQueryItem(name: column, value: "not.\(`operator`.token).\(operand.topLevel)")
+          URLQueryItem(name: key(column), value: "not.\(`operator`.token).\(operand.topLevel)")
         ]
       case .raw(let column, let operand):
-        return [URLQueryItem(name: column, value: "not.\(operand)")]
+        return [URLQueryItem(name: key(column), value: "not.\(operand)")]
       case .not(let doubleNegated):
         return queryItems(for: doubleNegated)
       }
