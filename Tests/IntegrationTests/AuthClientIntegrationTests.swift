@@ -1020,7 +1020,7 @@ struct AuthClientIntegrationTests {
     #expect(deleted.email != user.email)
   }
 
-  @Test
+  @Test(.variant("secure-email-change"))
   func verifyOTPForSecureEmailChange() async throws {
     let client = try Self.makeClient(serviceRole: true)
     let admin = Self.makeAdminClient()
@@ -1121,9 +1121,7 @@ struct AuthClientIntegrationTests {
     expectNoDifference(result.role, "authenticated")
   }
 
-  /// Runs alone against `supabase-eddsa`, whose Auth server signs with an Ed25519 key. See
-  /// Tests/IntegrationTests/supabase-eddsa/supabase/config.toml.
-  @Test
+  @Test(.variant("eddsa"))
   func claimsVerifiesEdDSALocallyAgainstJWKS() async throws {
     let email = mockEmail()
     let session = try #require(
@@ -1164,17 +1162,13 @@ struct AuthClientIntegrationTests {
     #expect(error?.message == "Invalid JWT signature")
   }
 
-  /// Runs alone against `supabase-ecdsa` started with a P-384 key. See
-  /// Tests/IntegrationTests/supabase-ecdsa/supabase/config.toml.
-  @Test
+  @Test(.variant("es384"))
   func claimsVerifiesES384LocallyAgainstJWKS() async throws {
     try await assertClaimsVerifiesECDSALocally(
       alg: "ES384", crv: "P-384", algorithm: .es384, signatureLength: 96)
   }
 
-  /// Runs alone against `supabase-ecdsa` started with a P-521 key. See
-  /// Tests/IntegrationTests/supabase-ecdsa/supabase/config.toml.
-  @Test
+  @Test(.variant("es512"))
   func claimsVerifiesES512LocallyAgainstJWKS() async throws {
     try await assertClaimsVerifiesECDSALocally(
       alg: "ES512", crv: "P-521", algorithm: .es512, signatureLength: 132)
@@ -1196,8 +1190,8 @@ struct AuthClientIntegrationTests {
     let kid = try #require(decoded.header["kid"] as? String)
     expectNoDifference(decoded.signature.count, signatureLength)
 
-    // Auth sends the key set with `max-age=600`, and the ES384 and ES512 runs share this project's
-    // URL, so skip URLCache.shared: it would serve the previous run's key set.
+    // Auth sends the key set with `max-age=600`, and on the Docker stack the ES384 and ES512
+    // variants share one URL, so skip URLCache.shared: it would serve the previous run's key set.
     var request = URLRequest(
       url: URL(string: "\(DotEnv.supabaseURL)/auth/v1/.well-known/jwks.json")!)
     request.cachePolicy = .reloadIgnoringLocalCacheData

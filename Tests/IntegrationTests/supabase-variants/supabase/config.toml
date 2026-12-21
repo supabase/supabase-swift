@@ -1,18 +1,15 @@
-# A fourth, minimal local Supabase project used only by
-# AuthClientIntegrationTests.claimsVerifiesES384LocallyAgainstJWKS and
-# claimsVerifiesES512LocallyAgainstJWKS.
+# A minimal local Supabase project for the integration test variants: tests that need an Auth
+# setting the main project (../../supabase/config.toml) cannot have, because the rest of the suite
+# relies on its value there.
 #
-# Auth signs access tokens with its one signing key. ../supabase/config.toml uses the CLI's default
-# ES256 key, which the rest of the suite relies on, so this project signs with a P-384 (ES384) or
-# P-521 (ES512) key instead. It starts once per algorithm, with a fresh key set each time:
-#
-#   scripts/gen-ecdsa-signing-key.sh ES384 Tests/IntegrationTests/supabase-ecdsa/supabase/signing_keys.json
-#   scripts/gen-ecdsa-signing-key.sh ES512 Tests/IntegrationTests/supabase-ecdsa/supabase/signing_keys.json
+# Each variant is one ../<name>.env file. scripts/test-integration.sh starts this project once per
+# variant, with that file's SUPABASE_* variables set. The CLI reads each SUPABASE_<SECTION>_<KEY>
+# variable as an override of the matching key here, so a variant changes only what differs.
 #
 # Non-Auth services are disabled here since this project only exists to run those tests.
 #
-# See DEVELOPMENT.md for how this is wired into CI and local runs.
-project_id = "IntegrationTestsECDSA"
+# See "Integration test variants" in DEVELOPMENT.md.
+project_id = "IntegrationTestsVariants"
 
 [api]
 enabled = true
@@ -59,8 +56,6 @@ enable_anonymous_sign_ins = true
 enable_manual_linking = true
 minimum_password_length = 6
 password_requirements = ""
-# The setting this whole project exists to change relative to ../supabase/config.toml.
-signing_keys_path = "./signing_keys.json"
 
 [auth.rate_limit]
 email_sent = 100
