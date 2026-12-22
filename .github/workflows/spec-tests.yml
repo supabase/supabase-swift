@@ -1,0 +1,64 @@
+# Tests the generator and the reader of the spec tests: the two Swift programs in tools/spec-tests
+# that the spec test sync of supabase/sdk runs. They are a package of their own, so the jobs of
+# ci.yml do not build them. See tools/spec-tests/README.md.
+name: Spec tests
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - tools/spec-tests/**
+      - Tests/IntegrationTests/Spec/**
+      - sdk-compliance.yaml
+      - scripts/spec-tests.sh
+      - .github/actions/spec-tests-setup/**
+      - .github/workflows/spec-tests.yml
+      - .github/workflows/sync-compliance.yml
+  pull_request:
+    paths:
+      - tools/spec-tests/**
+      - Tests/IntegrationTests/Spec/**
+      - sdk-compliance.yaml
+      - scripts/spec-tests.sh
+      - .github/actions/spec-tests-setup/**
+      - .github/workflows/spec-tests.yml
+      - .github/workflows/sync-compliance.yml
+
+concurrency:
+  group: spec-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test (Linux)
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 20
+    # The weekly sync runs both programs on Linux. This is the oldest toolchain the package
+    # supports.
+    container: swift:6.2-noble
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test the generator and the reader
+        run: swift test --disable-automatic-resolution --package-path tools/spec-tests
+
+  # The check of the spec tests, set up as the weekly sync is: the shared workflow of supabase/sdk
+  # runs on this image, with its Swift toolchain and its Node, and uses the same action. So a
+  # change that would break the weekly sync fails here first.
+  check:
+    name: Check (as the weekly sync)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the generator and the reader
+        uses: ./.github/actions/spec-tests-setup
+      - name: Check the spec tests
+        run: ./scripts/spec-tests.sh --check

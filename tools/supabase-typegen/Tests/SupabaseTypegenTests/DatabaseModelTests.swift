@@ -27,7 +27,7 @@ struct DatabaseModelTests {
     let names = try model(Fixture.postgrestTypegen).relations.map(\.name)
     #expect(names == names.sorted())
     #expect(names.first == QualifiedName(schema: "inventory", name: "items"))
-    #expect(names.count == 16 + 5 + 1 + 1)
+    #expect(names.count == 17 + 5 + 1 + 1)
   }
 
   @Test
@@ -136,6 +136,7 @@ struct DatabaseModelTests {
       enumNames == [
         QualifiedName(schema: "inventory", name: "user_status"),
         QualifiedName(schema: "public", name: "meme_status"),
+        QualifiedName(schema: "public", name: "mood"),
         QualifiedName(schema: "public", name: "user_status"),
       ])
     for (id, enumType) in model.enums {
@@ -203,7 +204,7 @@ struct DatabaseModelTests {
         QualifiedName(schema: "inventory", name: "items"),
         QualifiedName(schema: "inventory", name: "users"),
       ])
-    #expect(model.enums.count == 3)
+    #expect(model.enums.count == 4)
   }
 
   @Test(arguments: [Fixture.integration, Fixture.postgrestTypegen])
@@ -220,5 +221,74 @@ struct DatabaseModelTests {
     reversed.types.reverse()
 
     #expect(DatabaseModel(reversed) == (try model(document)))
+  }
+
+  @Test
+  func hasDefaultIsTheDocumentsFieldElseANonNullDefaultValue() throws {
+    func column(_ name: String, defaultValue: Any, hasDefault: Bool?) -> [String: Any] {
+      var column: [String: Any] = [
+        "table_id": 1, "ordinal_position": 1, "name": name, "format": "int4",
+        "type_schema": "pg_catalog", "default_value": defaultValue,
+        "identity_generation": NSNull(), "is_generated": false, "is_nullable": false,
+      ]
+      column["has_default"] = hasDefault
+      return column
+    }
+    let data = Fixture.integration { object in
+      object["tables"] = [["id": 1, "schema": "public", "name": "t"]]
+      for key in ["views", "materializedViews", "foreignTables", "primaryKeys", "functions"] {
+        object[key] = [Any]()
+      }
+      object["columns"] = [
+        column("marked", defaultValue: NSNull(), hasDefault: true),
+        column("unmarked", defaultValue: NSNull(), hasDefault: false),
+        column("default_only", defaultValue: "0", hasDefault: nil),
+        column("neither", defaultValue: NSNull(), hasDefault: nil),
+        column("default_unmarked", defaultValue: "0", hasDefault: false),
+      ]
+    }
+    let columns = try relation(model(data), "public", "t").columns
+    #expect(
+      Dictionary(uniqueKeysWithValues: columns.map { ($0.name, $0.hasDefault) }) == [
+        "marked": true, "unmarked": false, "default_only": true, "neither": false,
+        "default_unmarked": false,
+      ])
+  }
+
+  @Test
+  func everyColumnOfAViewThatAcceptsInsertsHasADefault() throws {
+    let model = try model(Fixture.integration)
+    let view = try relation(model, "public", "note_summaries")
+    #expect(view.kind == .view(isInsertEnabled: true, isUpdateEnabled: false))
+    #expect(view.columns.map(\.hasDefault) == [true, true, true])
+
+    let readOnly = try relation(
+      self.model(Fixture.postgrestTypegen), "public", "user_todos_summary_view")
+    #expect(readOnly.columns.contains { !$0.hasDefault })
+  }
+
+  @Test
+  func columnOfAnUpdateOnlyViewKeepsItsOwnDefault() throws {
+    let data = Fixture.integration { object in
+      object["views"] = [
+        [
+          "id": 1, "schema": "public", "name": "v", "is_updatable": false,
+          "is_insert_enabled": false, "is_update_enabled": true, "comment": NSNull(),
+        ]
+      ]
+      for key in ["tables", "materializedViews", "foreignTables", "primaryKeys", "functions"] {
+        object[key] = [Any]()
+      }
+      object["columns"] = [
+        [
+          "table_id": 1, "ordinal_position": 1, "name": "c", "format": "int4",
+          "type_schema": "pg_catalog", "default_value": NSNull(), "has_default": false,
+          "identity_generation": NSNull(), "is_generated": false, "is_nullable": false,
+        ]
+      ]
+    }
+    let view = try relation(model(data), "public", "v")
+    #expect(view.kind == .view(isInsertEnabled: false, isUpdateEnabled: true))
+    #expect(view.columns.map(\.hasDefault) == [false])
   }
 }

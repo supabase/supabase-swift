@@ -1,7 +1,7 @@
 import Foundation
 
 /// Double-quotes `raw`, backslash-escaping `\` and `"`.
-package func postgrestQuoted(_ raw: String) -> String {
+private func postgrestQuoted(_ raw: String) -> String {
   let escaped = raw.replacingOccurrences(of: "\\", with: "\\\\")
     .replacingOccurrences(of: "\"", with: "\\\"")
   return "\"\(escaped)\""
@@ -11,7 +11,7 @@ private let postgrestReservedCharacters: Set<Character> = [",", "(", ")", "\"", 
 
 /// Whether `value` must be double-quoted when embedded in a PostgREST filter,
 /// i.e. it contains a reserved character or has surrounding whitespace.
-package func postgrestFilterValueNeedsQuoting(_ value: String) -> Bool {
+private func postgrestFilterValueNeedsQuoting(_ value: String) -> Bool {
   value.contains(where: postgrestReservedCharacters.contains)
     || value != value.trimmingCharacters(in: .whitespacesAndNewlines)
 }
@@ -31,7 +31,7 @@ private let postgrestArrayLiteralReservedCharacters: Set<Character> = [
 /// Whether `element` must be double-quoted when embedded in a PostgREST array
 /// literal, i.e. it is empty, equals `NULL`, contains a reserved character, or
 /// has surrounding whitespace.
-package func postgrestArrayLiteralElementNeedsQuoting(_ element: String) -> Bool {
+private func postgrestArrayLiteralElementNeedsQuoting(_ element: String) -> Bool {
   element.isEmpty
     || element.caseInsensitiveCompare("NULL") == .orderedSame
     || element.contains(where: postgrestArrayLiteralReservedCharacters.contains)
@@ -43,6 +43,15 @@ package func postgrestArrayLiteralElementNeedsQuoting(_ element: String) -> Bool
 /// `\` and `"` backslash-escaped.
 package func escapePostgRESTArrayLiteralElement(_ raw: String) -> String {
   guard postgrestArrayLiteralElementNeedsQuoting(raw) else { return raw }
+  return postgrestQuoted(raw)
+}
+
+/// Escapes a raw value for safe inclusion as an element of an `in.(...)` list that the
+/// server turns into a Postgres array literal verbatim. The element is quoted when it is
+/// unsafe either as a filter value or as an array-literal element.
+package func escapePostgRESTInListElement(_ raw: String) -> String {
+  guard postgrestFilterValueNeedsQuoting(raw) || postgrestArrayLiteralElementNeedsQuoting(raw)
+  else { return raw }
   return postgrestQuoted(raw)
 }
 

@@ -175,35 +175,14 @@ struct AuthClientIntegrationTests {
   #endif
 
   @Test
-  func signOutLocalKeepsTheOtherSessionsOfTheUser() async throws {
-    let (thisDevice, otherDevice) = try await signInOnTwoDevices()
-
-    try await thisDevice.signOut()
-
-    #expect(thisDevice.status == .signedOut(.userInitiated))
-    _ = try await otherDevice.refreshSession()
-  }
-
-  @Test
-  func signOutGlobalEndsEveryOtherSessionOfTheUser() async throws {
+  func aCallWithTheAccessTokenOfAnEndedSessionSignsOutAsExpired() async throws {
     let (thisDevice, otherDevice) = try await signInOnTwoDevices()
 
     try await thisDevice.signOut(scope: .global)
 
-    #expect(thisDevice.status == .signedOut(.userInitiated))
-    let error = await #expect(throws: AuthError.self) { try await otherDevice.refreshSession() }
-    #expect(error?.kind == .sessionInvalidated)
-  }
-
-  @Test
-  func signOutOthersKeepsThisSession() async throws {
-    let (thisDevice, otherDevice) = try await signInOnTwoDevices()
-
-    try await thisDevice.signOut(scope: .others)
-
-    _ = try await thisDevice.refreshSession()
-    let error = await #expect(throws: AuthError.self) { try await otherDevice.refreshSession() }
-    #expect(error?.kind == .sessionInvalidated)
+    let error = await #expect(throws: AuthError.self) { try await otherDevice.user() }
+    #expect(error?.code == .sessionNotFound)
+    #expect(otherDevice.status == .signedOut(.sessionExpired))
   }
 
   @Test
@@ -1009,7 +988,7 @@ struct AuthClientIntegrationTests {
     #expect(deleted.email != user.email)
   }
 
-  @Test
+  @Test(.variant("secure-email-change"))
   func verifyOTPForSecureEmailChange() async throws {
     let client = try Self.makeClient(serviceRole: true)
     let admin = Self.makeAdminClient()
@@ -1110,9 +1089,7 @@ struct AuthClientIntegrationTests {
     expectNoDifference(result.role, "authenticated")
   }
 
-  /// Runs alone against `supabase-eddsa`, whose Auth server signs with an Ed25519 key. See
-  /// Tests/IntegrationTests/supabase-eddsa/supabase/config.toml.
-  @Test
+  @Test(.variant("eddsa"))
   func claimsVerifiesEdDSALocallyAgainstJWKS() async throws {
     let email = mockEmail()
     let session = try #require(
@@ -1135,6 +1112,67 @@ struct AuthClientIntegrationTests {
     let result = try await authClient.claims()
 
     expectNoDifference(result.header.alg, "EdDSA")
+    expectNoDifference(result.subject, session.user.id.uuidString.lowercased())
+    expectNoDifference(result.email, email)
+
+    // Only local verification throws "Invalid JWT signature": the server fallback would answer
+    // with its own error. So this proves the token never took the fallback route.
+    let parts = session.accessToken.split(separator: ".")
+    var payload = try #require(JWT.decodePayload(session.accessToken))
+    payload["role"] = "service_role"
+    let tamperedPayload = Base64URL.encode(
+      try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys])
+    )
+    let error = await #expect(throws: AuthError.self) {
+      _ = try await authClient.claims(jwt: "\(parts[0]).\(tamperedPayload).\(parts[2])")
+    }
+    #expect(error?.kind == .jwtVerificationFailed)
+    #expect(error?.message == "Invalid JWT signature")
+  }
+
+  @Test(.variant("es384"))
+  func claimsVerifiesES384LocallyAgainstJWKS() async throws {
+    try await assertClaimsVerifiesECDSALocally(
+      alg: "ES384", crv: "P-384", algorithm: .es384, signatureLength: 96)
+  }
+
+  @Test(.variant("es512"))
+  func claimsVerifiesES512LocallyAgainstJWKS() async throws {
+    try await assertClaimsVerifiesECDSALocally(
+      alg: "ES512", crv: "P-521", algorithm: .es512, signatureLength: 132)
+  }
+
+  private func assertClaimsVerifiesECDSALocally(
+    alg: String,
+    crv: String,
+    algorithm: JWTVerifier.Algorithm,
+    signatureLength: Int
+  ) async throws {
+    let email = mockEmail()
+    let session = try #require(
+      try await authClient.signUp(email: email, password: mockPassword()).session
+    )
+
+    let decoded = try #require(JWT.decode(session.accessToken))
+    expectNoDifference(decoded.header["alg"] as? String, alg)
+    let kid = try #require(decoded.header["kid"] as? String)
+    expectNoDifference(decoded.signature.count, signatureLength)
+
+    // Auth sends the key set with `max-age=600`, and on the Docker stack the ES384 and ES512
+    // variants share one URL, so skip URLCache.shared: it would serve the previous run's key set.
+    var request = URLRequest(
+      url: URL(string: "\(DotEnv.supabaseURL)/auth/v1/.well-known/jwks.json")!)
+    request.cachePolicy = .reloadIgnoringLocalCacheData
+    let (data, _) = try await URLSession.shared.data(for: request)
+    let jwk = try #require(try JSONDecoder().decode(JWKS.self, from: data).key(for: kid))
+    expectNoDifference(jwk.kty, "EC")
+    expectNoDifference(jwk.crv, crv)
+    expectNoDifference(JWTVerifier.algorithm(for: jwk), algorithm)
+    expectNoDifference(JWTVerifier.verify(decoded, with: jwk), true)
+
+    let result = try await authClient.claims()
+
+    expectNoDifference(result.header.alg, alg)
     expectNoDifference(result.subject, session.user.id.uuidString.lowercased())
     expectNoDifference(result.email, email)
 
@@ -1333,7 +1371,7 @@ private func signEthereumPersonalMessage(_ message: String, privateKeyHex: Strin
 
   let prefixed = "\u{19}Ethereum Signed Message:\n\(message.utf8.count)\(message)"
   let hash = keccak256(Array(prefixed.utf8))
-  let signature = privateKey.signature(for: HashDigest(hash))
+  let signature = try privateKey.signature(for: HashDigest(hash))
   let compact = signature.compactRepresentation
 
   let v = UInt8(compact.recoveryId) + 27

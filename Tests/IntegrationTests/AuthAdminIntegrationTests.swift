@@ -102,6 +102,39 @@ struct AuthAdminIntegrationTests {
 
   @Test
   func banDurationBansAndLifts() async throws {
+    try await withConfirmedUser { id, email, password in
+      try await admin.updateUser(id: id, AdminUpdateUser(banDuration: .seconds(3_600)))
+      await #expect(throws: AuthError.self) {
+        try await AuthClientIntegrationTests.makeClient().signIn(email: email, password: password)
+      }
+
+      try await admin.updateUser(id: id, AdminUpdateUser(banDuration: .zero))
+      _ = try await AuthClientIntegrationTests.makeClient().signIn(email: email, password: password)
+    }
+  }
+
+  @Test
+  func aBanKeepsTheSessionOfACallWithTheAccessToken() async throws {
+    try await withConfirmedUser { id, email, password in
+      let client = try AuthClientIntegrationTests.makeClient()
+      let session = try await client.signIn(email: email, password: password)
+
+      try await admin.updateUser(id: id, AdminUpdateUser(banDuration: .seconds(3_600)))
+      let error = await #expect(throws: AuthError.self) { try await client.user() }
+      #expect(error?.code == .userBanned)
+      #expect(client.status == .signedIn(session))
+
+      try await admin.updateUser(id: id, AdminUpdateUser(banDuration: .zero))
+      let user = try await client.user()
+      #expect(user.id == id)
+      #expect(client.status == .signedIn(session))
+    }
+  }
+
+  /// Runs `body` with a new user whose email is confirmed, and deletes the user afterwards.
+  private func withConfirmedUser(
+    _ body: (_ id: UUID, _ email: String, _ password: String) async throws -> Void
+  ) async throws {
     let email = "ban-\(UUID().uuidString.prefix(8).lowercased())@example.com"
     let password = "the.pass.\(UUID().uuidString)"
     let id = UUID()
@@ -111,19 +144,11 @@ struct AuthAdminIntegrationTests {
     #expect(user.id == id)
 
     do {
-      try await admin.updateUser(
-        id: id, AdminUpdateUser(banDuration: .seconds(3_600)))
-      await #expect(throws: AuthError.self) {
-        try await AuthClientIntegrationTests.makeClient().signIn(email: email, password: password)
-      }
-
-      try await admin.updateUser(id: id, AdminUpdateUser(banDuration: .zero))
-      _ = try await AuthClientIntegrationTests.makeClient().signIn(email: email, password: password)
+      try await body(id, email, password)
     } catch {
       try? await admin.deleteUser(id: id)
       throw error
     }
-
     try await admin.deleteUser(id: id)
   }
 }

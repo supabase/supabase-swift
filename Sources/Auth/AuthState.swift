@@ -43,26 +43,16 @@ public struct SignOutReason: RawRepresentable, Hashable, Sendable, ExpressibleBy
 
   /// The app called ``AuthClient/signOut(scope:)``.
   public static let userInitiated: SignOutReason = "userInitiated"
-  /// The server reported that the session expired or that it no longer knows the refresh token.
+  /// The server rejected the refresh token, or answered `session_not_found` to a call made with
+  /// the session's access token, and the client removed the session. A `user_banned` answer to
+  /// such a call keeps the session, since a ban ends no session. A refresh rejected with
+  /// `user_banned` is a rejected refresh token.
+  ///
+  /// The server's error codes do not tell an expired session from a revoked one, so this reason
+  /// covers both.
   public static let sessionExpired: SignOutReason = "sessionExpired"
-  /// The server revoked the session: its refresh token was already used, the session is gone,
-  /// or the user is banned.
-  public static let sessionRevoked: SignOutReason = "sessionRevoked"
   /// Storage held no usable session.
   public static let sessionMissing: SignOutReason = "sessionMissing"
-}
-
-extension SignOutReason {
-  /// The reason for an error whose ``AuthError/invalidatesSession`` is `true`.
-  init(invalidatedBy error: AuthError) {
-    switch error.code {
-    case .refreshTokenAlreadyUsed?, .sessionNotFound?, .userBanned?:
-      self = .sessionRevoked
-    default:
-      // refresh_token_not_found, session_expired, and an OAuth invalid_grant on refresh.
-      self = .sessionExpired
-    }
-  }
 }
 
 /// One change of the auth status, as delivered by ``AuthClient/events()``.

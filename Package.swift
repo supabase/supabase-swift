@@ -40,7 +40,7 @@ let package = Package(
     .package(url: "https://github.com/pointfreeco/swift-macro-testing", from: "0.6.0"),
     .package(url: "https://github.com/pointfreeco/swift-snapshot-testing", from: "1.17.0"),
     .package(url: "https://github.com/pointfreeco/swift-issue-reporting", from: "2.1.0"),
-    .package(url: "https://github.com/21-DOT-DEV/swift-secp256k1.git", from: "0.23.2"),
+    .package(url: "https://github.com/21-DOT-DEV/swift-secp256k1.git", from: "0.25.1"),
   ],
   targets: [
     .target(
@@ -115,6 +115,14 @@ let package = Package(
         .product(name: "CustomDump", package: "swift-custom-dump"),
         .product(name: "InlineSnapshotTesting", package: "swift-snapshot-testing"),
         .product(name: "IssueReporting", package: "swift-issue-reporting"),
+        .product(
+          name: "OpenTelemetryApi", package: "opentelemetry-swift-core",
+          condition: .when(traits: ["OpenTelemetry"])
+        ),
+        .product(
+          name: "OpenTelemetrySdk", package: "opentelemetry-swift-core",
+          condition: .when(traits: ["OpenTelemetry"])
+        ),
         .product(name: "P256K", package: "swift-secp256k1"),
         "Helpers",
         "PostgrestMacros",
@@ -136,6 +144,14 @@ let package = Package(
         .product(name: "ConcurrencyExtras", package: "swift-concurrency-extras"),
         .product(name: "HTTPTypes", package: "swift-http-types"),
         .product(name: "Logging", package: "swift-log"),
+        .product(
+          name: "OpenTelemetryApi", package: "opentelemetry-swift-core",
+          condition: .when(traits: ["OpenTelemetry"])
+        ),
+        .product(
+          name: "OpenTelemetrySdk", package: "opentelemetry-swift-core",
+          condition: .when(traits: ["OpenTelemetry"])
+        ),
         "Helpers",
       ],
       exclude: [
@@ -146,6 +162,14 @@ let package = Package(
       name: "PostgRESTTests",
       dependencies: [
         .product(name: "ConcurrencyExtras", package: "swift-concurrency-extras"),
+        .product(
+          name: "OpenTelemetryApi", package: "opentelemetry-swift-core",
+          condition: .when(traits: ["OpenTelemetry"])
+        ),
+        .product(
+          name: "OpenTelemetrySdk", package: "opentelemetry-swift-core",
+          condition: .when(traits: ["OpenTelemetry"])
+        ),
         "Helpers",
         "PostgREST",
         "TestHelpers",

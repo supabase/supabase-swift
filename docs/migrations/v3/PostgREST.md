@@ -46,6 +46,16 @@ Changes that still compile but behave differently. Check each one by hand.
   no longer contains the SDK's default `X-Client-Info`. The client still sends it on every
   request unless you set that header. Search for code that reads
   `configuration.headers[.xClientInfo]`.
+- **A filter on a column named like a request option is sent quoted.** A filter column named
+  `select`, `columns`, `on_conflict`, `order`, `limit`, `offset`, `and` or `or` (or, after an
+  embed path, ending in `order`, `limit`, `offset`, `and` or `or`) is sent quoted, for example
+  `"limit"=eq.1`. In v2 PostgREST read such a key as the request option and dropped the filter,
+  so an `update` or `delete` matched every row. A call that used such a name on purpose to send
+  the option, for example `.filter("order", operator: "id", value: "desc")` as a sort or
+  `.raw("or", "(…)")` as a logic group, is now a filter on a column with that name: it fails with
+  a 400 if the relation has no such column, and otherwise returns other rows with no error.
+  Search `filter`, `not` and `raw` calls for these names. Use `order`, `limit`, `range`,
+  `or(_:referencedTable:)` or `||` instead.
 
 ## Renames and type changes
 

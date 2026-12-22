@@ -9,15 +9,23 @@ the generator decides `@Column` with the macro's own function.
 
 ## Running it on an app
 
-An app does not build or install this package. `supabase gen types --lang swift` (Supabase CLI
-3.3.0 and later) builds it from the supabase-swift commit in the app's `Package.resolved`, with the
-app's own `git` and Swift 6.2 (Xcode 26) or newer, and needs network access to github.com. The first
-run for a commit takes a few minutes, about 5.5 minutes on an Apple M3 with Swift 6.4, and 4.5 to
-5.3 minutes on Linux aarch64 with Swift 6.2.4 in Docker, mostly for swift-syntax. It caches the
-binary per commit, and later runs reuse it. supabase-swift 2.x has no generator, so a 2.x pin fails
-with a request to update to 3.0.0-alpha.1 or newer. To run a build of your own, such as a change to
-the generator, pass `--swift-typegen-source ./path/to/supabase-swift`: it builds in that
-checkout's `.build` folder, so later runs are incremental. See "Generate database types" in the
+An app does not build or install this package. `supabase gen types --lang swift` downloads the
+prebuilt binary of the supabase-swift version in the app's `Package.resolved` from its release
+(Supabase CLI versions that bundle `@supabase/typegen` 0.7.0 or later). Before it runs the binary,
+it verifies the release's Sigstore build provenance attestation (signed by `typegen-binaries.yml` on
+`main` from the pinned commit), the archive's digest, and the version that `--version` prints, then
+caches the binary per version and commit. A branch or a commit pin, a platform without a prebuilt
+binary (anything but macOS and Linux x86_64 with glibc 2.35 or newer), and a release without an
+archive or without an attestation of the pinned commit (3.0.0-alpha.3 and earlier have none) are
+built from source instead, with the app's own `git` and Swift 6.2 (Xcode 26) or newer. Any other
+failed check stops the run. Supabase CLI 3.3.0 and later with an older `@supabase/typegen` build
+every version from source. A source build needs network access to github.com, and the first one for
+a commit takes a few minutes, about 5.5 minutes on an Apple M3 with Swift 6.4, and 4.5 to 5.3
+minutes on Linux aarch64 with Swift 6.2.4 in Docker, mostly for swift-syntax. It is cached per
+commit, and later runs reuse it. supabase-swift 2.x has no generator, so a 2.x pin fails with a
+request to update to 3.0.0-alpha.1 or newer. To run a build of your own, such as a change to the
+generator, pass `--swift-typegen-source ./path/to/supabase-swift`: it builds in that checkout's
+`.build` folder, so later runs are incremental. See "Generate database types" in the
 [README](../../README.md#generate-database-types).
 
 ## Building and testing it
@@ -51,9 +59,10 @@ test target cannot depend on another), so the Postgrest integration tests query 
 schema with its generated models. After changing a migration there, refresh the fixtures and record
 the goldens.
 
-The generated file starts with a comment that says not to edit it and names the generator release
-(`version` in `Version.swift`). The goldens hold `VERSION` in its place, so a release bump does not
-change them.
+The generated file starts with a comment that says not to edit it, names the generator release
+(`version` in `Version.swift`), and names the `PostgrestMacros` product that its import needs, since
+the `Supabase` product does not include it. The goldens hold `VERSION` in place of the release, so
+a release bump does not change them.
 
 A Postgres enum becomes a Swift `enum` (`String, Codable, Hashable, Sendable,
 PostgrestFilterValue`), generated for every enum in a selected schema and for any other enum a
@@ -62,6 +71,12 @@ generated column uses. The set is closed on purpose. "Enum-like Values" in
 generated enum mirrors the app's own schema instead, so the app regenerates its types when that
 schema changes, as it does for a new column. Until it does, a label added to the Postgres enum
 fails to decode.
+
+Every generated row, whether it is a table, a view or a `<Function>Row`, declares `Hashable`, and so
+`Equatable`. Swift synthesizes both only where the struct is declared, so an app that holds a row in
+its own `Equatable` model cannot add them from another file. Every column type conforms, so the
+conformance is not conditional. A row that the app already makes `Equatable` or `Hashable` in an
+extension needs that extension removed when the app regenerates.
 
 Generated code names PostgREST types that start with an underscore: the `_Postgres…` value types
 below, `_PostgrestComputedField`, `_PostgrestToOneRelation`, `_PostgrestToManyRelation`,

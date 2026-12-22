@@ -148,6 +148,9 @@ public macro PrimaryKey() =
 /// Leaving it `nil` omits the column from the request body, so the database fills it in. This is
 /// the only marker that makes a column optional — including for a primary key, which needs
 /// `@PrimaryKey @Default` when the database generates it.
+///
+/// It cannot be combined with ``Generated()``. A generated column is never written, so the pair
+/// is a compile error.
 @attached(peer)
 public macro Default() =
   #externalMacro(
