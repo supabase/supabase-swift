@@ -1,5 +1,19 @@
 # Changelog
 
+## [3.0.0-alpha.6](https://github.com/supabase/supabase-swift/compare/v3.0.0-alpha.5...v3.0.0-alpha.6) (2026-12-22)
+
+
+### Features
+
+* **auth:** verify ES384 and ES512 JWTs locally in claims ([#1931](https://github.com/supabase/supabase-swift/issues/1931)) ([bc24b3e](https://github.com/supabase/supabase-swift/commit/bc24b3e53a10a08762aba6844a5fd42f5b41e371))
+* **typegen:** make columns marked [@has](https://github.com/has)Default optional in Draft ([#1981](https://github.com/supabase/supabase-swift/issues/1981)) ([5cc6690](https://github.com/supabase/supabase-swift/commit/5cc6690647e1f7e64714d7e44da4d298ef24cf18))
+
+
+### Bug Fixes
+
+* **auth:** keep the session when a call made with its access token gets user_banned ([#1958](https://github.com/supabase/supabase-swift/issues/1958)) ([9b21d9c](https://github.com/supabase/supabase-swift/commit/9b21d9c7e7b04eef3f8d5c372a73b81aec28b4ed))
+* **postgrest:** quote a filter column that PostgREST reads as a request option ([#1984](https://github.com/supabase/supabase-swift/issues/1984)) ([876f2a6](https://github.com/supabase/supabase-swift/commit/876f2a63d619eb0216000052b33b9505a5165876))
+
 ## [3.0.0-alpha.5](https://github.com/supabase/supabase-swift/compare/v3.0.0-alpha.4...v3.0.0-alpha.5) (2026-12-17)
 
 
