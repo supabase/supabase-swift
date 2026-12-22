@@ -100,11 +100,28 @@ struct PostgrestRequestTests {
     #expect(sent.headerFields[.apikey] == nil)
   }
 
+  /// Only a function call keeps its `POST` when just the count is wanted. A write asked for with
+  /// `head` stays a `HEAD`, which writes nothing.
+  @Test
+  func headOnAWriteStaysAHead() async throws {
+    let insert = try QueryCapture(body: "")
+    try await insert.client.from("todos").insert(["title": "milk"])
+      .execute(options: FetchOptions(head: true, count: .exact))
+    #expect(insert.httpMethod == "HEAD")
+
+    let update = try QueryCapture(body: "")
+    try await update.client.from("todos").update(["title": "milk"]).eq("id", value: 1)
+      .execute(options: FetchOptions(head: true))
+    #expect(update.httpMethod == "HEAD")
+  }
+
   @Test
   func rpcParamsAreNotReplacedByALaterTransform() async throws {
     let capture = try QueryCapture()
     try await capture.client.rpc("f", params: ["limit": 5], get: true).limit(10).execute()
-    #expect(capture.query == "limit=5&limit=10")
+    #expect(capture.httpMethod == "POST")
+    #expect(capture.bodyString == #"{"limit":5}"#)
+    #expect(capture.query == "limit=10")
   }
 
   @Test

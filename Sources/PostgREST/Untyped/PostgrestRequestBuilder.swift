@@ -439,7 +439,8 @@ extension PostgrestRequestBuilder where Phase: PostgrestExecutablePhase {
   ) async throws -> PostgrestResponse<T> {
     var request = request
     if options.head {
-      request.method = .head
+      request.method = request.countOnlyMethod
+      request.expectsAtMostOneRow = false
     }
     if let count = options.count {
       request.setPreference("count=\(count.rawValue)")

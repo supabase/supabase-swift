@@ -5,7 +5,8 @@ The Supabase SDK for Swift (Auth, PostgREST, Realtime, Storage, Functions). It m
 ## Commands
 
 - Test: `./scripts/swift-test.sh [--filter <Suite>]`. Plain `swift test` does not compile the
-  tests on macOS.
+  tests on macOS. In a new worktree the first run builds everything and takes more than 10
+  minutes, even with `--filter`, so run it in the background.
 - Before you commit: `./scripts/precommit.sh`. It formats, lints, and checks docs and the public
   API against `sdk-compliance.yaml`. Use Xcode 26.x (Swift 6.3), not Xcode 27: set
   `DEVELOPER_DIR` to your installed Xcode 26, for example

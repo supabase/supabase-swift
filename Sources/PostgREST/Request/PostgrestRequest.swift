@@ -58,6 +58,18 @@ public struct _PostgrestRequest: Sendable {
   /// The SDK features used to build this request, added to its `X-Client-Info` header.
   var clientInfoFeatures: Set<ClientInfoFeature> = []
 
+  /// Whether this is a read-only function call sent as a `POST` because an argument cannot be a
+  /// query parameter.
+  var isReadOnlyFallback = false
+
+  /// The method this request takes when only its count is wanted: `HEAD`, except for a read-only
+  /// function call that fell back to `POST`, whose arguments are its body, which a `HEAD` drops.
+  /// Any other `POST`, including a function call made without the read-only option, becomes a
+  /// `HEAD`, so a count never runs a write.
+  var countOnlyMethod: HTTPTypes.HTTPRequest.Method {
+    isReadOnlyFallback ? method : .head
+  }
+
   init(
     method: HTTPTypes.HTTPRequest.Method = .get,
     relation: String,

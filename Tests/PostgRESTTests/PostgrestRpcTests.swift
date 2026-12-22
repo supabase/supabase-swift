@@ -41,6 +41,13 @@ struct PostgrestRpcTests {
     var tags: [String]
   }
 
+  struct FindTodos: _PostgrestFunction {
+    typealias Result = [Todo]
+    static let functionName = "find_todos"
+    var keyword: String
+    var page: Int
+  }
+
   struct CountTodos: _PostgrestFunction {
     typealias Result = Int
     static let functionName = "count_todos"
@@ -90,23 +97,39 @@ struct PostgrestRpcTests {
     }
   }
 
+  /// A set-returning function with an array argument, which cannot travel as a query parameter.
+  struct TodosByIDs: _PostgrestFunction {
+    typealias Result = [Todo]
+    static let functionName = "todos_by_ids"
+    var ids: [Int]
+  }
+
+  /// Any JSON object as the arguments of `raw`.
+  struct RawArguments: _PostgrestFunction {
+    static let functionName = "raw"
+    var arguments: JSONObject
+    func encode(to encoder: any Encoder) throws {
+      var container = encoder.singleValueContainer()
+      try container.encode(arguments)
+    }
+  }
+
   /// Numbers that a `Double` cannot hold exactly.
   struct Precise: _PostgrestFunction {
     typealias Result = [String]
     static let functionName = "precise"
     var big: UInt64
     var amount: Decimal
-    var amounts: [Decimal]
-    var nested: [String: UInt64]
   }
 
   private let search = SearchTodos(keyword: "milk", limit: 3, tags: ["a", "b c"])
 
+  /// Arguments that all travel as query parameters, unlike `search`'s `limit` and `tags`.
+  private let find = FindTodos(keyword: "milk", page: 3)
+
   private let precise = Precise(
     big: 9_223_372_036_854_775_809,
-    amount: Decimal(string: "12345678901234567.89")!,
-    amounts: [Decimal(string: "0.1")!, Decimal(string: "98765432109876543.21")!],
-    nested: ["n": 18_446_744_073_709_551_615]
+    amount: Decimal(string: "12345678901234567.89")!
   )
 
   /// A `GET` call sends each number with the digits it was encoded with, so PostgREST runs the
@@ -114,7 +137,7 @@ struct PostgrestRpcTests {
   @Test
   func readOnlyKeepsTheExactDigitsOfLargeNumbers() async throws {
     let expected =
-      #"amount=12345678901234567.89&amounts={0.1,98765432109876543.21}&big=9223372036854775809&nested={"n":18446744073709551615}"#
+      "amount=12345678901234567.89&big=9223372036854775809"
 
     let typed = try QueryCapture()
     _ = try await typed.client.rpc(precise).readOnly().execute()
@@ -141,13 +164,13 @@ struct PostgrestRpcTests {
   @Test
   func readOnlySendsAGetWithTheArgumentsInTheQuery() async throws {
     let typed = try QueryCapture()
-    _ = try await typed.client.rpc(search).readOnly().execute()
+    _ = try await typed.client.rpc(find).readOnly().execute()
     #expect(typed.httpMethod == "GET")
     #expect(typed.bodyString == nil)
-    #expect(typed.query == "keyword=milk&limit=3&tags={a,b c}")
+    #expect(typed.query == "keyword=milk&page=3")
 
     let untyped = try QueryCapture()
-    _ = try await untyped.client.rpc("search_todos", params: search, get: true).execute()
+    _ = try await untyped.client.rpc("find_todos", params: find, get: true).execute()
     #expect(
       Set(typed.query?.split(separator: "&") ?? [])
         == Set(untyped.query?.split(separator: "&") ?? [])
@@ -185,10 +208,10 @@ struct PostgrestRpcTests {
   @Test
   func readOnlyKeepsTheArgumentsAheadOfTheFilters() async throws {
     let capture = try QueryCapture()
-    _ = try await capture.client.rpc(search).readOnly()
+    _ = try await capture.client.rpc(find).readOnly()
       .rows().where { $0.isDone.eq(false) }.execute()
     #expect(capture.httpMethod == "GET")
-    #expect(capture.query == "keyword=milk&limit=3&tags={a,b c}&is_done=eq.false")
+    #expect(capture.query == "keyword=milk&page=3&is_done=eq.false")
   }
 
   @Test
@@ -281,10 +304,153 @@ struct PostgrestRpcTests {
   @Test
   func readOnlyTwiceKeepsTheArguments() async throws {
     let capture = try QueryCapture()
-    _ = try await capture.client.rpc(search).readOnly().readOnly().execute()
+    _ = try await capture.client.rpc(find).readOnly().readOnly().execute()
     #expect(capture.httpMethod == "GET")
     #expect(capture.bodyString == nil)
-    #expect(capture.query == "keyword=milk&limit=3&tags={a,b c}")
+    #expect(capture.query == "keyword=milk&page=3")
+  }
+
+  /// A read-only call sends the `POST` a call without the option sends when an argument cannot
+  /// reach the function as a query parameter: PostgREST would read it as an option or a filter, or
+  /// its value has no query-string form that fits every parameter type.
+  @Test(
+    arguments: [
+      ["select": "id"], ["columns": "a"], ["on_conflict": "id"], ["order": "id"], ["limit": 3],
+      ["offset": 1], ["and": "x"], ["or": "x"], ["a.b": 1], ["note": .null], ["ids": [1, 2]],
+      ["payload": ["a": 1]], ["q": "eq.5"], ["q": "not.available"], ["q": "like(any).{a*}"],
+      ["q": "fts(english).cat"], ["q": "isdistinct.x"], ["keyword": "milk", "ids": []],
+    ] as [JSONObject])
+  func readOnlyPostsWhenAnArgumentCannotBeAQueryParameter(arguments: JSONObject) async throws {
+    let expectedBody = try JSONEncoder.supabase().encodeRequestBody(arguments)
+
+    let typed = try QueryCapture(body: "")
+    _ = try await typed.client.rpc(RawArguments(arguments: arguments)).readOnly().execute()
+    #expect(typed.httpMethod == "POST")
+    #expect(typed.query == nil)
+    #expect(typed.bodyString == String(decoding: expectedBody, as: UTF8.self))
+
+    let untyped = try QueryCapture(body: "")
+    _ = try await untyped.client.rpc("raw", params: arguments, get: true).execute()
+    #expect(untyped.httpMethod == "POST")
+    #expect(untyped.query == nil)
+    #expect(untyped.bodyString == String(decoding: expectedBody, as: UTF8.self))
+
+    // `head: true` asks for a `HEAD`, which PostgREST runs read-only, so it never falls back.
+    let head = try QueryCapture(body: "")
+    _ = try await head.client.rpc("raw", params: arguments, head: true, count: .exact).execute()
+    #expect(head.httpMethod == "HEAD")
+    #expect(head.query != nil)
+    #expect(head.bodyString == nil)
+  }
+
+  /// A count on a call that fell back to `POST` keeps the `POST`, so the arguments still reach
+  /// the function: a `HEAD` has no body to carry them.
+  @Test
+  func countAfterAFallbackKeepsThePost() async throws {
+    let typed = try QueryCapture(responseHeaders: ["Content-Range": "0-1/2"])
+    let count = try await typed.client.rpc(TodosByIDs(ids: [1, 2])).readOnly().rows()
+      .count(.exact)
+    #expect(count == 2)
+    #expect(typed.httpMethod == "POST")
+    #expect(typed.header("Prefer") == "count=exact")
+    #expect(typed.bodyString == #"{"ids":[1,2]}"#)
+
+    let untyped = try QueryCapture(responseHeaders: ["Content-Range": "0-1/2"])
+    let response = try await untyped.client
+      .rpc("todos_by_ids", params: ["ids": [1, 2]] as JSONObject, get: true)
+      .execute(options: FetchOptions(head: true, count: .exact))
+    #expect(response.count == 2)
+    #expect(untyped.httpMethod == "POST")
+    #expect(untyped.header("Prefer") == "count=exact")
+    #expect(untyped.bodyString == #"{"ids":[1,2]}"#)
+  }
+
+  /// A count on a function call made without the read-only option is a `HEAD`, as before, so a
+  /// count never runs a function that writes.
+  @Test
+  func countOnAPlainCallIsAHead() async throws {
+    let typed = try QueryCapture(responseHeaders: ["Content-Range": "0-1/2"])
+    _ = try await typed.client.rpc(TodosByIDs(ids: [1, 2])).rows().count(.exact)
+    #expect(typed.httpMethod == "HEAD")
+
+    let untyped = try QueryCapture(responseHeaders: ["Content-Range": "0-1/2"])
+    _ = try await untyped.client.rpc("todos_by_ids", params: ["ids": [1, 2]] as JSONObject)
+      .execute(options: FetchOptions(head: true, count: .exact))
+    #expect(untyped.httpMethod == "HEAD")
+  }
+
+  /// A count after a fallback reads the count even when at most one row was asked for: the rows
+  /// the `POST` returns are not checked.
+  @Test
+  func countAfterAFallbackIgnoresTheOneRowLimit() async throws {
+    let rows = #"[{"id":1,"is_done":true},{"id":2,"is_done":false}]"#
+
+    let typed = try QueryCapture(body: rows, responseHeaders: ["Content-Range": "0-1/2"])
+    let count = try await typed.client.rpc(TodosByIDs(ids: [1, 2])).readOnly().rows()
+      .maybeSingle().count(.exact)
+    #expect(count == 2)
+    #expect(typed.httpMethod == "POST")
+
+    let untyped = try QueryCapture(body: rows, responseHeaders: ["Content-Range": "0-1/2"])
+    let response = try await untyped.client
+      .rpc("todos_by_ids", params: ["ids": [1, 2]] as JSONObject, get: true)
+      .maybeSingle()
+      .execute(options: FetchOptions(head: true, count: .exact))
+    #expect(response.count == 2)
+    #expect(untyped.httpMethod == "POST")
+  }
+
+  /// A count on a call that travels in the query string is a `HEAD`, as before.
+  @Test
+  func countWithoutABodyIsAHead() async throws {
+    let capture = try QueryCapture(responseHeaders: ["Content-Range": "0-1/2"])
+    let count = try await capture.client.rpc(find).readOnly().rows().count(.exact)
+    #expect(count == 2)
+    #expect(capture.httpMethod == "HEAD")
+    #expect(capture.query == "keyword=milk&page=3")
+  }
+
+  /// Values that only resemble a filter, and names that only resemble an option, still travel in
+  /// the query string.
+  @Test(
+    arguments: [
+      (["q": "equal"], "q=equal"), (["q": "eq"], "q=eq"), (["q": "EQ.5"], "q=EQ.5"),
+      (["q": "notable.x"], "q=notable.x"), (["q": "isx.y"], "q=isx.y"),
+      (["q": "fts(english"], "q=fts(english"), (["q": "null"], "q=null"), (["q": ""], "q="),
+      (["selected": 1], "selected=1"), (["n": 1.5], "n=1.5"), (["b": false], "b=false"),
+    ] as [(JSONObject, String)])
+  func readOnlyGetsWhenEveryArgumentIsAQueryParameter(
+    arguments: JSONObject, query: String
+  ) async throws {
+    let typed = try QueryCapture(body: "")
+    _ = try await typed.client.rpc(RawArguments(arguments: arguments)).readOnly().execute()
+    #expect(typed.httpMethod == "GET")
+    #expect(typed.bodyString == nil)
+
+    let untyped = try QueryCapture(body: "")
+    _ = try await untyped.client.rpc("raw", params: arguments, get: true).execute()
+    #expect(untyped.httpMethod == "GET")
+    #expect(untyped.bodyString == nil)
+    #expect(typed.query == query)
+    #expect(untyped.query == query)
+
+    let head = try QueryCapture(body: "")
+    _ = try await head.client.rpc("raw", params: arguments, head: true).execute()
+    #expect(head.httpMethod == "HEAD")
+    #expect(head.query == query)
+  }
+
+  /// The fallback `POST` keeps the count the call asked for, as a call without the option does.
+  @Test
+  func theFallbackPostKeepsTheCount() async throws {
+    let capture = try QueryCapture(body: "")
+    _ = try await capture.client.rpc(
+      "raw", params: ["ids": [1, 2]] as JSONObject, get: true, count: .exact
+    )
+    .execute()
+    #expect(capture.httpMethod == "POST")
+    #expect(capture.header("Prefer") == "count=exact")
+    #expect(capture.bodyString == #"{"ids":[1,2]}"#)
   }
 
   /// Arguments that are not a JSON object cannot go in a query string. Both spellings throw the
