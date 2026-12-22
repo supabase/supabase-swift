@@ -1371,7 +1371,7 @@ private func signEthereumPersonalMessage(_ message: String, privateKeyHex: Strin
 
   let prefixed = "\u{19}Ethereum Signed Message:\n\(message.utf8.count)\(message)"
   let hash = keccak256(Array(prefixed.utf8))
-  let signature = privateKey.signature(for: HashDigest(hash))
+  let signature = try privateKey.signature(for: HashDigest(hash))
   let compact = signature.compactRepresentation
 
   let v = UInt8(compact.recoveryId) + 27
