@@ -1697,9 +1697,9 @@ public actor AuthClient {
   /// this method over ``user(jwt:)`` which always sends a request to the Auth
   /// server for each JWT.
   ///
-  /// If the project is not using an asymmetric JWT signing key (like ECC or RSA)
-  /// it always sends a request to the Auth server (similar to ``user(jwt:)``) to
-  /// verify the JWT.
+  /// A token signed with ES384, ES512, or RS256 is verified on the device. For every
+  /// other token, such as one signed with ES256 or a symmetric key (HS256), it always sends a
+  /// request to the Auth server (similar to ``user(jwt:)``) to verify the JWT.
   ///
   /// - Parameters:
   ///   - jwt: An optional specific JWT you wish to verify, not the one you can obtain from ``session``.
@@ -1749,12 +1749,12 @@ public actor AuthClient {
       signingKey = nil
     }
 
-    // If no signing key available (symmetric algorithm, RS256, no kid, or key not found),
-    // fallback to server-side verification via getUser()
+    // If no signing key available (symmetric algorithm, no kid, or key not found), or the key's
+    // algorithm is not verified on the device (such as ES256), fallback to server-side
+    // verification via getUser()
     guard
       let signingKey,
-      let alg = signingKey.alg,
-      let algorithm = JWTAlgorithm(rawValue: alg)
+      let algorithm = JWTAlgorithm(jwk: signingKey)
     else {
       _ = try await user(jwt: token)
       // getUser succeeds, so claims can be trusted

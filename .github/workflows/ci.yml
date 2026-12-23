@@ -186,9 +186,44 @@ jobs:
       - name: "Run Integration Tests"
         env:
           INTEGRATION_TESTS: 1
-        run: swift test --filter IntegrationTests --no-parallel
+        run: >-
+          swift test --filter IntegrationTests
+          --skip getClaimsVerifiesES384LocallyAgainstJWKS
+          --skip getClaimsVerifiesES512LocallyAgainstJWKS --no-parallel
       - name: "Stop Supabase"
         working-directory: Tests/IntegrationTests
+        if: always()
+        run: supabase stop
+      # getClaimsVerifiesES512LocallyAgainstJWKS needs an Auth server that signs with a P-521 key. It
+      # runs alone against supabase-ecdsa, which starts once per ECDSA algorithm. See
+      # Tests/IntegrationTests/supabase-ecdsa/supabase/config.toml.
+      - name: "Generate P-521 signing key (ES512)"
+        run: ./scripts/gen-ecdsa-signing-key.sh ES512 Tests/IntegrationTests/supabase-ecdsa/supabase/signing_keys.json
+      - name: "Start Supabase (ES512)"
+        working-directory: Tests/IntegrationTests/supabase-ecdsa
+        run: supabase start
+      - name: "Run ES512 Integration Test"
+        env:
+          INTEGRATION_TESTS: 1
+        run: swift test --filter getClaimsVerifiesES512LocallyAgainstJWKS --no-parallel
+      - name: "Stop Supabase (ES512)"
+        working-directory: Tests/IntegrationTests/supabase-ecdsa
+        if: always()
+        run: supabase stop
+      # getClaimsVerifiesES384LocallyAgainstJWKS needs an Auth server that signs with a P-384 key. It
+      # runs alone against supabase-ecdsa, which starts once per ECDSA algorithm. See
+      # Tests/IntegrationTests/supabase-ecdsa/supabase/config.toml.
+      - name: "Generate P-384 signing key (ES384)"
+        run: ./scripts/gen-ecdsa-signing-key.sh ES384 Tests/IntegrationTests/supabase-ecdsa/supabase/signing_keys.json
+      - name: "Start Supabase (ES384)"
+        working-directory: Tests/IntegrationTests/supabase-ecdsa
+        run: supabase start
+      - name: "Run ES384 Integration Test"
+        env:
+          INTEGRATION_TESTS: 1
+        run: swift test --filter getClaimsVerifiesES384LocallyAgainstJWKS --no-parallel
+      - name: "Stop Supabase (ES384)"
+        working-directory: Tests/IntegrationTests/supabase-ecdsa
         if: always()
         run: supabase stop
 

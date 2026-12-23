@@ -3265,6 +3265,32 @@ extension AuthMockerTests {
       #expect(result.claims.role == "authenticated")
     }
 
+    @Test(arguments: ECTestSigner.Curve.allCases)
+    func getClaims_verifiesES384AndES512Locally(curve: ECTestSigner.Curve) async throws {
+      let signer = ECTestSigner(curve)
+      let jwt = try signer.sign(
+        payload: #"{"sub":"1234567890","exp":9999999999,"role":"authenticated"}"#)
+      let options = GetClaimsOptions(jwks: JWKS(keys: [signer.jwk]))
+
+      let sut = makeSUT()
+
+      let result = try await sut.getClaims(jwt: jwt, options: options)
+
+      #expect(result.claims.sub == "1234567890")
+      #expect(result.header.alg == curve.alg)
+
+      // Only local verification throws "Invalid JWT signature", so this proves that the token does
+      // not take the server fallback.
+      let parts = jwt.split(separator: ".")
+      let tamperedPayload = Base64URL.encode(
+        Data(#"{"sub":"1234567890","exp":9999999999,"role":"service_role"}"#.utf8))
+      let error = await #expect(throws: AuthError.self) {
+        _ = try await sut.getClaims(
+          jwt: "\(parts[0]).\(tamperedPayload).\(parts[2])", options: options)
+      }
+      #expect(error == .jwtVerificationFailed(message: "Invalid JWT signature"))
+    }
+
     @Test
     func getClaims_withES256JWT_shouldFallbackToServerVerification() async throws {
       // ES256 JWT without kid - will fallback to server

@@ -140,6 +140,7 @@ let package = Package(
         "Supabase",
         "TestHelpers",
       ],
+      exclude: ["supabase-ecdsa"],
       resources: [
         .process("Fixtures"),
         .process("supabase"),
