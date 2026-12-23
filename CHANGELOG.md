@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.56.0](https://github.com/supabase/supabase-swift/compare/v2.55.9...v2.56.0) (2026-12-23)
+
+
+### Features
+
+* **auth:** verify ES384 and ES512 JWTs locally in getClaims (v2 backport) ([#1993](https://github.com/supabase/supabase-swift/issues/1993)) ([7d2668d](https://github.com/supabase/supabase-swift/commit/7d2668d58093cd16198c96d80fe13c525d97da72))
+
+
+### Bug Fixes
+
+* **realtime:** resume URLSessionWebSocket.connect continuation at most once ([#1988](https://github.com/supabase/supabase-swift/issues/1988)) ([ddb3bfd](https://github.com/supabase/supabase-swift/commit/ddb3bfdd477e25c891d24ed1b0b80a61b73d267f))
+
 ## [2.55.9](https://github.com/supabase/supabase-swift/compare/v2.55.8...v2.55.9) (2026-12-17)
 
 
