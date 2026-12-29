@@ -6,6 +6,7 @@
 //
 
 public import Foundation
+import Helpers
 
 /// A value that can be used as a comparison operand in a ``RealtimePostgresFilter``.
 ///
@@ -44,9 +45,5 @@ extension UUID: RealtimePostgresFilterValue {
 extension Date: RealtimePostgresFilterValue {
   /// An ISO 8601 string with fractional seconds, such as `"2024-01-15T12:00:00.000Z"`, for
   /// comparing against `timestamptz` columns.
-  public var realtimeFilterValue: String {
-    let formatter = ISO8601DateFormatter()
-    formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-    return formatter.string(from: self)
-  }
+  public var realtimeFilterValue: String { iso8601String }
 }

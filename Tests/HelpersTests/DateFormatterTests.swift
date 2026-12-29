@@ -53,6 +53,15 @@ struct DateFormatterTests {
   }
 
   @Test
+  func everyMillisecondOfASecondIsWrittenExactly() {
+    for millisecond in 0..<1_000 {
+      let date = Date(timeIntervalSince1970: 1_792_657_800 + Double(millisecond) / 1_000)
+      let fraction = String(format: "%03d", millisecond)
+      #expect(date.iso8601String == "2026-10-22T08:30:00.\(fraction)Z")
+    }
+  }
+
+  @Test
   func supabaseEncoderWritesDatesWithUTCDesignator() throws {
     let date = Date(timeIntervalSince1970: 1_704_164_645.5)
 
