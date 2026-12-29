@@ -118,6 +118,10 @@ import Testing
       #expect(dropped?.error?.closeCode == .goingAway)
       #expect(await clientStatuses.next() == .connecting)
       #expect(await clientStatuses.next() == .connected)
+      // The channel reports the reconnect wait, with the close that caused it.
+      let waiting = await channelStatuses.next()
+      #expect(waiting == .resubscribing)
+      #expect(waiting?.error?.closeCode == .goingAway)
       #expect(await channelStatuses.next() == .subscribing)
       #expect(await channelStatuses.next() == .subscribed)
       #expect(await channelEvents.next() == .resubscribed)
@@ -152,6 +156,7 @@ import Testing
       #expect(await clientStatuses.next() == .reconnecting)
       #expect(await clientStatuses.next() == .connecting)
       #expect(await clientStatuses.next() == .connected)
+      #expect(await channelStatuses.next() == .resubscribing)
       #expect(await channelStatuses.next() == .subscribing)
       #expect(await channelStatuses.next() == .subscribed)
       #expect(joins.value == 2)

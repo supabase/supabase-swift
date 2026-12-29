@@ -306,9 +306,9 @@ struct RealtimeCoreSubscribeTests {
 
     #expect(
       harness.send(Self.subscribe(w)) == [
-        .publishChannelStatus(.room, .subscribing(attempt: 1)),
         .publishClientStatus(.connecting(attempt: 1)),
         .openSocket,
+        .publishChannelStatus(.room, .subscribing(attempt: 1)),
       ])
     #expect(harness.core.channels[.room]?.phase == .waitingForSocket(attempt: 1))
 
@@ -382,9 +382,9 @@ struct RealtimeCoreSubscribeTests {
 
     #expect(
       harness.send(.timerFired(.rejoin(channel: .room))) == [
-        .publishChannelStatus(.room, .subscribing(attempt: 2)),
         .publishClientStatus(.connecting(attempt: 1)),
         .openSocket,
+        .publishChannelStatus(.room, .subscribing(attempt: 2)),
       ])
     #expect(harness.core.channels[.room]?.subscribeWaiters == [w])
   }

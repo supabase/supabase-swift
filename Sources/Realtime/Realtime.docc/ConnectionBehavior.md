@@ -38,6 +38,27 @@ When the socket drops, the client waits a random time and connects again. The wa
 wait the status is ``RealtimeClientStatus/reconnecting(attempt:retryIn:lastError:)``. Calling
 ``RealtimeClient/connect()`` in that time tries again at once.
 
+Each channel that lost its join reports the same wait as
+``RealtimeChannelStatus/resubscribing(attempt:retryIn:lastError:)``, with the time left in it
+and the client's `lastError`. While a connect attempt runs, the channel reports
+``RealtimeChannelStatus/subscribing(attempt:)``. A join that fails while the socket is open also
+reports `resubscribing`, so read `lastError` to tell the two apart, or follow
+``RealtimeClient/statusChanges()`` to show that the app is offline:
+
+```swift
+for await status in await channel.statusChanges() {
+  switch status {
+  case .subscribed: label = "Live"
+  case .resubscribing(_, let retryIn, let error): label = "\(error.message). Retrying in \(retryIn)"
+  default: label = "Connecting…"
+  }
+}
+```
+
+A wake from the network path, a return to the foreground, and ``RealtimeClient/connect()`` all
+end the wait early. A server that comes back while the network path stays the same, such as a
+restarted gateway, gives no such signal: the client waits out the backoff, up to 30 seconds.
+
 A channel whose join fails waits in
 ``RealtimeChannelStatus/resubscribing(attempt:retryIn:lastError:)`` and joins again after 1, 2
 and 5 seconds, then every 10 seconds. After a rate limit from the server it waits 30 seconds.
