@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import Helpers
 import Testing
 
 @testable import Realtime
@@ -17,6 +18,13 @@ struct RealtimePostgresFilterValueTests {
     #expect(
       UUID(uuidString: "E621E1F8-C36C-495A-93FC-0C247A3E6E5F")!.realtimeFilterValue
         == "E621E1F8-C36C-495A-93FC-0C247A3E6E5F")
+  }
+
+  @Test(arguments: [1_792_657_800.001, 1_792_657_800.9996])
+  func aDateIsTheSameTextAsInARequestBody(secondsSince1970: Double) throws {
+    let date = Date(timeIntervalSince1970: secondsSince1970)
+    let body = try JSONEncoder.supabase().encode([date])
+    #expect(String(decoding: body, as: UTF8.self) == "[\"\(date.realtimeFilterValue)\"]")
   }
 
   @Test

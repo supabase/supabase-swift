@@ -5,6 +5,7 @@
 //  Created by Guilherme Souza on 28/12/23.
 //
 
+import ConcurrencyExtras
 package import Foundation
 
 extension Date.ISO8601FormatStyle {
@@ -21,9 +22,20 @@ extension Date.ISO8601FormatStyle {
 }
 
 extension Date {
+  /// The date as ISO 8601 text in UTC with milliseconds.
   package var iso8601String: String {
-    formatted(.iso8601.currentTimestampWithOffset(includingFractionalSeconds: true))
+    // `Date.ISO8601FormatStyle` truncates, so it writes `.001` seconds, held as `.000999928`, as
+    // `.000`. This formatter rounds.
+    Self.iso8601Formatter.withValue { $0.string(from: self) }
   }
+
+  // Shared because creating one takes about 0.2 ms, which adds up in a bulk insert.
+  private static let iso8601Formatter = LockIsolated(
+    {
+      let formatter = ISO8601DateFormatter()
+      formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+      return formatter
+    }())
 }
 
 extension String {

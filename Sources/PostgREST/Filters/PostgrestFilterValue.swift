@@ -116,11 +116,7 @@ extension UUID: PostgrestFilterValue {
 extension Date: PostgrestFilterValue {
   /// The date in ISO 8601 form with fractional seconds, for example
   /// `"2024-01-15T12:00:00.000Z"`.
-  public var rawValue: String {
-    let formatter = ISO8601DateFormatter()
-    formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-    return formatter.string(from: self)
-  }
+  public var rawValue: String { iso8601String }
 }
 
 extension Array: PostgrestFilterValue where Element: PostgrestArrayElement {
