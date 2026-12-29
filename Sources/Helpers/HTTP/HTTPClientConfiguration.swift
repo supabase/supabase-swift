@@ -34,8 +34,8 @@ public struct HTTPClientConfiguration: Sendable {
   /// has moved for this long, so a slow but steady transfer is not cut short. ``URLSessionTransport``
   /// sets it on every `URLRequest`, so it takes precedence over the session's
   /// `URLSessionConfiguration.timeoutIntervalForRequest`; a custom ``ClientTransport`` owns its
-  /// own timeout policy. Individual calls can override it — `FunctionInvokeOptions.timeout` for
-  /// Functions, `PostgrestRequestBuilder.timeout(_:)` for PostgREST.
+  /// own timeout policy. Edge Function calls can override it with `FunctionInvokeOptions.timeout`.
+  /// To bound any other call more tightly, cancel its task.
   public var timeout: Duration?
 
   /// Creates a configuration.

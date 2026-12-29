@@ -80,8 +80,8 @@ configuration.global.http.transport = RoutingTransport(
 ### Change the timeout of one call
 
 The timeout in ``SupabaseClient/Configuration/Global/http`` applies to every request. Edge
-Functions use 150 seconds when you leave it `nil`. For one longer call, use
-`PostgrestRequestBuilder.timeout(_:)` or `FunctionInvokeOptions.timeout`.
+Functions use 150 seconds when you leave it `nil`. For a different timeout on one Edge Function
+call, use `FunctionInvokeOptions.timeout`. To bound any other call more tightly, cancel its task.
 
 ### Receive the SDK's logs
 

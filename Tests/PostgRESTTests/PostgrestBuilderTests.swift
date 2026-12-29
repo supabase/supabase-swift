@@ -714,7 +714,7 @@ struct PostgrestBuilderTests {
   }
 
   @Test
-  func perCallTimeoutOverridesTheConfiguredTimeout() async throws {
+  func configuredTimeoutReachesEveryRequest() async throws {
     let seen = LockIsolated<[Duration?]>([])
     let sut = try PostgrestClient(
       configuration: .init(
@@ -729,10 +729,9 @@ struct PostgrestBuilderTests {
     )
 
     try await sut.from("users").select().execute()
-    try await sut.from("users").select().timeout(.seconds(3)).execute()
-    try await sut.from("users").select().timeout(.seconds(3)).order("id").execute()
+    try await sut.rpc("ping").execute()
 
-    #expect(seen.value == [.seconds(7), .seconds(3), .seconds(3)])
+    #expect(seen.value == [.seconds(7), .seconds(7)])
   }
 
   @Test

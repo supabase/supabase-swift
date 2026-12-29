@@ -298,19 +298,22 @@ struct PostgrestModifiersIntegrationTests {
   // MARK: - timeout
 
   @Test
-  func perRequestTimeoutFailsASlowRequest() async throws {
+  func configuredTimeoutFailsASlowRequest() async throws {
+    let client = try PostgrestClient(
+      configuration: .init(
+        url: URL(string: "\(DotEnv.supabaseURL)/rest/v1")!,
+        headers: [.apikey: DotEnv.supabasePublishableKey],
+        http: .init(timeout: .seconds(1)),
+        retryEnabled: false
+      )
+    )
+
     let start = ContinuousClock.now
     let error = await #expect(throws: PostgrestError.self) {
-      try await client.rpc("sleep_for", params: ["seconds": 5])
-        .timeout(.milliseconds(500))
-        .execute()
+      try await client.rpc("sleep_for", params: ["seconds": 5]).execute()
     }
-    #expect(error?.kind == .transport)
+    #expect((error?.underlyingError as? URLError)?.code == .timedOut)
     #expect(ContinuousClock.now - start < .seconds(4))
-
-    try await client.rpc("sleep_for", params: ["seconds": 0.2])
-      .timeout(.seconds(10))
-      .execute()
   }
 
   // MARK: - defaultToNull

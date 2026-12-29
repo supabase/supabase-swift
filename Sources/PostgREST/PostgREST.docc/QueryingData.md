@@ -129,4 +129,24 @@ let rows: [AuditEntry] = try await supabase.schema("audit").from("entries")
 
 The client retries `GET` and `HEAD` requests that fail with a transient error, up to three
 retries (four attempts). It never replays a write. ``PostgrestRequestBuilder/retry(enabled:)`` changes this for
-one request, and ``PostgrestRequestBuilder/timeout(_:)`` sets the timeout for one request.
+one request.
+
+The timeout in ``PostgrestClient/Configuration/http`` applies to every request, and each retry
+attempt gets the full value. To bound one request more tightly, cancel the task that runs it. The
+call then throws `CancellationError`.
+Cancellation is cooperative: the call returns only after its work stops, so work that ignores
+cancellation, such as an access token provider, can make the wait longer than the deadline.
+
+```swift
+let todos = try await withThrowingTaskGroup(of: [Todo].self) { group in
+  group.addTask {
+    try await supabase.from("todos").select().execute().value
+  }
+  group.addTask {
+    try await Task.sleep(for: .seconds(5))
+    throw CancellationError()
+  }
+  defer { group.cancelAll() }
+  return try await group.next()!
+}
+```
