@@ -134,6 +134,8 @@ one request.
 The timeout in ``PostgrestClient/Configuration/http`` applies to every request, and each retry
 attempt gets the full value. To bound one request more tightly, cancel the task that runs it. The
 call then throws `CancellationError`.
+Cancellation is cooperative: the call returns only after its work stops, so work that ignores
+cancellation, such as an access token provider, can make the wait longer than the deadline.
 
 ```swift
 let todos = try await withThrowingTaskGroup(of: [Todo].self) { group in
