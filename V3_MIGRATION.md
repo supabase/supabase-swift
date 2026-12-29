@@ -534,8 +534,9 @@ have no `http`, `logger` or `clock`. To change the HTTP behavior of one sub-clie
 request path in a middleware or a transport: `/auth/v1`, `/rest/v1`, `/storage/v1`,
 `/functions/v1` or `/realtime/v1`. To filter the logs of one sub-client, read the `system`
 metadata key (`auth`, `postgrest`, `storage`, `functions`, `realtime`) in your `LogHandler`.
-For a longer timeout on one call, use `PostgrestRequestBuilder.timeout(_:)` or
-`FunctionInvokeOptions.timeout`.
+For a different timeout on one Edge Function call, use `FunctionInvokeOptions.timeout`. To bound
+any other call more tightly, cancel its task. `PostgrestRequestBuilder.timeout(_:)`, which the v3
+alphas had, is removed.
 
 ```swift
 // v2

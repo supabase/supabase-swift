@@ -65,7 +65,6 @@ public enum PostgrestTransformPhase: PostgrestTransformablePhase {}
 /// ### Configuring Retries
 ///
 /// - ``retry(enabled:)``
-/// - ``timeout(_:)``
 ///
 /// ### Executing the Request
 ///
@@ -351,27 +350,6 @@ extension PostgrestRequestBuilder where Phase: PostgrestExecutablePhase {
   public func retry(enabled: Bool) -> Self {
     var copy = self
     copy.request.retryEnabled = enabled
-    return copy
-  }
-
-  /// Sets the idle timeout for this specific request.
-  ///
-  /// The request fails once no data has moved for `duration`. The client-wide default is
-  /// ``HTTPClientConfiguration/timeout`` on ``PostgrestClient/Configuration/http`` (60 seconds
-  /// when unset); this method overrides it per request. Each retry attempt gets the full duration.
-  ///
-  /// ```swift
-  /// let rows: [Todo] = try await client.from("todos").select()
-  ///   .timeout(.seconds(5))
-  ///   .execute()
-  ///   .value
-  /// ```
-  ///
-  /// - Parameter duration: The idle timeout.
-  /// - Returns: The same builder value so calls can be chained.
-  public func timeout(_ duration: Duration) -> Self {
-    var copy = self
-    copy.request.timeout = duration
     return copy
   }
 

@@ -255,6 +255,12 @@ let decoder = JSONDecoder.supabase()
 decoder.keyDecodingStrategy = .convertFromSnakeCase
 ```
 
+## No per-request timeout
+
+`PostgrestRequestBuilder.timeout(_:)`, which the v3 alphas had, is removed. The timeout on
+`PostgrestClient.Configuration.http` applies to every request. To bound one request more tightly,
+cancel its task. The call then throws `CancellationError`.
+
 ## Experimental APIs
 
 v3 adds a typed query API: the `@Table` and `@SelectionOf` macros, `from(Todo.self)` and

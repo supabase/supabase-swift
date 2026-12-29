@@ -40,9 +40,6 @@ public struct _PostgrestRequest: Sendable {
   /// Overrides ``PostgrestClient/Configuration/retryEnabled`` for this request when set.
   var retryEnabled: Bool?
 
-  /// The idle timeout for this request, or `nil` for the client's.
-  var timeout: Duration?
-
   /// Asks PostgREST to drop `null` fields from JSON responses. Applied when the request is built,
   /// because `single()` may still change the media type it has to be added to.
   var stripsNulls = false
@@ -119,7 +116,7 @@ public struct _PostgrestRequest: Sendable {
     let data: Data
     do {
       (response, data) = try await instrument(request, clock: configuration.clock) {
-        try await http.send(request, body: body, timeout: timeout)
+        try await http.send(request, body: body)
       }
     } catch let urlError as URLError {
       throw PostgrestError(

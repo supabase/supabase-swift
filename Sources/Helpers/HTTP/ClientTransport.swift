@@ -99,10 +99,9 @@ public protocol ClientMiddleware: Sendable {
 /// Carries the internal per-request timeout from `HTTPClient` to ``URLSessionTransport``.
 ///
 /// `HTTPTypes.HTTPRequest` has no timeout field, and this SDK promises per-client
-/// (``HTTPClientConfiguration/timeout``) and per-request (`FunctionInvokeOptions.timeout`,
-/// `PostgrestRequestBuilder.timeout(_:)`) timeouts. A task local flows through every middleware
-/// without appearing in the public protocol. Custom transports own their own timeouts and can
-/// ignore it.
+/// (``HTTPClientConfiguration/timeout``) and per-request (`FunctionInvokeOptions.timeout`)
+/// timeouts. A task local flows through every middleware without appearing in the public protocol.
+/// Custom transports own their own timeouts and can ignore it.
 package enum RequestTimeout {
   @TaskLocal package static var current: Duration?
 }

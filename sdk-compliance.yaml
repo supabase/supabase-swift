@@ -2049,10 +2049,9 @@ features:
       - PostgrestRequestBuilder.retry
   database.configuration.request_timeout:
     status: implemented
-    note: "A Duration, not milliseconds, and an idle timeout (URLRequest.timeoutInterval) rather than a total deadline. Set per client on HTTPClientConfiguration.timeout (PostgrestClient.Configuration.http, or SupabaseClient.Configuration.Global.http through SupabaseClient), or per request with timeout(_:)."
+    note: "A Duration, not milliseconds, and an idle timeout (URLRequest.timeoutInterval) rather than a total deadline. Set per client on HTTPClientConfiguration.timeout (PostgrestClient.Configuration.http, or SupabaseClient.Configuration.Global.http through SupabaseClient). There is no per-request override; cancel the task to bound one request."
     symbols:
       - HTTPClientConfiguration.timeout
-      - PostgrestRequestBuilder.timeout
   database.observability.client_spans:
     status: implemented
     no_public_symbols: true
