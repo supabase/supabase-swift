@@ -76,7 +76,8 @@ extension RealtimeChannel {
   ///   - event: The change events to receive. Defaults to ``PostgresChangeEvent/all``.
   ///   - schema: The database schema. Defaults to `"public"`.
   ///   - table: The table name, or `nil` to match all tables.
-  ///   - filter: An optional ``RealtimePostgresFilter`` to narrow the rows.
+  ///   - filter: An optional ``RealtimePostgresFilter`` to narrow the rows. It reads a different
+  ///     row for each event: see <doc:PostgresChanges#Which-row-a-filter-reads>.
   ///   - select: Restricts the change payload to the listed columns. The server always adds
   ///     the primary key columns. Requires an explicit `schema` and `table`.
   /// - Returns: An `AsyncStream` of ``PostgresChange`` values.
@@ -117,7 +118,8 @@ extension RealtimeChannel {
   ///   - event: The change events to receive. Defaults to ``PostgresChangeEvent/all``.
   ///   - schema: The database schema. Defaults to `"public"`.
   ///   - table: The table name.
-  ///   - filter: An optional ``RealtimePostgresFilter`` to narrow the rows.
+  ///   - filter: An optional ``RealtimePostgresFilter`` to narrow the rows. It reads a different
+  ///     row for each event: see <doc:PostgresChanges#Which-row-a-filter-reads>.
   ///   - select: Restricts the change payload to the listed columns. The server always adds
   ///     the primary key columns.
   ///   - decoder: The decoder ``TypedPostgresChange/row()`` uses. `nil` uses

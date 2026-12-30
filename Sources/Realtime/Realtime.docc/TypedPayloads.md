@@ -85,7 +85,8 @@ for await change in todos {
 
 A delete has no record, so ``TypedPostgresChange/row()`` throws for it. Read the key from
 ``TypedPostgresChange/oldRecord``. It stays untyped on purpose: without `REPLICA IDENTITY FULL`,
-or under row level security, it holds only the primary key columns.
+or under row level security, it holds only the primary key columns. <doc:PostgresChanges> says which
+deletes a filter lets through.
 
 ``PostgresChange/Kind-swift.struct`` is an open set, so a `switch` over it needs a `default`
 branch.

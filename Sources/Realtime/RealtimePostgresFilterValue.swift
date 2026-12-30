@@ -45,5 +45,8 @@ extension UUID: RealtimePostgresFilterValue {
 extension Date: RealtimePostgresFilterValue {
   /// An ISO 8601 string with fractional seconds, such as `"2024-01-15T12:00:00.000Z"`, for
   /// comparing against `timestamptz` columns.
+  ///
+  /// On a `date` column the server keeps only the UTC day of this value, which can differ from the
+  /// day in the user's time zone. Pass the day as a `String` there, such as `"2024-01-15"`.
   public var realtimeFilterValue: String { iso8601String }
 }
