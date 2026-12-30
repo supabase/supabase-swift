@@ -59,3 +59,7 @@ The Supabase SDK for Swift (Auth, PostgREST, Realtime, Storage, Functions). It m
   line.
 - A commit title is a Conventional Commit. A breaking change (`!`) also needs an entry in
   `V<N>_MIGRATION.md` and `docs/migrations/v<N>/<Module>.md`.
+- Do not add the `guardrail-change-ok` or `api-break-false-positive` label. Only a maintainer
+  adds them. To pass a failing check, fix the code, not the check: do not edit a lint or format
+  config, a check script, the compliance baseline, or a snapshot, and do not disable a test,
+  unless the task asks for it. Say so in the PR description when it does.
