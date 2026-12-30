@@ -9,6 +9,7 @@ package import Foundation
 package import HTTPTypes
 import Helpers
 import InlineSnapshotTesting
+package import SupabaseTesting
 import Testing
 
 #if canImport(FoundationNetworking)
@@ -77,9 +78,9 @@ extension RecordingTransport {
     matches expected: (() -> String)? = nil
   ) throws {
     #if !os(Linux) && !os(Android)
-      let (head, body) = try #require(requests(method, url).first)
+      let request = try #require(requests(method, url).first)
       assertInlineSnapshot(
-        of: try Self.curlRequest(head, body: body), as: ._curl, matches: expected,
+        of: try Self.curlRequest(request.head, body: request.body), as: ._curl, matches: expected,
         fileID: fileID, file: filePath, function: function, line: line, column: column)
     #endif
   }
@@ -97,7 +98,7 @@ extension RecordingTransport {
   /// Requests received so far for `method` and `url`, in order, with their buffered bodies.
   package func requests(
     _ method: HTTPRequest.Method, _ url: URL
-  ) -> [(head: HTTPRequest, body: Data?)] {
+  ) -> [Request] {
     let matches = Self.matches(method, url, [])
     return requests.filter { matches($0.head) }
   }

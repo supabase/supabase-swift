@@ -31,6 +31,7 @@ let package = Package(
     .library(name: "Storage", targets: ["Storage"]),
     .library(name: "StorageIceberg", targets: ["StorageIceberg"]),
     .library(name: "Supabase", targets: ["Supabase"]),
+    .library(name: "SupabaseTesting", targets: ["SupabaseTesting"]),
   ],
   traits: [
     "OpenTelemetry"
@@ -329,7 +330,17 @@ let package = Package(
           condition: .when(traits: ["OpenTelemetry"])
         ),
         "Supabase",
+        "SupabaseTesting",
         "TestHelpers",
+      ]
+    ),
+    .target(
+      name: "SupabaseTesting",
+      dependencies: [
+        .product(name: "ConcurrencyExtras", package: "swift-concurrency-extras"),
+        .product(name: "HTTPTypes", package: "swift-http-types"),
+        .product(name: "IssueReporting", package: "xctest-dynamic-overlay"),
+        "Helpers",
       ]
     ),
     // Proves that code which must not compile fails with the expected diagnostics.
@@ -365,6 +376,7 @@ let package = Package(
         "Auth",
         "Helpers",
         "Realtime",
+        "SupabaseTesting",
       ]
     ),
   ]

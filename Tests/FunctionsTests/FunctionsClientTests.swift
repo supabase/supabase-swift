@@ -42,7 +42,7 @@ struct FunctionsClientTests {
         HTTPTypes.HTTPResponse, HTTPBody?
       )
   ) throws -> FunctionsClient {
-    try makeClient(http: .init(transport: ClosureTransport(handler: transport)))
+    try makeClient(http: .init(transport: ClosureTransport(transport)))
   }
 
   private func makeClient(

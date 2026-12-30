@@ -191,11 +191,12 @@ SDK-1793.
 
 - A test file mirrors its source file (`Foo.swift` → `FooTests.swift`, `@Suite struct FooTests`).
 - Use snapshot testing (swift-snapshot-testing) for complex data structures.
-- Stub HTTP at the `ClientTransport` seam with `ClosureTransport` or `RecordingTransport` from
-  TestHelpers, passed as `http: HTTPClientConfiguration(transport:)`. Facade tests pass it through
-  `global.http`. `RecordingTransport.stub(_:_:status:data:headers:) { snapshot }` answers a method
-  and path and compares an inline curl snapshot of the request. Use `URLProtocol` only in the tests
-  of the URLSession adapters (`URLSessionTransportTests`, `WebSocketTests`). Do not copy these
+- Stub HTTP at the `ClientTransport` seam with `ClosureTransport` or `RecordingTransport`, passed as
+  `http: HTTPClientConfiguration(transport:)`. Both are public API of the `SupabaseTesting` product,
+  and TestHelpers re-exports them. Facade tests pass the transport through `global.http`.
+  `RecordingTransport.stub(_:_:status:data:headers:) { snapshot }`, from TestHelpers, answers a
+  method and path and compares an inline curl snapshot of the request. Use `URLProtocol` only in the
+  tests of the URLSession adapters (`URLSessionTransportTests`, `WebSocketTests`). Do not copy these
   stubs into a test target.
 
 ## Documentation

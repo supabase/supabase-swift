@@ -22,7 +22,7 @@ struct StorageLogLeakTests {
     try StorageClient(
       configuration: StorageClient.Configuration(
         url: URL(string: "http://localhost:54321/storage/v1")!,
-        http: .init(transport: ClosureTransport(handler: transport)),
+        http: .init(transport: ClosureTransport(transport)),
         logger: recorder.makeLogger(),
         retryEnabled: false))
   }

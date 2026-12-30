@@ -16,6 +16,10 @@ This is the official Supabase SDK for Swift, mirroring the design of supabase-js
     uses the URL, keys, headers, retries, and transport of the Storage client. For the same
     reason it has no error type of its own: it throws `StorageError`, an exception to "one error
     per module" in CODE_STYLE.md
+  - `SupabaseTesting/`: `RecordingTransport` and `ClosureTransport`, for the tests of an app and of
+    this package. An opt-in product: `Supabase` does not re-export it. Keep it free of test
+    frameworks. A stub that needs one, such as an inline snapshot, belongs in `TestHelpers`, which
+    re-exports this module
 - `Tests/`
   - `CompilationTests/`: Code that must not compile, with the diagnostics it must give
     (`assertCompilation` from swift-compilation-testing; macOS and Linux only)

@@ -38,7 +38,7 @@ struct PostgrestClientAccessTokenTests {
       url: url,
       headers: headers,
       http: .init(
-        transport: ClosureTransport(handler: transport),
+        transport: ClosureTransport(transport),
         middlewares: [AccessTokenMiddleware(getAccessToken: accessToken)])
     )
     configuration.clock = ImmediateRetryTestClock()

@@ -10,3 +10,4 @@ builder:
         - PostgREST
         - Realtime
         - Functions
+        - SupabaseTesting

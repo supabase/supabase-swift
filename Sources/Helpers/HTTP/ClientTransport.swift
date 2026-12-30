@@ -14,18 +14,19 @@ public import HTTPTypes
 /// networking stack, or to simulate the network in tests:
 ///
 /// ```swift
-/// struct RecordingTransport: ClientTransport {
+/// struct EmptyListTransport: ClientTransport {
 ///   func send(_ request: HTTPRequest, body: HTTPBody?) async throws -> (HTTPResponse, HTTPBody?) {
 ///     (HTTPResponse(status: .ok), HTTPBody(Data("[]".utf8)))
 ///   }
 /// }
 /// let client = try SupabaseClient(
 ///   supabaseURL: url, supabaseKey: key,
-///   configuration: .init(global: .init(http: .init(transport: RecordingTransport())))
+///   configuration: .init(global: .init(http: .init(transport: EmptyListTransport())))
 /// )
 /// ```
 ///
-/// The default implementation is ``URLSessionTransport``.
+/// The default implementation is ``URLSessionTransport``. The `SupabaseTesting` library has
+/// implementations for tests.
 ///
 /// ## Isolation
 ///

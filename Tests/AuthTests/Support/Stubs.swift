@@ -44,7 +44,7 @@ extension RecordingTransport {
   /// Requests received so far for `method` and `path`, in order, with their buffered bodies.
   func requests(
     _ method: HTTPRequest.Method, _ path: String
-  ) -> [(head: HTTPRequest, body: Data?)] {
+  ) -> [RecordingTransport.Request] {
     requests(method, clientURL.appendingPathComponent(path))
   }
 

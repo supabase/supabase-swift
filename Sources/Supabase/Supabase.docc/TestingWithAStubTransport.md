@@ -4,34 +4,33 @@ Test the code that calls Supabase without a network and without a server.
 
 ## Overview
 
-Every request from every module goes through one `ClientTransport`. Replace it with your own
-type, and your tests control each response.
+Every request from every module goes through one `ClientTransport`. Replace it in your tests, and
+each test controls each response. The `SupabaseTesting` library has transports for that.
 
-### Write a stub transport
+### Add the testing library
 
-A `ClientTransport` has one method. It gets the request and returns the response head and the
-body.
+Add the `SupabaseTesting` product to your test target. Do not add it to your app.
 
 ```swift
-import Supabase
-
-struct StubTransport: ClientTransport {
-  var status: HTTPResponse.Status = .ok
-  var json: String
-
-  func send(_ request: HTTPRequest, body: HTTPBody?) async throws -> (HTTPResponse, HTTPBody?) {
-    let head = HTTPResponse(status: status, headerFields: [.contentType: "application/json"])
-    return (head, HTTPBody(Data(json.utf8)))
-  }
-}
+.testTarget(
+  name: "MyAppTests",
+  dependencies: [
+    "MyApp",
+    .product(name: "Supabase", package: "supabase-swift"),
+    .product(name: "SupabaseTesting", package: "supabase-swift"),
+  ]
+)
 ```
 
-### Give it to the client
+### Give a transport to the client
 
 Set the transport in the global HTTP configuration. Auth, the database, Storage and Edge
 Functions then use it.
 
 ```swift
+import Supabase
+import SupabaseTesting
+
 func makeClient(transport: any ClientTransport) throws -> SupabaseClient {
   try SupabaseClient(
     supabaseURL: URL(string: "https://test.supabase.co")!,
@@ -45,11 +44,15 @@ Let the code under test receive the client as a parameter. Do not let it read a 
 
 ### Test a success
 
+`RecordingTransport` answers each request with a closure. The closure gets the request and its
+body, and returns the response head and the body.
+
 ```swift
 @Test func loadsTodos() async throws {
-  let supabase = try makeClient(
-    transport: StubTransport(json: #"[{"id": 1, "task": "Write tests"}]"#)
-  )
+  let transport = RecordingTransport { request, body in
+    (HTTPResponse(status: .ok), Data(#"[{"id": 1, "task": "Write tests"}]"#.utf8))
+  }
+  let supabase = try makeClient(transport: transport)
 
   let todos: [Todo] = try await supabase.from("todos").select().execute().value
 
@@ -64,12 +67,13 @@ against a real server.
 
 ```swift
 @Test func reportsADuplicate() async throws {
-  let supabase = try makeClient(
-    transport: StubTransport(
-      status: .conflict,
-      json: #"{"code": "23505", "message": "duplicate key value"}"#
+  let transport = RecordingTransport { request, body in
+    (
+      HTTPResponse(status: .conflict),
+      Data(#"{"code": "23505", "message": "duplicate key value"}"#.utf8)
     )
-  )
+  }
+  let supabase = try makeClient(transport: transport)
 
   await #expect(throws: PostgrestError.self) {
     try await supabase.from("todos").insert(["task": "Write tests"]).execute()
@@ -77,32 +81,44 @@ against a real server.
 }
 ```
 
-To test a network failure, throw a `URLError` from `send(_:body:)`. The SDK wraps it in the
-module error with kind `transport`.
+To test a network failure, throw a `URLError` from the closure. The SDK wraps it in the module
+error with kind `transport`. Any other error reaches your code unchanged.
 
-### Check the request
+### Answer more than one request
 
-To check what your code sent, record the requests. An actor keeps the record safe.
+Register one stub for each kind of request with `respond(when:_:)`. The first stub that matches
+answers. A request that no stub matches fails the test.
 
 ```swift
-actor RequestLog {
-  private(set) var requests: [HTTPRequest] = []
-  func add(_ request: HTTPRequest) { requests.append(request) }
+let transport = RecordingTransport()
+transport.respond(when: { $0.method == .get }) { request, body in
+  (HTTPResponse(status: .ok), Data("[]".utf8))
 }
-
-struct RecordingTransport: ClientTransport {
-  let log: RequestLog
-
-  func send(_ request: HTTPRequest, body: HTTPBody?) async throws -> (HTTPResponse, HTTPBody?) {
-    await log.add(request)
-    return (HTTPResponse(status: .ok), HTTPBody(Data("[]".utf8)))
-  }
+transport.respond(when: { $0.method == .post }) { request, body in
+  (HTTPResponse(status: .created), Data())
 }
 ```
 
+### Check the request
+
+`RecordingTransport` keeps every request in `requests`, with its body.
+
+```swift
+let request = try #require(transport.requests.first)
+#expect(request.head.method == .post)
+#expect(request.head.path == "/rest/v1/todos")
+#expect(request.body == Data(#"{"task":"Write tests"}"#.utf8))
+```
+
+### Control the streams
+
+`ClosureTransport` gives your closure the `HTTPBody` of the request, and the closure returns the
+`HTTPBody` of the response. Use it to test a slow or a broken stream. For full control, write
+your own type that conforms to `ClientTransport`. It has one method.
+
 ### Things to know
 
-- The SDK retries reads that fail with a transient error or status. Each retry calls your
+- The SDK retries reads that fail with a transient error or status. Each retry calls the
   transport again. For a test of one failed read, turn retries off for that module, or count the
   calls.
 - Realtime uses a WebSocket, not this transport. To test it, set

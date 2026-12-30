@@ -66,6 +66,21 @@ supporting_symbols:
   - Session.receivedAt
   - Session.encode
 
+  # The SupabaseTesting library: stub transports for the tests of an app. No capability covers it.
+  - ClosureTransport
+  - ClosureTransport.init
+  - ClosureTransport.send
+  - RecordingTransport
+  - RecordingTransport.Handler
+  - RecordingTransport.MissingStubError
+  - RecordingTransport.Request
+  - RecordingTransport.Request.body
+  - RecordingTransport.Request.head
+  - RecordingTransport.init
+  - RecordingTransport.requests
+  - RecordingTransport.respond
+  - RecordingTransport.send
+
   # A handful of PostgrestRequestBuilder members are used across many
   # database.* capabilities simultaneously (executing every query/mutate/rpc,
   # or acting as structural phase markers) rather than owned by a single
