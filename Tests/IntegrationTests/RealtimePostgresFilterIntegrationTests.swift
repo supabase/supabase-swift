@@ -44,12 +44,16 @@
       try await withTimeout(.seconds(20)) {
         var received: [PostgresChange] = []
         for await change in changes {
-          if change.record?["body"]?.stringValue == "last" { break }
+          if change.record?["body"]?.stringValue == "last" { return received }
           received.append(change)
         }
-        return received
+        throw StreamEnded()
       }
     }
+
+    /// The stream finished before the last insert arrived, so nothing is known about the changes
+    /// that are missing.
+    struct StreamEnded: Error {}
 
     struct Row: Encodable {
       var id: Int

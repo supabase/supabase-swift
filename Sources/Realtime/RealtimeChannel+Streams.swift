@@ -62,6 +62,9 @@ extension RealtimeChannel {
   /// The stream shapes the join request. Open it before you call ``subscribe()``: a stream
   /// opened on a joined channel makes the channel leave and join again with the new binding.
   ///
+  /// The row that `filter` reads depends on the event. See
+  /// <doc:PostgresChanges#Which-row-a-filter-reads>.
+  ///
   /// ```swift
   /// let changes = await channel.postgresChanges(table: "messages")
   /// try await channel.subscribe()
@@ -76,8 +79,7 @@ extension RealtimeChannel {
   ///   - event: The change events to receive. Defaults to ``PostgresChangeEvent/all``.
   ///   - schema: The database schema. Defaults to `"public"`.
   ///   - table: The table name, or `nil` to match all tables.
-  ///   - filter: An optional ``RealtimePostgresFilter`` to narrow the rows. It reads a different
-  ///     row for each event: see <doc:PostgresChanges#Which-row-a-filter-reads>.
+  ///   - filter: An optional ``RealtimePostgresFilter`` to narrow the rows.
   ///   - select: Restricts the change payload to the listed columns. The server always adds
   ///     the primary key columns. Requires an explicit `schema` and `table`.
   /// - Returns: An `AsyncStream` of ``PostgresChange`` values.
@@ -102,6 +104,9 @@ extension RealtimeChannel {
   /// The stream shapes the join request. Open it before you call ``subscribe()``: a stream
   /// opened on a joined channel makes the channel leave and join again with the new binding.
   ///
+  /// The row that `filter` reads depends on the event. See
+  /// <doc:PostgresChanges#Which-row-a-filter-reads>.
+  ///
   /// The method runs on the caller's actor, so `Row` can have a `Decodable` conformance isolated
   /// to the main actor. Only the binding crosses to the client.
   ///
@@ -118,8 +123,7 @@ extension RealtimeChannel {
   ///   - event: The change events to receive. Defaults to ``PostgresChangeEvent/all``.
   ///   - schema: The database schema. Defaults to `"public"`.
   ///   - table: The table name.
-  ///   - filter: An optional ``RealtimePostgresFilter`` to narrow the rows. It reads a different
-  ///     row for each event: see <doc:PostgresChanges#Which-row-a-filter-reads>.
+  ///   - filter: An optional ``RealtimePostgresFilter`` to narrow the rows.
   ///   - select: Restricts the change payload to the listed columns. The server always adds
   ///     the primary key columns.
   ///   - decoder: The decoder ``TypedPostgresChange/row()`` uses. `nil` uses
