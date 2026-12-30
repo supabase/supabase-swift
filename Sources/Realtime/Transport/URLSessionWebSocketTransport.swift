@@ -77,6 +77,8 @@ public struct URLSessionWebSocketTransport: WebSocketTransport, @unchecked Senda
     delegate: any URLSessionDelegate,
     delegateQueue: OperationQueue
   ) {
+    // `copy()` of a `URLSessionConfiguration` returns a `URLSessionConfiguration`.
+    // swiftlint:disable:next force_cast
     let webSocketConfiguration = configuration.copy() as! URLSessionConfiguration
     webSocketConfiguration.httpAdditionalHeaders = nil
     self.init(
@@ -98,6 +100,7 @@ public struct URLSessionWebSocketTransport: WebSocketTransport, @unchecked Senda
     handshakeTimeout: TimeInterval? = nil
   ) {
     // A copy, because `URLSessionConfiguration` is a mutable class and this type is `Sendable`.
+    // swiftlint:disable:next force_cast
     let configuration = configuration.copy() as! URLSessionConfiguration
     self.configuration = configuration
     self.delegate = delegate

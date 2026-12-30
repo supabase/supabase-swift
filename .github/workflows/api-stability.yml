@@ -28,7 +28,9 @@ jobs:
       - name: Check for breaking API changes
         id: api-check
         env:
-          PR_TITLE: ${{ github.event.pull_request.title }}
+          EVENT_TITLE: ${{ github.event.pull_request.title }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
           BASE_REF: ${{ github.base_ref }}
           CLONE_URL: ${{ github.event.repository.clone_url }}
         run: |
@@ -57,17 +59,27 @@ jobs:
             echo "⚠️ Breaking API changes detected"
             echo ""
 
-            # Check if breaking change is acknowledged in PR title or commit messages
+            # Check if breaking change is acknowledged in PR title or commit messages.
+            # Read the title and labels live, not from the event, so a re-run sees a fixed title
+            # or a label added after the push.
             BREAKING_ACKNOWLEDGED=false
+            PR_TITLE=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json title --jq .title) || PR_TITLE="$EVENT_TITLE"
+            PR_LABELS=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json labels --jq '.labels[].name') || PR_LABELS=""
+
+            # A maintainer marks a tool false positive with a label. Agents must not add it.
+            if grep -qx 'api-break-false-positive' <<<"$PR_LABELS"; then
+              echo "✅ A maintainer marked the report a false positive with the api-break-false-positive label"
+              BREAKING_ACKNOWLEDGED=true
+            fi
 
             # Check PR title for '!' (e.g., 'feat!:', 'fix!:')
-            if echo "$PR_TITLE" | grep -qE '^[a-z]+(\([^)]+\))?!:'; then
+            if grep -qE '^[a-z]+(\([^)]+\))?!:' <<<"$PR_TITLE"; then
               echo "✅ Breaking change acknowledged in PR title with '!'"
               BREAKING_ACKNOWLEDGED=true
             fi
 
             # Check PR title for 'BREAKING CHANGE:'
-            if echo "$PR_TITLE" | grep -qi 'BREAKING CHANGE:'; then
+            if grep -qi 'BREAKING CHANGE:' <<<"$PR_TITLE"; then
               echo "✅ Breaking change acknowledged in PR title with 'BREAKING CHANGE:'"
               BREAKING_ACKNOWLEDGED=true
             fi
@@ -77,17 +89,17 @@ jobs:
             COMMIT_SUBJECTS=$(git log --format=%s "origin/$BASE_REF..HEAD")
             COMMIT_BODIES=$(git log --format=%b "origin/$BASE_REF..HEAD")
 
-            if echo "$COMMIT_SUBJECTS" | grep -qE '^[a-z]+(\([^)]+\))?!:'; then
+            if grep -qE '^[a-z]+(\([^)]+\))?!:' <<<"$COMMIT_SUBJECTS"; then
               echo "✅ Breaking change acknowledged in commit message with '!'"
               BREAKING_ACKNOWLEDGED=true
             fi
 
-            if echo "$COMMIT_SUBJECTS" | grep -qi 'BREAKING CHANGE:'; then
+            if grep -qi 'BREAKING CHANGE:' <<<"$COMMIT_SUBJECTS"; then
               echo "✅ Breaking change acknowledged in commit subject with 'BREAKING CHANGE:'"
               BREAKING_ACKNOWLEDGED=true
             fi
 
-            if echo "$COMMIT_BODIES" | grep -qi 'BREAKING CHANGE:'; then
+            if grep -qi 'BREAKING CHANGE:' <<<"$COMMIT_BODIES"; then
               echo "✅ Breaking change acknowledged in commit body with 'BREAKING CHANGE:'"
               BREAKING_ACKNOWLEDGED=true
             fi
@@ -143,11 +155,15 @@ jobs:
 
             </details>
 
-            **If this is intentional**, please update your PR title or commit message to include:
+            This check fails until the break is acknowledged. Then re-run the job.
+
+            **If the break is intentional**, mark it in the PR title or a commit message:
             - `!` after the type (e.g., `feat!: remove deprecated method`)
             - Or include `BREAKING CHANGE:` in the commit body
 
-            **If this is a false positive**, you can safely ignore this warning.
+            A breaking change also needs a migration guide entry (see AGENTS.md).
+
+            **If this is a false positive**, a maintainer adds the `api-break-false-positive` label.
 
       - name: Find stale comment
         if: steps.api-check.outputs.has_breaking_changes == 'false' && github.event.pull_request.head.repo.full_name == github.repository
@@ -168,3 +184,10 @@ jobs:
               repo: context.repo.repo,
               comment_id: ${{ steps.find-old-comment.outputs.comment-id }}
             })
+
+      # Runs after the comment steps, so the PR shows the report and the check fails.
+      - name: Fail on an unacknowledged breaking change
+        if: steps.api-check.outputs.has_breaking_changes == 'true'
+        run: |
+          echo "::error title=Unacknowledged breaking API change::Mark the break with '!' or 'BREAKING CHANGE:' in the PR title or a commit, or have a maintainer add the api-break-false-positive label. Then re-run this job."
+          exit 1

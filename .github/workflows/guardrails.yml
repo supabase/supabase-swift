@@ -1,0 +1,52 @@
+name: Guardrail Changes
+
+# Fails a pull request that changes what the checks enforce: a lint or format config, a check
+# script, a removed workflow step, a hidden public symbol, a re-recorded snapshot, a disabled
+# test, or fewer tests. scripts/check-guardrail-changes.sh lists the rules. A maintainer approves
+# such a change with the `guardrail-change-ok` label.
+#
+# pull_request_target runs this file and the script as they are on the base branch, so a pull
+# request cannot edit the check that judges it. The job only reads the pull request's commits
+# with git; it never builds or runs its code, and its token can only read.
+on:
+  pull_request_target: # zizmor: ignore[dangerous-triggers]
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions: {}
+
+concurrency:
+  group: guardrails-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  guardrails:
+    name: Guardrail changes
+    # Dependabot only bumps pinned versions.
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Fetch the pull request's commits
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: git fetch --no-tags origin "+refs/pull/${PR_NUMBER}/head:refs/remotes/pr/head"
+      - name: Check for guardrail changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          # Read the labels live, so a re-run sees a label added after the event.
+          labels=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/labels" --jq '.[].name')
+          if grep -qx 'guardrail-change-ok' <<<"$labels"; then
+            export ALLOW_GUARDRAIL_CHANGES=1
+          fi
+          ./scripts/check-guardrail-changes.sh "$BASE_SHA" refs/remotes/pr/head

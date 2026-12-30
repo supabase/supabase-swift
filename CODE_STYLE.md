@@ -177,7 +177,9 @@ The dividing line is *who can reach the value*, not who supplied it.
   `precondition`/`preconditionFailure` (or `try!` on a call that cannot fail for that value) is
   the right tool: a failure is an SDK bug. `SupabaseClient` checks `supabaseURL` once, so the
   getters that build its sub-clients use `try!`. A `package` tuning constant
-  traps too.
+  traps too. Outside `Tests`, swift-format rejects `try!` and SwiftLint rejects `as!`, so each
+  allowed site carries `// swift-format-ignore: NeverUseForceTry` or
+  `// swiftlint:disable:next force_cast` under a comment that says why it cannot fail.
 - **Varies at runtime, or comes from the server** — a per-call parameter, a response header, a
   decoded payload, a WebSocket close code. Never trap. Throw if the context already throws;
   otherwise `reportIssue` and fall back.

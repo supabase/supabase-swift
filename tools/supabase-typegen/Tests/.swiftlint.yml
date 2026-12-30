@@ -1,0 +1,4 @@
+# Tests may trap on fixtures they build themselves. The root config forbids `as!` in SDK code;
+# see CODE_STYLE.md "When trapping is allowed".
+disabled_rules:
+  - force_cast
