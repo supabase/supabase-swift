@@ -8,15 +8,15 @@
 # It reports:
 # - a change to a file that configures or runs a check: lint and format configs, the compliance
 #   ignore list, check scripts, CODEOWNERS, and review config;
-# - a deleted workflow, and a workflow edit that removes a line with `run:`, `scripts/`, `needs:`,
-#   or a job name list entry, or adds `continue-on-error`, `|| true`, or `if: false` (an edit
-#   that only adds jobs, steps, or matrix entries passes);
+# - a deleted workflow, and a workflow edit that removes a line with `run:`, `uses:`, `scripts/`,
+#   `needs:`, or a job name list entry, or adds `continue-on-error`, `|| true`, or `if: false`
+#   (an edit that only adds jobs, steps, or matrix entries, or bumps an action's version, passes);
 # - a symbol added to scripts/compliance-baseline.txt, which hides new public API from the
 #   sdk-compliance.yaml check (a removed symbol is fine);
 # - a changed or deleted snapshot under __Snapshots__ (an added one is fine);
 # - an added Swift line that turns a check off: `swiftlint:disable` or `swift-format-ignore`
 #   anywhere, and `.disabled(`, `withKnownIssue`, or `XCTSkip` in tests;
-# - fewer `@Test` functions than the base has.
+# - fewer `@Test` functions than the base has (a commented-out `@Test` does not count).
 #
 # Set ALLOW_GUARDRAIL_CHANGES=1 to report without failing.
 set -euo pipefail
@@ -37,6 +37,8 @@ guard_files=(
   'scripts/format.sh'
   'scripts/spell-check.sh'
   'scripts/swift-test.sh'
+  'scripts/xcodebuild.sh'
+  'scripts/test-docs.sh'
   '.github/CODEOWNERS'
   '.coderabbit.yaml'
   'REVIEW.md'
@@ -63,19 +65,25 @@ done < <(
       text = substr($0, 2)
       sub(/^[ \t]+/, "", text)
       sub(/[ \t]+$/, "", text)
+      # An action is the same step at any version: compare `uses:` lines without the ref.
+      key = text
+      if (key ~ /uses:/) sub(/@.*/, "", key)
       if ($0 ~ /^-/) {
-        if (text ~ /run:|scripts\/|needs:|^[a-z0-9_-]+,?$/) removed[file SUBSEP text]++
+        if (text ~ /run:|uses:|scripts\/|needs:|^[a-z0-9_-]+,?$/) {
+          removed[file SUBSEP key]++
+          shown[file SUBSEP key] = text
+        }
       } else {
-        added[file SUBSEP text]++
+        added[file SUBSEP key]++
         if (text ~ /continue-on-error|\|\| *true|if: *false/) print file ": added " text
       }
     }
     END {
       # A line removed and added back unchanged only moved.
-      for (key in removed) {
-        if (key in added) continue
-        split(key, part, SUBSEP)
-        print part[1] ": removed " part[2]
+      for (k in removed) {
+        if (removed[k] <= added[k]) continue
+        split(k, part, SUBSEP)
+        print part[1] ": removed " shown[k]
       }
     }
   '
@@ -116,7 +124,8 @@ done < <(
 
 count_tests() {
   { git grep -h -E '@Test([^[:alnum:]_]|$)' "$1" -- ':(glob)Tests/**/*.swift' \
-    ':(glob)tools/**/Tests/**/*.swift' || true; } | wc -l | tr -d ' '
+    ':(glob)tools/**/Tests/**/*.swift' || true; } \
+    | { grep -v -E '^[[:space:]]*(//|/\*|\*)' || true; } | wc -l | tr -d ' '
 }
 base_tests="$(count_tests "$merge_base")"
 head_tests="$(count_tests "$head")"
