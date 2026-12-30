@@ -2,6 +2,10 @@
 // To change it, change the database schema and generate the file again.
 // It imports PostgrestMacros, which the "Supabase" product does not include. Add the
 // "PostgrestMacros" product of supabase-swift to the target that compiles this file.
+// The typed query API is experimental: its shape can change in a minor release of
+// supabase-swift. A file that queries with these types needs
+// `@_spi(Experimental) import Supabase`. The "Typed Queries" article in the PostgREST
+// documentation says why, and when that ends.
 
 public import Foundation
 public import PostgrestMacros
