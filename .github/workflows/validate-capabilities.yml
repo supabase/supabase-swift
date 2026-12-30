@@ -40,6 +40,6 @@ jobs:
   validate:
     needs: changes
     if: needs.changes.outputs.compliance == 'true'
-    uses: supabase/sdk/.github/workflows/validate-sdk-compliance-swift.yml@263260ca8193428d7711df2b40feb7a7942270f5 # capability-matrix/v3.0.0
+    uses: supabase/sdk/.github/workflows/validate-sdk-compliance-swift.yml@37fb43d87d60b35abad0395f6c16a0119dc2e0ee # capability-matrix/v4.0.0
     with:
       runner: blacksmith-6vcpu-macos-latest
