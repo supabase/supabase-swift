@@ -75,6 +75,39 @@ because a ban ends no session on the server. While the ban lasts, the server als
 refresh, and the client signs out once the access token has 30 seconds or less left. If the ban
 is lifted before then, the session works again.
 
+### Errors from a sign-out
+
+``AuthClient/signOut(scope:)`` with the default scope ``SignOutScope/local`` signs the device out
+first, and then asks the server to revoke the session. When that request fails, the call throws,
+but the user is already signed out: the session is gone and ``AuthEvent/signedOut`` was emitted. The
+error says that the refresh token stays valid on the server until it expires. Do not show it as a
+failed sign-out:
+
+```swift
+do {
+  try await supabase.auth.signOut()
+} catch let error as AuthError where error.isNetworkFailure {
+  // The device is signed out. Only the server does not know it yet.
+  log(error.message)
+}
+```
+
+With ``SignOutScope/global`` a network failure leaves the user signed in, so show the error and let
+the user try again.
+
+### Network failures
+
+To show an offline message, check `isNetworkFailure`. Every error of the SDK has it. It looks
+through every wrapped error for a `URLError`:
+
+```swift
+do {
+  try await supabase.auth.signIn(email: email, password: password)
+} catch let error as any SupabaseError where error.isNetworkFailure {
+  showOfflineBanner()
+}
+```
+
 ### Transport failures and retries
 
 A transport failure means no answer arrived, so whether the server applied the request is

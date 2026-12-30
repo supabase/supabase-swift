@@ -47,6 +47,39 @@ public protocol SupabaseError: Error, Sendable, LocalizedError, CustomStringConv
 extension SupabaseError {
   /// The error's ``message``, so `localizedDescription` returns it.
   public var errorDescription: String? { message }
+
+  /// Whether the request failed because it could not reach the server: no connection, a host that
+  /// does not answer, a timeout, or a connection that dropped.
+  ///
+  /// Use it to show an offline message, whichever module threw:
+  ///
+  /// ```swift
+  /// do {
+  ///   try await supabase.from("todos").select().execute()
+  /// } catch let error as any SupabaseError where error.isNetworkFailure {
+  ///   showOfflineBanner()
+  /// }
+  /// ```
+  ///
+  /// It is `true` when this error wraps, at any depth, a `URLError` other than
+  /// `URLError.cancelled`. So it also covers a database call that failed with kind `accessToken`
+  /// because the session refresh before it could not reach the Auth server.
+  ///
+  /// It does not say that the server never received the request. Before you send a write again,
+  /// check that it did not already happen.
+  public var isNetworkFailure: Bool {
+    var next = underlyingError
+    while let error = next {
+      let nsError = error as NSError
+      if nsError.domain == NSURLErrorDomain {
+        return nsError.code != NSURLErrorCancelled
+      }
+      next =
+        (error as? any SupabaseError)?.underlyingError
+        ?? nsError.userInfo[NSUnderlyingErrorKey] as? any Error
+    }
+    return false
+  }
 }
 
 extension SupabaseError {

@@ -129,7 +129,8 @@ let supabase = try SupabaseClient(
 
 Each module throws its own error type: `AuthError`, `PostgrestError`, `StorageError`,
 `FunctionsError` and `RealtimeError`. All of them conform to `SupabaseError`, and each has a
-`kind` and a `code`. A `catch` clause can name a kind or a code directly:
+`kind` and a `code`. To ask whether any of them was a network failure, check `isNetworkFailure`. A
+`catch` clause can name a kind or a code directly:
 
 ```swift
 do {

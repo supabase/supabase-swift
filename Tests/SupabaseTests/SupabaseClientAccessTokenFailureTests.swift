@@ -1,9 +1,10 @@
+import Clocks
 import Foundation
 import HTTPTypes
 import TestHelpers
 import Testing
 
-@testable import Supabase
+@_spi(Testing) @testable import Supabase
 
 /// A token provider failure surfaces as the module's own error with kind `accessToken`, for the
 /// facade's Auth session and for a third-party `accessToken` provider alike.
@@ -100,5 +101,34 @@ struct SupabaseClientAccessTokenFailureTests {
     }
     #expect(error?.kind == .accessToken)
     #expect(error?.underlyingError is TokenError)
+  }
+
+  /// An expired session makes the database call refresh first. The refresh cannot reach the server,
+  /// so the `URLError` is two levels down.
+  @Test
+  func offlineRefreshIsANetworkFailureOfTheDatabaseCall() async throws {
+    let transport = RecordingTransport { request, _ in
+      guard request.path == "/auth/v1/token?grant_type=password" else {
+        throw URLError(.notConnectedToInternet)
+      }
+      return (HTTPResponse(status: .ok), sessionJSON(expiresIn: -60))
+    }
+    var global = SupabaseClient.Configuration.Global(http: .init(transport: transport))
+    global.clock = ImmediateClock()
+    let client = try SupabaseClient(
+      supabaseURL: URL(string: "https://project-ref.supabase.co")!,
+      supabaseKey: "PUBLISHABLE_KEY",
+      configuration: .init(
+        auth: .init(storage: InMemoryTestStorage(), autoRefresh: .manual), global: global)
+    )
+    try await client.auth.signIn(email: "a@b.c", password: "x")
+
+    let error = await #expect(throws: PostgrestError.self) {
+      try await client.from("todos").select().execute()
+    }
+
+    #expect(error?.kind == .accessToken)
+    #expect((error?.underlyingError as? AuthError)?.kind == .transport)
+    #expect(error?.isNetworkFailure == true)
   }
 }

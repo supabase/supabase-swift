@@ -25,7 +25,8 @@ public struct HTTPErrorResponse: Sendable, Hashable {
   /// The HTTP status, e.g. `404 Not Found`.
   public var status: HTTPResponse.Status
 
-  /// Every response header. Import `HTTPTypes` to spell header names.
+  /// Every response header. Read one by name, such as `headers[.contentType]`. The SDK re-exports
+  /// `HTTPTypes`, so you do not import it.
   public var headers: HTTPFields
 
   /// The raw response body. Empty when the server sent none.

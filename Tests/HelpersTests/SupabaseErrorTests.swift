@@ -83,4 +83,37 @@ struct SupabaseErrorTests {
 
     #expect(error.description == "FixtureError(server): Row not found [status 404] [code PGRST116]")
   }
+
+  private struct OtherError: Error {}
+
+  private static func wrapping(_ error: (any Error)?) -> FixtureError {
+    FixtureError(kind: "transport", message: "failed", underlyingError: error)
+  }
+
+  private static func nsError(wrapping error: any Error) -> NSError {
+    NSError(domain: "app", code: 1, userInfo: [NSUnderlyingErrorKey: error])
+  }
+
+  @Test(arguments: [
+    wrapping(URLError(.notConnectedToInternet)),
+    wrapping(wrapping(URLError(.cannotConnectToHost))),
+    wrapping(wrapping(wrapping(wrapping(URLError(.timedOut))))),
+    wrapping(nsError(wrapping: URLError(.networkConnectionLost))),
+    wrapping(wrapping(nsError(wrapping: wrapping(URLError(.dnsLookupFailed))))),
+    wrapping(NSError(domain: NSURLErrorDomain, code: NSURLErrorTimedOut)),
+  ])
+  private func isNetworkFailureFindsTheURLErrorAtAnyDepth(error: FixtureError) {
+    #expect(error.isNetworkFailure)
+  }
+
+  @Test(arguments: [
+    wrapping(nil),
+    wrapping(OtherError()),
+    wrapping(wrapping(OtherError())),
+    wrapping(nsError(wrapping: OtherError())),
+    wrapping(URLError(.cancelled)),
+  ])
+  private func isNetworkFailureIsFalseForOtherErrors(error: FixtureError) {
+    #expect(!error.isNetworkFailure)
+  }
 }

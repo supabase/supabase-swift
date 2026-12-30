@@ -339,7 +339,7 @@ do {
 } catch let error as any SupabaseError {
   if let response = error.response {
     print(response.status.code, String(decoding: response.body, as: UTF8.self))
-  } else if (error.underlyingError as? URLError)?.code == .notConnectedToInternet {
+  } else if error.isNetworkFailure {
     showOfflineBanner()
   }
 }

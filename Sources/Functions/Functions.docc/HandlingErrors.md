@@ -51,6 +51,12 @@ do {
 the call open or exhaust memory. The prefix survives. `response.requestID` is the gateway's
 `sb-request-id`, the value to quote to Supabase support.
 
+### Network failures
+
+To show an offline message, check `error.isNetworkFailure`. Every error of the SDK has it. It looks
+through every wrapped error for a `URLError`, so it is also `true` when the session refresh before
+the call could not reach the Auth server.
+
 ### Cancellation
 
 A cancelled task throws `CancellationError` from `invoke`, from `stream`, and from a loop over
