@@ -246,6 +246,8 @@ both products to the target that compiles it:
 ```
 
 In Xcode, add the `PostgrestMacros` library to the app target with the `Supabase` library.
+Xcode asks you to trust its macro plugin at the first build and after each update. A command-line
+or CI build cannot ask: pass `-skipMacroValidation` to `xcodebuild`.
 
 `supabase gen types --lang swift` runs the `supabase-typegen` executable from this repository. By default, Supabase CLI versions
 that bundle `@supabase/typegen` 0.7.0 or later download the prebuilt `supabase-typegen` of the

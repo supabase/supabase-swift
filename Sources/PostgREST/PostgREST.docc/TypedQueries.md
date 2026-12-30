@@ -46,6 +46,29 @@ supabase gen types --lang swift --local > Sources/App/Database.swift
 
 Run it again after each migration.
 
+### Build with Xcode and in CI
+
+The macros run as a compiler plugin, and Xcode does not run a plugin that you have not trusted. The
+first build in Xcode stops with an error for `PostgrestMacrosPlugin`. Select the error, then choose
+**Trust & Enable**. Xcode asks again after an update of the package, because the trust covers one
+commit of it.
+
+`xcodebuild` cannot ask, so on a machine without that trust, such as a CI runner, it fails:
+
+```
+Macro "PostgrestMacrosPlugin" from package "Supabase" must be enabled before it can be used
+```
+
+After an update of the package, the message says that the macro "was changed since a previous
+approval and must be enabled before it can be used". Pass `-skipMacroValidation` in both cases:
+
+```bash
+xcodebuild build -scheme App -skipMacroValidation
+```
+
+The flag skips the check for every macro in the build, so pin the versions of your packages.
+`swift build` and `swift test` do not check, and need no flag.
+
 ### Query a table
 
 Pass the type to `from(_:)`. The result decodes as that type, with no annotation.
