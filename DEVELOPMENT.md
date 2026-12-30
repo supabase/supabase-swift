@@ -429,8 +429,10 @@ Notes on the current variants:
   it after a fix.
 - `guardrails.yml`: Fails a pull request that changes what the checks enforce
   (`scripts/check-guardrail-changes.sh` lists the rules) until a maintainer adds the
-  `guardrail-change-ok` label. It runs the base branch's copy of the script, so a pull request
-  cannot change the check that judges it. Run the script locally to see what it reports.
+  `guardrail-change-ok` label. It runs the copy of the script on `main`, so a pull request
+  cannot change the check that judges it. Run the script locally to see what it reports. GitHub
+  blocks its `pull_request_target` trigger in public repositories by default, so a repository
+  Actions policy must allow it.
 - `mutation-testing.yml`: Runs `scripts/mutation-test.sh` weekly and on demand, one job per
   scope. It writes the summary to the job page and uploads the reports as artifacts. A failed
   weekly run posts to Slack, as `ci.yml` does for a failure on `main`
