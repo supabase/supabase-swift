@@ -4,8 +4,8 @@
 // "PostgrestMacros" product of supabase-swift to the target that compiles this file.
 // The typed query API is experimental: its shape can change in a minor release of
 // supabase-swift. A file that queries with these types needs
-// `@_spi(Experimental) import Supabase`. The "Typed Queries" article in the PostgREST
-// documentation says why, and when that ends.
+// `@_spi(Experimental) import Supabase`, or `import PostgREST` in the same way. The "Typed
+// Queries" article in the PostgREST documentation says why, and when that ends.
 
 import Foundation
 import PostgrestMacros

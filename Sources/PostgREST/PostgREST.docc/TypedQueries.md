@@ -101,8 +101,8 @@ queries.
 
 Until then:
 
-- Pin the minor version of the package, for example with
-  `.upToNextMinor(from: "3.0.0")`. Read the release notes before you move to the next one.
+- Pin the minor version of the package: use `.upToNextMinor(from:)` with the version you have, not
+  `from:`. Read the release notes before you move to the next one.
 - After an update of the package, run `supabase gen types --lang swift` again. The generator and
   the library change together.
 - Keep typed queries in a few files, such as your repository types. A file that only declares or
