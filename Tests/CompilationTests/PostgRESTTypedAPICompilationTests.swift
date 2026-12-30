@@ -232,6 +232,96 @@
       }
     }
 
+    /// A write returns rows of its own relation. It cannot return a selection declared against
+    /// another relation.
+    @Test func returningSelectionOfAnotherRelation() async {
+      await assertCompilation {
+        """
+        @_spi(Experimental) import PostgREST
+
+        struct Todo: _PostgrestWritableRelation {
+          static let relationName = "todos"
+          static let selectString = "*"
+
+          var id: Int
+
+          struct Columns: Sendable {
+            let id = _PostgrestColumn<Todo, Int>("id")
+          }
+
+          static let columns = Columns()
+
+          struct Draft: Encodable, Sendable {}
+        }
+
+        struct Comment: _PostgrestRelation {
+          static let relationName = "comments"
+          static let selectString = "*"
+
+          var id: Int
+
+          struct Columns: Sendable {}
+
+          static let columns = Columns()
+        }
+
+        struct CommentID: _PostgrestSelection {
+          typealias Source = Comment
+          static let selectString = "id"
+
+          var id: Int
+        }
+
+        func forbidden(_ client: PostgrestClient) {
+          _ = client.from(Todo.self).delete().where { $0.id.eq(1) }.returning(CommentID.self)
+        }
+        """
+      } diagnostics: {
+        """
+        @_spi(Experimental) import PostgREST
+
+        struct Todo: _PostgrestWritableRelation {
+          static let relationName = "todos"
+          static let selectString = "*"
+
+          var id: Int
+
+          struct Columns: Sendable {
+            let id = _PostgrestColumn<Todo, Int>("id")
+          }
+
+          static let columns = Columns()
+
+          struct Draft: Encodable, Sendable {}
+        }
+
+        struct Comment: _PostgrestRelation {
+          static let relationName = "comments"
+          static let selectString = "*"
+
+          var id: Int
+
+          struct Columns: Sendable {}
+
+          static let columns = Columns()
+        }
+
+        struct CommentID: _PostgrestSelection {
+          typealias Source = Comment
+          static let selectString = "id"
+
+          var id: Int
+        }
+
+        func forbidden(_ client: PostgrestClient) {
+          _ = client.from(Todo.self).delete().where { $0.id.eq(1) }.returning(CommentID.self)
+                                                                    ˄
+                                                                    ╰─ error: instance method 'returning' requires the types 'Todo' and 'CommentID.Source' (aka 'Comment') be equivalent
+        }
+        """
+      }
+    }
+
     /// A `tstzrange` filter rejects a `daterange`, though both hold points in time.
     @Test func rangeFilterOnSiblingRangeType() async {
       await assertCompilation {

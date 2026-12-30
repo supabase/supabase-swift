@@ -151,9 +151,107 @@ extension _PostgrestMutation where Phase: _PostgrestExecutableMutationPhase {
   ///
   /// - Returns: A ``_PostgrestQuery`` decoding into `[R]`.
   public func returning() -> _PostgrestQuery<R, [R]> {
+    returning(columns: nil)
+  }
+
+  /// Requests the affected rows back, with only the columns a selection type declares.
+  ///
+  /// ```swift
+  /// @SelectionOf(Todo.self)
+  /// struct TodoID { var id: Int }
+  ///
+  /// let updated = try await client.from(Todo.self)
+  ///   .update { $0.isDone = true }
+  ///   .where { $0.id.eq(id) }
+  ///   .returning(TodoID.self)
+  ///   .execute()
+  ///   .value
+  /// ```
+  ///
+  /// ### Detecting a write that matched no row
+  ///
+  /// An `update` or `delete` that matches no row succeeds, just as one that matches a row does.
+  /// Under row level security this is also what a write to a row the user cannot see does, so
+  /// without a check the write is lost silently. Ask for the rows back and check the result: an
+  /// empty array means the write touched nothing. A selection of only the key keeps the response
+  /// small. ``execute(count:)`` gives the same answer as a number, without the rows.
+  ///
+  /// Like ``returning()``, this sets only the `return=` preference in the `Prefer` header, so it
+  /// keeps whatever else a write method set there, such as an upsert's `resolution=`.
+  ///
+  /// - Parameter selection: A type declaring the columns to return, normally annotated with
+  ///   `@SelectionOf` from the `PostgrestMacros` module.
+  /// - Returns: A ``_PostgrestQuery`` decoding into `[S]`.
+  public func returning<S: _PostgrestSelection>(
+    _ selection: S.Type
+  ) -> _PostgrestQuery<R, [S]> where S.Source == R {
+    returning(columns: S.selectString)
+  }
+
+  /// Requests one column of the affected rows back, decoded as `[Value]`.
+  ///
+  /// ```swift
+  /// let ids = try await client.from(Todo.self)
+  ///   .update { $0.isDone = true }
+  ///   .where { $0.listID.eq(listID) }
+  ///   .returning(\.id)
+  ///   .execute()
+  ///   .value  // [UUID]
+  /// ```
+  ///
+  /// A write can match any number of rows, so this returns an array. Chain
+  /// ``_PostgrestQuery/single()`` for exactly one value, or ``_PostgrestQuery/maybeSingle()`` for
+  /// at most one. An empty array means the write matched no row.
+  ///
+  /// The key path can name any property of the relation's `Columns` that a filter accepts: a
+  /// stored, generated or computed column, or a property you added there for a JSON path. A column
+  /// of an embedded relation, a cast and an aggregate are not accepted: declare a selection type
+  /// for those, and pass it to `returning(_:)`.
+  ///
+  /// For a nullable column, the compiler picks the overload that decodes `[Value?]`. If you force
+  /// this one, with a type annotation or from generic code, the call throws a ``PostgrestError`` of
+  /// kind ``PostgrestError/Kind-swift.struct/decoding`` when a row holds `NULL`.
+  ///
+  /// The request gives the column the alias `value`, so ``_PostgrestQuery/csv()`` and
+  /// ``_PostgrestQuery/explain(analyze:verbose:settings:buffers:wal:format:)`` show that name.
+  ///
+  /// - Parameter column: The column to return.
+  /// - Returns: A ``_PostgrestQuery`` decoding into `[Value]`.
+  public func returning<C: _PostgrestFilterableExpression>(
+    _ column: KeyPath<R.Columns, C>
+  ) -> _PostgrestQuery<R, [C.Value]> where C.Root == R, C.Value: Decodable & Sendable {
+    returning(scalar: R.columns[keyPath: column].postgrestExpression)
+  }
+
+  /// Requests one nullable column of the affected rows back, decoded as `[Value?]`.
+  ///
+  /// The same as the overload for a `NOT NULL` column, for a column that can be `NULL`.
+  ///
+  /// - Parameter column: The column to return.
+  /// - Returns: A ``_PostgrestQuery`` decoding into `[Value?]`.
+  public func returning<C: _PostgrestNullableExpression>(
+    _ column: KeyPath<R.Columns, C>
+  ) -> _PostgrestQuery<R, [C.Value?]> where C.Root == R, C.Value: Decodable & Sendable {
+    returning(scalar: R.columns[keyPath: column].postgrestExpression)
+  }
+
+  private func returning<Value>(scalar expression: String) -> _PostgrestQuery<R, [Value]> {
+    _PostgrestQuery(
+      scalarRowsOf: client,
+      request: representationRequest(select: "\(ScalarRow<Value>.alias):\(expression)"))
+  }
+
+  private func returning<Output>(columns: String?) -> _PostgrestQuery<R, Output> {
+    _PostgrestQuery(client: client, request: representationRequest(select: columns))
+  }
+
+  private func representationRequest(select columns: String?) -> _PostgrestRequest {
     var request = request
     request.setPreference("return=representation")
-    return _PostgrestQuery(client: client, request: request)
+    if let columns {
+      request.query.append(URLQueryItem(name: "select", value: columns))
+    }
+    return request
   }
 
   /// Sends the request without asking for the affected rows.
@@ -174,6 +272,9 @@ extension _PostgrestMutation where Phase: _PostgrestExecutableMutationPhase {
   ///   .execute(count: .exact)
   ///   .count
   /// ```
+  ///
+  /// A count of `0` means the write matched no row, which under row level security includes a row
+  /// the user cannot see. `returning(_:)` gives the same answer as the rows themselves.
   ///
   /// This composes with ``returning()``, which sets a different `Prefer` preference: the count is
   /// applied when the request is sent, and each preference replaces only its own key.
