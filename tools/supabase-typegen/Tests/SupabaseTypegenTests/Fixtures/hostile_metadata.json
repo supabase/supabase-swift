@@ -1454,7 +1454,8 @@
                 "name": "columns",
                 "type_id": 23,
                 "format": "int4",
-                "type_schema": "pg_catalog"
+                "type_schema": "pg_catalog",
+                "is_nullable": false
               },
               {
                 "name": "mood",

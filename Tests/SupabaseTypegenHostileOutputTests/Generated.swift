@@ -52,31 +52,55 @@ public enum UserProfiles3: String, Codable, Hashable, Sendable, PostgrestFilterV
 @Table("class", schema: MySchema.self)
 public struct MySchemaClass: Hashable {
   public var id: Int
+
+  public init(id: Int) {
+    self.id = id
+  }
 }
 
 @Table("UserProfiles")
 public struct UserProfiles: Hashable {
   public var id: Int
+
+  public init(id: Int) {
+    self.id = id
+  }
 }
 
 @Table("coding_keys")
 public struct CodingKeysTable: Hashable {
   public var id: Int
+
+  public init(id: Int) {
+    self.id = id
+  }
 }
 
 @Table("columns")
 public struct ColumnsTable: Hashable {
   public var id: Int
+
+  public init(id: Int) {
+    self.id = id
+  }
 }
 
 @Table("date")
 public struct DateTable: Hashable {
   public var id: Int
+
+  public init(id: Int) {
+    self.id = id
+  }
 }
 
 @Table("draft")
 public struct DraftTable: Hashable {
   public var id: Int
+
+  public init(id: Int) {
+    self.id = id
+  }
 }
 
 @Table("hostile")
@@ -117,6 +141,54 @@ public struct Hostile: Hashable {
   public var label: String
   public var doc: JSONValue?
   public var stock: InventoryState?
+
+  public init(
+    id: Int, `class`: Int, `default`: String? = nil, selfColumn: Bool, type: Int, `init`: Int,
+    columnsColumn: Int, selectStringColumn: String, relationNameColumn: String,
+    primaryKeyColumnsColumn: String, draft: String, userID: Int, userId: Int, userID2: Int,
+    sayHi: String, backSlash: String, _1stPlace: Int, unnamed: String, rawValue: String,
+    stringValue: String, intValue: Int, hashValue: Int, mood: Mood, moods: [Mood]? = nil,
+    span: _PostgresRange<_Int4Range>? = nil, nick: String, ids: [UUID]? = nil, price: Decimal,
+    ratio: Double, tiny: Int, born: _PostgresDate, at: Date, code: String, label: String,
+    doc: JSONValue? = nil, stock: InventoryState? = nil
+  ) {
+    self.id = id
+    self.`class` = `class`
+    self.`default` = `default`
+    self.selfColumn = selfColumn
+    self.type = type
+    self.`init` = `init`
+    self.columnsColumn = columnsColumn
+    self.selectStringColumn = selectStringColumn
+    self.relationNameColumn = relationNameColumn
+    self.primaryKeyColumnsColumn = primaryKeyColumnsColumn
+    self.draft = draft
+    self.userID = userID
+    self.userId = userId
+    self.userID2 = userID2
+    self.sayHi = sayHi
+    self.backSlash = backSlash
+    self._1stPlace = _1stPlace
+    self.unnamed = unnamed
+    self.rawValue = rawValue
+    self.stringValue = stringValue
+    self.intValue = intValue
+    self.hashValue = hashValue
+    self.mood = mood
+    self.moods = moods
+    self.span = span
+    self.nick = nick
+    self.ids = ids
+    self.price = price
+    self.ratio = ratio
+    self.tiny = tiny
+    self.born = born
+    self.at = at
+    self.code = code
+    self.label = label
+    self.doc = doc
+    self.stock = stock
+  }
 }
 
 nonisolated extension Hostile.Columns {
@@ -167,28 +239,50 @@ nonisolated extension Hostile.Columns {
 @Table("inventory_books")
 public struct InventoryBooks: Hashable {
   public var id: Int
+
+  public init(id: Int) {
+    self.id = id
+  }
 }
 
 @Table("type")
 public struct TypeTable: Hashable {
   public var id: Int
+
+  public init(id: Int) {
+    self.id = id
+  }
 }
 
 @Table("user_profiles")
 public struct UserProfiles2: Hashable {
   public var id: Int
+
+  public init(id: Int) {
+    self.id = id
+  }
 }
 
 @Table(#"we"ird\name"#)
 public struct WeIrdName: Hashable {
   public var id: Int
+
+  public init(id: Int) {
+    self.id = id
+  }
 }
 
 @Table("report", readOnly: true)
 public struct ReportRow: Hashable {
-  @Column("columns") public var columnsColumn: Int?
+  @Column("columns") public var columnsColumn: Int
   public var mood: Mood?
   @Column("self") public var selfColumn: String?
+
+  public init(columnsColumn: Int, mood: Mood? = nil, selfColumn: String? = nil) {
+    self.columnsColumn = columnsColumn
+    self.mood = mood
+    self.selfColumn = selfColumn
+  }
 }
 
 @Function("today", schema: DateSchema.self)

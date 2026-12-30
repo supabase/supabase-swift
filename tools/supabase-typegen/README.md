@@ -78,6 +78,10 @@ its own `Equatable` model cannot add them from another file. Every column type c
 conformance is not conditional. A row that the app already makes `Equatable` or `Hashable` in an
 extension needs that extension removed when the app regenerates.
 
+With `--access-control public`, every generated row also gets a `public init` with one parameter per
+column, so another module, such as a preview or a test fake, can build a row. An optional column
+defaults to `nil`. Swift's own memberwise init is internal, which is enough without the option.
+
 Generated code names PostgREST types that start with an underscore: the `_Postgres…` value types
 below, `_PostgrestComputedField`, `_PostgrestToOneRelation`, `_PostgrestToManyRelation`,
 `_PostgrestFunctions` and `_PostgrestFunctionQuery`. They are public only so that generated code
@@ -154,6 +158,11 @@ The return type decides the struct's `Result`:
 | `OUT` parameters whose columns the document lists, not `SETOF` | `<Function>Row?` |
 | a scalar, an array, or a set of scalars | `T?`, or `[T?]` for a set |
 | `void` | none, so `Void` |
+
+A column of a `<Function>Row` is optional unless the document has `"is_nullable": false` for it.
+postgrest-typegen writes that for a `RETURNS TABLE` column whose `@notNull` comment line or SQL body
+proves it. A scalar result is always optional, because Postgres does not record whether a function
+can return `NULL`.
 
 A function that returns one row, not a set, decodes as `nil` when it returns `NULL`. PostgREST
 answers that with an object whose every field is `null`, and Postgres counts such a row as `NULL`

@@ -36,6 +36,12 @@ public struct InventoryItems: Hashable {
   @PrimaryKey @Default public var id: Int
   public var ownerID: Int
   @Default public var status: InventoryUserStatus
+
+  public init(id: Int, ownerID: Int, status: InventoryUserStatus) {
+    self.id = id
+    self.ownerID = ownerID
+    self.status = status
+  }
 }
 
 @Table("users", schema: Inventory.self)
@@ -43,17 +49,32 @@ public struct InventoryUsers: Hashable {
   @PrimaryKey @Default public var id: Int
   @Default public var status: InventoryUserStatus?
   public var publicUserID: Int?
+
+  public init(id: Int, status: InventoryUserStatus? = nil, publicUserID: Int? = nil) {
+    self.id = id
+    self.status = status
+    self.publicUserID = publicUserID
+  }
 }
 
 @Table("a_view")
 public struct AView: Hashable {
   @Default public var id: Int
+
+  public init(id: Int) {
+    self.id = id
+  }
 }
 
 @Table("category")
 public struct Category: Hashable {
   @PrimaryKey @Default public var id: Int
   public var name: String
+
+  public init(id: Int, name: String) {
+    self.id = id
+    self.name = name
+  }
 }
 
 @Table("domain_columns")
@@ -65,10 +86,27 @@ public struct DomainColumns: Hashable {
   public var moods: [Mood]?
   public var stockStatus: InventoryUserStatus?
   public var stockStatuses: [InventoryUserStatus]?
+
+  public init(
+    id: Int, email: String? = nil, emails: [String]? = nil, mood: Mood? = nil, moods: [Mood]? = nil,
+    stockStatus: InventoryUserStatus? = nil, stockStatuses: [InventoryUserStatus]? = nil
+  ) {
+    self.id = id
+    self.email = email
+    self.emails = emails
+    self.mood = mood
+    self.moods = moods
+    self.stockStatus = stockStatus
+    self.stockStatuses = stockStatuses
+  }
 }
 
 @Table("empty")
 public struct Empty: Hashable {
+
+  public init() {
+
+  }
 }
 
 @Table("events")
@@ -77,6 +115,13 @@ public struct Events: Hashable {
   @PrimaryKey @Default public var createdAt: Date
   public var eventType: String?
   public var data: JSONValue?
+
+  public init(id: Int, createdAt: Date, eventType: String? = nil, data: JSONValue? = nil) {
+    self.id = id
+    self.createdAt = createdAt
+    self.eventType = eventType
+    self.data = data
+  }
 }
 
 nonisolated extension Events.Columns {
@@ -91,6 +136,13 @@ public struct Events2024: Hashable {
   @PrimaryKey @Default public var createdAt: Date
   public var eventType: String?
   public var data: JSONValue?
+
+  public init(id: Int, createdAt: Date, eventType: String? = nil, data: JSONValue? = nil) {
+    self.id = id
+    self.createdAt = createdAt
+    self.eventType = eventType
+    self.data = data
+  }
 }
 
 @Table("events_2025")
@@ -99,6 +151,13 @@ public struct Events2025: Hashable {
   @PrimaryKey @Default public var createdAt: Date
   public var eventType: String?
   public var data: JSONValue?
+
+  public init(id: Int, createdAt: Date, eventType: String? = nil, data: JSONValue? = nil) {
+    self.id = id
+    self.createdAt = createdAt
+    self.eventType = eventType
+    self.data = data
+  }
 }
 
 @Table("foreign_table", readOnly: true)
@@ -106,6 +165,12 @@ public struct ForeignTable: Hashable {
   public var id: Int
   public var name: String?
   public var status: UserStatus?
+
+  public init(id: Int, name: String? = nil, status: UserStatus? = nil) {
+    self.id = id
+    self.name = name
+    self.status = status
+  }
 }
 
 nonisolated extension ForeignTable.Columns {
@@ -119,6 +184,14 @@ public struct IntervalTest: Hashable {
   @PrimaryKey @Default public var id: Int
   public var durationRequired: _PostgresInterval
   public var durationOptional: _PostgresInterval?
+
+  public init(
+    id: Int, durationRequired: _PostgresInterval, durationOptional: _PostgresInterval? = nil
+  ) {
+    self.id = id
+    self.durationRequired = durationRequired
+    self.durationOptional = durationOptional
+  }
 }
 
 nonisolated extension IntervalTest.Columns {
@@ -135,6 +208,18 @@ public struct Memes: Hashable {
   public var metadata: JSONValue?
   public var createdAt: Date
   @Default public var status: MemeStatus?
+
+  public init(
+    id: Int, name: String, category: Int? = nil, metadata: JSONValue? = nil, createdAt: Date,
+    status: MemeStatus? = nil
+  ) {
+    self.id = id
+    self.name = name
+    self.category = category
+    self.metadata = metadata
+    self.createdAt = createdAt
+    self.status = status
+  }
 }
 
 @Table("scalar_type_test")
@@ -144,18 +229,39 @@ public struct ScalarTypeTest: Hashable {
   public var smallInt: Int?
   public var singlePrecision: Double?
   public var doublePrecision: Double?
+
+  public init(
+    id: Int, flag: Bool, smallInt: Int? = nil, singlePrecision: Double? = nil,
+    doublePrecision: Double? = nil
+  ) {
+    self.id = id
+    self.flag = flag
+    self.smallInt = smallInt
+    self.singlePrecision = singlePrecision
+    self.doublePrecision = doublePrecision
+  }
 }
 
 @Table("table_with_other_tables_row_type")
 public struct TableWithOtherTablesRowType: Hashable {
   public var col1: _PostgresUnmapped?
   public var col2: _PostgresUnmapped?
+
+  public init(col1: _PostgresUnmapped? = nil, col2: _PostgresUnmapped? = nil) {
+    self.col1 = col1
+    self.col2 = col2
+  }
 }
 
 @Table("table_with_primary_key_other_than_id")
 public struct TableWithPrimaryKeyOtherThanId: Hashable {
   @PrimaryKey @Default public var otherID: Int
   public var name: String?
+
+  public init(otherID: Int, name: String? = nil) {
+    self.otherID = otherID
+    self.name = name
+  }
 }
 
 @Table("todos")
@@ -163,6 +269,12 @@ public struct Todos: Hashable {
   @PrimaryKey @Default public var id: Int
   public var details: String?
   @Column("user-id") public var userID: Int
+
+  public init(id: Int, details: String? = nil, userID: Int) {
+    self.id = id
+    self.details = details
+    self.userID = userID
+  }
 }
 
 nonisolated extension Todos.Columns {
@@ -200,6 +312,12 @@ public struct TodosMatview: Hashable {
   public var id: Int
   public var details: String?
   @Column("user-id") public var userID: Int
+
+  public init(id: Int, details: String? = nil, userID: Int) {
+    self.id = id
+    self.details = details
+    self.userID = userID
+  }
 }
 
 nonisolated extension TodosMatview.Columns {
@@ -216,6 +334,12 @@ public struct TodosView: Hashable {
   @Default public var id: Int
   @Default public var details: String?
   @Default @Column("user-id") public var userID: Int
+
+  public init(id: Int, details: String? = nil, userID: Int) {
+    self.id = id
+    self.details = details
+    self.userID = userID
+  }
 }
 
 nonisolated extension TodosView.Columns {
@@ -231,6 +355,11 @@ nonisolated extension TodosView.Columns {
 public struct UserDetails: Hashable {
   @PrimaryKey public var userID: Int
   public var details: String?
+
+  public init(userID: Int, details: String? = nil) {
+    self.userID = userID
+    self.details = details
+  }
 }
 
 @Table("user_todos_summary_view", readOnly: true)
@@ -240,6 +369,17 @@ public struct UserTodosSummaryView: Hashable {
   public var userStatus: UserStatus?
   public var todoCount: Int
   public var todoDetails: [String]?
+
+  public init(
+    userID: Int, userName: String? = nil, userStatus: UserStatus? = nil, todoCount: Int,
+    todoDetails: [String]? = nil
+  ) {
+    self.userID = userID
+    self.userName = userName
+    self.userStatus = userStatus
+    self.todoCount = todoCount
+    self.todoDetails = todoDetails
+  }
 }
 
 @Table("users")
@@ -249,6 +389,17 @@ public struct Users: Hashable {
   @Default public var status: UserStatus?
   public var decimal: Decimal?
   @Default public var userUuid: UUID?
+
+  public init(
+    id: Int, name: String? = nil, status: UserStatus? = nil, decimal: Decimal? = nil,
+    userUuid: UUID? = nil
+  ) {
+    self.id = id
+    self.name = name
+    self.status = status
+    self.decimal = decimal
+    self.userUuid = userUuid
+  }
 }
 
 nonisolated extension Users.Columns {
@@ -284,6 +435,14 @@ public struct UsersAudit: Hashable {
   @Default public var createdAt: Date?
   public var userID: Int?
   public var previousValue: JSONValue?
+
+  public init(id: Int, createdAt: Date? = nil, userID: Int? = nil, previousValue: JSONValue? = nil)
+  {
+    self.id = id
+    self.createdAt = createdAt
+    self.userID = userID
+    self.previousValue = previousValue
+  }
 }
 
 nonisolated extension UsersAudit.Columns {
@@ -299,6 +458,17 @@ public struct UsersView: Hashable {
   @Default public var status: UserStatus?
   @Default public var decimal: Decimal?
   @Default public var userUuid: UUID?
+
+  public init(
+    id: Int, name: String? = nil, status: UserStatus? = nil, decimal: Decimal? = nil,
+    userUuid: UUID? = nil
+  ) {
+    self.id = id
+    self.name = name
+    self.status = status
+    self.decimal = decimal
+    self.userUuid = userUuid
+  }
 }
 
 nonisolated extension UsersView.Columns {
@@ -317,24 +487,47 @@ public struct UsersViewWithMultipleRefsToUsers: Hashable {
   public var initialName: String?
   public var secondID: Int
   public var secondName: String?
+
+  public init(initialID: Int, initialName: String? = nil, secondID: Int, secondName: String? = nil)
+  {
+    self.initialID = initialID
+    self.initialName = initialName
+    self.secondID = secondID
+    self.secondName = secondName
+  }
 }
 
 @Table("domain_columns_emails", readOnly: true)
 public struct DomainColumnsEmailsRow: Hashable {
   public var email: String?
   public var emails: [String]?
+
+  public init(email: String? = nil, emails: [String]? = nil) {
+    self.email = email
+    self.emails = emails
+  }
 }
 
 @Table("function_returning_table", readOnly: true)
 public struct FunctionReturningTableRow: Hashable {
   public var id: Int?
   public var name: String?
+
+  public init(id: Int? = nil, name: String? = nil) {
+    self.id = id
+    self.name = name
+  }
 }
 
 @Table("function_returning_table_with_args", readOnly: true)
 public struct FunctionReturningTableWithArgsRow: Hashable {
   public var id: Int?
   public var name: String?
+
+  public init(id: Int? = nil, name: String? = nil) {
+    self.id = id
+    self.name = name
+  }
 }
 
 @Function("add_interval_to_duration")

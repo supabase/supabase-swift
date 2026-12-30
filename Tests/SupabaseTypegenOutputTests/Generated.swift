@@ -23,6 +23,11 @@ public enum UserStatus: String, Codable, Hashable, Sendable, PostgrestFilterValu
 public struct PersonalNotes: Hashable {
   @PrimaryKey @Default public var id: Int
   public var body: String
+
+  public init(id: Int, body: String) {
+    self.id = id
+    self.body = body
+  }
 }
 
 @Table("places", schema: Personal.self)
@@ -30,12 +35,23 @@ public struct PersonalPlaces: Hashable {
   @PrimaryKey public var id: Int
   public var name: String
   public var location: _PostgresUnmapped
+
+  public init(id: Int, name: String, location: _PostgresUnmapped) {
+    self.id = id
+    self.name = name
+    self.location = location
+  }
 }
 
 @Table("channels")
 public struct Channels: Hashable {
   @PrimaryKey @Default public var id: Int
   public var slug: String
+
+  public init(id: Int, slug: String) {
+    self.id = id
+    self.slug = slug
+  }
 }
 
 nonisolated extension Channels.Columns {
@@ -55,6 +71,12 @@ public struct Counters: Hashable {
   @PrimaryKey @Generated public var id: Int
   public var count: Int
   @Generated public var doubled: Int?
+
+  public init(id: Int, count: Int, doubled: Int? = nil) {
+    self.id = id
+    self.count = count
+    self.doubled = doubled
+  }
 }
 
 @Table("discussions")
@@ -62,12 +84,23 @@ public struct Discussions: Hashable {
   @PrimaryKey @Default public var id: Int
   public var title: String
   public var pinnedPostID: Int?
+
+  public init(id: Int, title: String, pinnedPostID: Int? = nil) {
+    self.id = id
+    self.title = title
+    self.pinnedPostID = pinnedPostID
+  }
 }
 
 @Table("key_value_storage")
 public struct KeyValueStorage: Hashable {
   @PrimaryKey public var key: String
   public var value: JSONValue?
+
+  public init(key: String, value: JSONValue? = nil) {
+    self.key = key
+    self.value = value
+  }
 }
 
 @Table("messages")
@@ -77,6 +110,17 @@ public struct Messages: Hashable {
   public var data: JSONValue?
   public var message: String?
   public var username: String?
+
+  public init(
+    id: Int, channelID: Int? = nil, data: JSONValue? = nil, message: String? = nil,
+    username: String? = nil
+  ) {
+    self.id = id
+    self.channelID = channelID
+    self.data = data
+    self.message = message
+    self.username = username
+  }
 }
 
 @Table("note_summaries")
@@ -84,12 +128,23 @@ public struct NoteSummaries: Hashable {
   @Default public var id: Int
   @Default public var body: String
   @Default public var bodyLength: Int?
+
+  public init(id: Int, body: String, bodyLength: Int? = nil) {
+    self.id = id
+    self.body = body
+    self.bodyLength = bodyLength
+  }
 }
 
 @Table("notes")
 public struct Notes: Hashable {
   @PrimaryKey @Default public var id: Int
   public var body: String
+
+  public init(id: Int, body: String) {
+    self.id = id
+    self.body = body
+  }
 }
 
 @Table("postgres_values")
@@ -112,6 +167,35 @@ public struct PostgresValues: Hashable {
   public var document: String?
   public var pair: _PostgresUnmapped?
   public var spot: _PostgresUnmapped?
+
+  public init(
+    id: Int, intSpan: _PostgresRange<_Int4Range>? = nil, bigSpan: _PostgresRange<_Int8Range>? = nil,
+    numSpan: _PostgresRange<_NumRange>? = nil, localSpan: _PostgresRange<_TSRange>? = nil,
+    instantSpan: _PostgresRange<_TSTZRange>? = nil, daySpan: _PostgresRange<_DateRange>? = nil,
+    duration: _PostgresInterval? = nil, atTime: _PostgresTime? = nil,
+    atTimeTz: _PostgresTime? = nil, payload: _PostgresBytes? = nil, address: String? = nil,
+    network: String? = nil, mac: String? = nil, price: String? = nil, document: String? = nil,
+    pair: _PostgresUnmapped? = nil, spot: _PostgresUnmapped? = nil
+  ) {
+    self.id = id
+    self.intSpan = intSpan
+    self.bigSpan = bigSpan
+    self.numSpan = numSpan
+    self.localSpan = localSpan
+    self.instantSpan = instantSpan
+    self.daySpan = daySpan
+    self.duration = duration
+    self.atTime = atTime
+    self.atTimeTz = atTimeTz
+    self.payload = payload
+    self.address = address
+    self.network = network
+    self.mac = mac
+    self.price = price
+    self.document = document
+    self.pair = pair
+    self.spot = spot
+  }
 }
 
 @Table("posts")
@@ -121,6 +205,14 @@ public struct Posts: Hashable {
   public var author: String
   @Default public var approved: Bool
   @Default public var createdAt: Date
+
+  public init(id: Int, discussionID: Int, author: String, approved: Bool, createdAt: Date) {
+    self.id = id
+    self.discussionID = discussionID
+    self.author = author
+    self.approved = approved
+    self.createdAt = createdAt
+  }
 }
 
 @Table("replies")
@@ -129,6 +221,13 @@ public struct Replies: Hashable {
   public var postID: Int
   public var body: String
   @Default public var approved: Bool
+
+  public init(id: Int, postID: Int, body: String, approved: Bool) {
+    self.id = id
+    self.postID = postID
+    self.body = body
+    self.approved = approved
+  }
 }
 
 @Table("temporal_values")
@@ -137,6 +236,13 @@ public struct TemporalValues: Hashable {
   public var atInstant: Date
   public var atLocal: Date
   public var onDay: _PostgresDate
+
+  public init(id: Int, atInstant: Date, atLocal: Date, onDay: _PostgresDate) {
+    self.id = id
+    self.atInstant = atInstant
+    self.atLocal = atLocal
+    self.onDay = onDay
+  }
 }
 
 @Table("todos")
@@ -146,6 +252,16 @@ public struct Todos: Hashable {
   @Default public var isComplete: Bool
   @Default public var tags: [String]?
   @Default public var createdAt: Date?
+
+  public init(
+    id: UUID, description: String, isComplete: Bool, tags: [String]? = nil, createdAt: Date? = nil
+  ) {
+    self.id = id
+    self.description = description
+    self.isComplete = isComplete
+    self.tags = tags
+    self.createdAt = createdAt
+  }
 }
 
 @Table("trigger_filled")
@@ -154,12 +270,24 @@ public struct TriggerFilled: Hashable {
   public var amount: Int
   @Default public var rate: Int
   @Default public var contribution: Int
+
+  public init(id: Int, amount: Int, rate: Int, contribution: Int) {
+    self.id = id
+    self.amount = amount
+    self.rate = rate
+    self.contribution = contribution
+  }
 }
 
 @Table("updatable_view")
 public struct UpdatableView: Hashable {
   @Default public var username: String?
   @Default public var nonUpdatableColumn: Int
+
+  public init(username: String? = nil, nonUpdatableColumn: Int) {
+    self.username = username
+    self.nonUpdatableColumn = nonUpdatableColumn
+  }
 }
 
 @Table("users")
@@ -171,6 +299,20 @@ public struct Users: Hashable {
   public var catchphrase: String?
   public var data: JSONValue?
   @Default public var status: UserStatus?
+
+  public init(
+    id: UUID, email: String? = nil, username: String? = nil,
+    ageRange: _PostgresRange<_Int4Range>? = nil, catchphrase: String? = nil, data: JSONValue? = nil,
+    status: UserStatus? = nil
+  ) {
+    self.id = id
+    self.email = email
+    self.username = username
+    self.ageRange = ageRange
+    self.catchphrase = catchphrase
+    self.data = data
+    self.status = status
+  }
 }
 
 @Table("channel_message_counts", readOnly: true)
@@ -178,12 +320,23 @@ public struct ChannelMessageCountsRow: Hashable {
   public var channelID: Int?
   public var messageCount: Int?
   public var slug: String?
+
+  public init(channelID: Int? = nil, messageCount: Int? = nil, slug: String? = nil) {
+    self.channelID = channelID
+    self.messageCount = messageCount
+    self.slug = slug
+  }
 }
 
 @Table("get_username_and_status", readOnly: true)
 public struct GetUsernameAndStatusRow: Hashable {
   public var status: UserStatus?
   public var username: String?
+
+  public init(status: UserStatus? = nil, username: String? = nil) {
+    self.status = status
+    self.username = username
+  }
 }
 
 @Function("channel_message_counts")
