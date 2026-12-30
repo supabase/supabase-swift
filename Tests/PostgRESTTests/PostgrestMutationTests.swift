@@ -294,6 +294,16 @@ struct PostgrestMutationTests {
     #expect(value == id)
   }
 
+  @Test(arguments: [#"[{"value":null}]"#, "[]"])
+  func returningANullableColumnThenMaybeSingleFlattensToNil(body: String) async throws {
+    let capture = try QueryCapture(body: body)
+    let note: String? =
+      try await capture.client.from(Todo.self)
+      .update { $0.task = "a" }.where { $0.id.eq(1) }.returning(\.note).maybeSingle().execute()
+      .value ?? nil
+    #expect(note == nil)
+  }
+
   @Test
   func returningDecodesRows() async throws {
     let capture = try QueryCapture(body: #"[{"id":1,"task":"buy milk","is_done":false}]"#)
