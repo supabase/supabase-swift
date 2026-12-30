@@ -27,18 +27,21 @@ struct PostgrestReturningSelectionIntegrationTests {
   func aWriteReturnsOnlyTheSelectedColumns() async throws {
     let inserted = try await client.from(Counters.self)
       .insert(Counters.Draft(count: 1)).returning(CounterID.self).single().execute()
+    let id = inserted.value.id
     #expect(
-      try JSONSerialization.jsonObject(with: inserted.body) as? [String: Int]
-        == ["id": inserted.value.id])
+      try JSONSerialization.jsonObject(with: inserted.body) as? [String: Int] == ["id": id])
 
     let updated = try await client.from(Counters.self)
-      .update { $0.count = 2 }.where { $0.id.eq(inserted.value.id) }
-      .returning(CounterID.self).execute().value
-    #expect(updated == [inserted.value])
+      .update { $0.count = 2 }.where { $0.id.eq(id) }.returning(CounterID.self).execute()
+    #expect(updated.value == [inserted.value])
+    #expect(
+      try JSONSerialization.jsonObject(with: updated.body) as? [[String: Int]] == [["id": id]])
 
     let deleted = try await client.from(Counters.self)
-      .delete().where { $0.id.eq(inserted.value.id) }.returning(CounterID.self).execute().value
-    #expect(deleted == [inserted.value])
+      .delete().where { $0.id.eq(id) }.returning(CounterID.self).execute()
+    #expect(deleted.value == [inserted.value])
+    #expect(
+      try JSONSerialization.jsonObject(with: deleted.body) as? [[String: Int]] == [["id": id]])
   }
 
   @Test
