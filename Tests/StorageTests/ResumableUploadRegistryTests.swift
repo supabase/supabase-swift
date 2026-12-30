@@ -286,9 +286,7 @@ struct ResumableUploadRegistryTests {
   func resumeAllCreatesAnExpiredUploadAgainWithoutAnError() async throws {
     let record = try saveRecord(fingerprint: .repeating("a"))
     let stalePath = "/storage/v1/upload/resumable/\(record.fingerprint.rawValue)"
-    respond(
-      .gone, headers: [.contentType: "text/plain"],
-      body: "The file for this url no longer exists")
+    respond(.gone, headers: [.contentType: "text/plain"])
     respond(.created, headers: [.location: "/storage/v1/upload/resumable/new", .uploadOffset: "0"])
     respond(.noContent, headers: [.uploadOffset: "8"])
     respond(.noContent, headers: [.uploadOffset: "16"])
