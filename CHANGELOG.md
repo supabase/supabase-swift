@@ -1,5 +1,30 @@
 # Changelog
 
+## [3.0.0-alpha.6](https://github.com/supabase/supabase-swift/compare/v3.0.0-alpha.5...v3.0.0-alpha.6) (2026-12-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* **postgrest:** send a read-only rpc call as POST, and reject a count-only call, when an argument cannot be a query parameter ([#1985](https://github.com/supabase/supabase-swift/issues/1985))
+* **postgrest:** PostgrestRequestBuilder.timeout(_:), which the v3 alphas had, is removed.
+
+### Features
+
+* **auth:** verify ES384 and ES512 JWTs locally in claims ([#1931](https://github.com/supabase/supabase-swift/issues/1931)) ([bc24b3e](https://github.com/supabase/supabase-swift/commit/bc24b3e53a10a08762aba6844a5fd42f5b41e371))
+* **postgrest:** remove the per-request timeout override ([#2003](https://github.com/supabase/supabase-swift/issues/2003)) ([56ee38a](https://github.com/supabase/supabase-swift/commit/56ee38ae3018b7e5d1397ef8b495b67d6d55ef3f))
+* **postgrest:** return only selected columns from a typed write ([#2008](https://github.com/supabase/supabase-swift/issues/2008)) ([ea67423](https://github.com/supabase/supabase-swift/commit/ea6742348e8ee241be648972937b6e1df67ebc21))
+* **typegen:** make columns marked [@has](https://github.com/has)Default optional in Draft ([#1981](https://github.com/supabase/supabase-swift/issues/1981)) ([5cc6690](https://github.com/supabase/supabase-swift/commit/5cc6690647e1f7e64714d7e44da4d298ef24cf18))
+* **typegen:** write a public init on public rows and read not-null result columns ([#2009](https://github.com/supabase/supabase-swift/issues/2009)) ([bdba226](https://github.com/supabase/supabase-swift/commit/bdba226ecefd869e946c04717c43326d6a85a4a0))
+
+
+### Bug Fixes
+
+* **auth:** keep the session when a call made with its access token gets user_banned ([#1958](https://github.com/supabase/supabase-swift/issues/1958)) ([9b21d9c](https://github.com/supabase/supabase-swift/commit/9b21d9c7e7b04eef3f8d5c372a73b81aec28b4ed))
+* **helpers:** keep the exact millisecond when encoding a Date ([#2004](https://github.com/supabase/supabase-swift/issues/2004)) ([5bf6adb](https://github.com/supabase/supabase-swift/commit/5bf6adb3f464e55fca8dc7dac48785c2fb11650c))
+* **postgrest:** quote a filter column that PostgREST reads as a request option ([#1984](https://github.com/supabase/supabase-swift/issues/1984)) ([876f2a6](https://github.com/supabase/supabase-swift/commit/876f2a63d619eb0216000052b33b9505a5165876))
+* **postgrest:** send a read-only rpc call as POST, and reject a count-only call, when an argument cannot be a query parameter ([#1985](https://github.com/supabase/supabase-swift/issues/1985)) ([32e0c20](https://github.com/supabase/supabase-swift/commit/32e0c20a934e774a3bf21bc3efbc3bea1479800e))
+* **realtime:** report the reconnect wait on a channel during an outage ([#1983](https://github.com/supabase/supabase-swift/issues/1983)) ([f6d3538](https://github.com/supabase/supabase-swift/commit/f6d35385ffbbfa81a7b4bf9cd0bbd8928b23f0aa))
+
 ## [3.0.0-alpha.5](https://github.com/supabase/supabase-swift/compare/v3.0.0-alpha.4...v3.0.0-alpha.5) (2026-12-17)
 
 
