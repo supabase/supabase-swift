@@ -103,7 +103,8 @@
       let deletes = try await changesUntilLast(changes)
       #expect(deletes.allSatisfy { $0.kind == .delete })
       #expect(deletes.count == (delivery.deletedColumns == nil ? 0 : 1))
-      #expect(deletes.first.map { Set($0.oldRecord!.values.keys) } == delivery.deletedColumns)
+      #expect(
+        deletes.first?.oldRecord.map { Set($0.values.keys) } == delivery.deletedColumns)
 
       try await table.delete().in("id", values: [id + 1, id + 2]).execute()
       await client.realtime.removeChannel(channel)
