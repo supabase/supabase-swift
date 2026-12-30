@@ -62,6 +62,9 @@ extension RealtimeChannel {
   /// The stream shapes the join request. Open it before you call ``subscribe()``: a stream
   /// opened on a joined channel makes the channel leave and join again with the new binding.
   ///
+  /// The row that `filter` reads depends on the event. See
+  /// <doc:PostgresChanges#Which-row-a-filter-reads>.
+  ///
   /// ```swift
   /// let changes = await channel.postgresChanges(table: "messages")
   /// try await channel.subscribe()
@@ -100,6 +103,9 @@ extension RealtimeChannel {
   ///
   /// The stream shapes the join request. Open it before you call ``subscribe()``: a stream
   /// opened on a joined channel makes the channel leave and join again with the new binding.
+  ///
+  /// The row that `filter` reads depends on the event. See
+  /// <doc:PostgresChanges#Which-row-a-filter-reads>.
   ///
   /// The method runs on the caller's actor, so `Row` can have a `Decodable` conformance isolated
   /// to the main actor. Only the binding crosses to the client.

@@ -55,6 +55,11 @@ public enum RealtimePostgresIsValue: Sendable {
 /// surrounding whitespace — are automatically double-quoted and escaped the way
 /// PostgREST does, so they survive the server's filter parser.
 ///
+/// The server matches an insert or an update against the new row, so a row that an update moves
+/// out of the filter sends nothing. It matches a delete against the old row's replica identity,
+/// by default the primary key: a filter on any other column delivers no delete until the table has
+/// `REPLICA IDENTITY FULL`. See <doc:PostgresChanges>.
+///
 /// ## Topics
 /// ### Equality Filters
 /// - ``eq(_:value:)``

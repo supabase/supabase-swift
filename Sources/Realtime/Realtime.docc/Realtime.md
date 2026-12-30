@@ -39,6 +39,7 @@ result, such as ``RealtimeChannel/subscribe()``, throw ``RealtimeError``. See <d
 - <doc:Isolation>
 - <doc:Lifetime>
 - <doc:TypedPayloads>
+- <doc:PostgresChanges>
 - <doc:Presence>
 - <doc:Auth>
 - <doc:ConnectionBehavior>
