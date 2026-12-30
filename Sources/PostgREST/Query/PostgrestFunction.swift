@@ -58,15 +58,19 @@ public struct _PostgrestFunctionQuery<Result: Sendable>: Sendable {
   /// read replica and makes a `count` possible. Use it for a function that only reads.
   ///
   /// The arguments are the JSON object the function encodes to, rendered one query item per key
-  /// exactly as the untyped `rpc(_:params:get:)` renders them.
+  /// exactly as the untyped `rpc(_:params:get:)` renders them. When an argument cannot reach the
+  /// function as a query parameter, the call stays the `POST` it was: a reserved name such as
+  /// `limit` or `select`, a name with a `.`, a `nil`, array or object value, or a string that
+  /// starts like a filter, such as `eq.5`.
   ///
   /// - Throws: ``PostgrestError`` with kind `.invalidRequest` when the function does not encode as
   ///   a JSON object, as the untyped `rpc(_:params:get:)` does. `@Function` always encodes an
   ///   object, so only a hand-written conformance can throw. Nothing is sent.
   public func readOnly() throws -> Self {
     // `rpc(_:)` always sets a body, so a call without one is already read-only.
-    guard let body = request.body else { return self }
-    let arguments = try PostgrestClient.queryArguments(forJSONObject: body)
+    guard let body = request.body,
+      let arguments = try PostgrestClient.readOnlyQueryArguments(forJSONObject: body)
+    else { return self }
     var copy = self
     copy.request.method = .get
     copy.request.body = nil

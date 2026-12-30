@@ -55,6 +55,20 @@ public struct _PostgrestRequest: Sendable {
   /// The SDK features used to build this request, added to its `X-Client-Info` header.
   var clientInfoFeatures: Set<ClientInfoFeature> = []
 
+  /// Turns this request into a count-only `HEAD`, which returns no rows. A function call sent as
+  /// `POST` moves its arguments to the query string, since a `HEAD` has no body.
+  ///
+  /// - Throws: ``PostgrestError`` with kind `.invalidRequest` when an argument of the function
+  ///   call cannot be a query parameter. A `POST` would let a `VOLATILE` function write.
+  mutating func makeCountOnly() throws {
+    if method == .post, relation.hasPrefix("rpc/"), let body {
+      leadingQuery.append(contentsOf: try PostgrestClient.headQueryArguments(forJSONObject: body))
+      self.body = nil
+    }
+    method = .head
+    expectsAtMostOneRow = false
+  }
+
   init(
     method: HTTPTypes.HTTPRequest.Method = .get,
     relation: String,

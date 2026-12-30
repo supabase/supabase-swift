@@ -38,6 +38,20 @@ Changes that still compile but behave differently. Check each one by hand.
   failure, a 503 or a 520, up to three times. The wait is now random up to `min(30 s, 2^n s)`,
   and a `Retry-After` header is honored. Errors from a custom transport or middleware are no
   longer retried.
+- **`rpc` checks that each argument can be a query parameter.** An argument cannot be one when
+  PostgREST would read it as something else: a reserved name such as `limit` or `select`, a name
+  with a `.`, a `null`, array or object value, or a string that starts like a filter, such as
+  `eq.5`. With `get: true`, such a call is now sent as a `POST` with the arguments as its body,
+  which is not read-only and not retried. With `head: true`, or a count-only read through
+  `FetchOptions(head: true)`, such a call now throws a `PostgrestError` of kind
+  `.invalidRequest` before it is sent. In v2 it sent the argument in the query string, where
+  PostgREST could drop it or read it as a filter. A count-only read of a call without `get`
+  now sends its arguments in the query string instead of dropping them, when each of them can be
+  a query parameter, and throws otherwise. Search for `rpc` calls with `head: true` or
+  `FetchOptions(head: true)` that pass such an argument, and pass `count:` to `rpc` instead: the
+  call stays a `POST` and returns the count with the rows. A `POST` is not read-only, so a
+  `VOLATILE` function can write. Use this form only when the function is safe to run with write
+  access.
 - **`csv()` with `stripNulls()` throws one message.** The request still fails before it is sent,
   as a `PostgrestError` of kind `.invalidRequest`. The message is now always
   "`` `.csv()` cannot be combined with `.stripNulls()` ``", whatever the call order. Search for
