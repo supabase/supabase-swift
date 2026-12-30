@@ -40,7 +40,10 @@ import Testing
   let supabase = try SupabaseClient(
     supabaseURL: URL(string: "https://test.supabase.co")!,
     supabaseKey: "test-key",
-    configuration: .init(global: .init(http: .init(transport: transport)))
+    configuration: .init(
+      auth: .init(storage: InMemoryAuthStorage()),
+      global: .init(http: .init(transport: transport))
+    )
   )
 
   let todos: [Todo] = try await supabase.from("todos").select().execute().value
@@ -49,6 +52,9 @@ import Testing
   #expect(transport.requests.first?.head.path == "/rest/v1/todos?select=%2A")
 }
 ```
+
+Keep the session in memory, as this example does. The default storage is the Keychain, and a test
+bundle without a host app cannot use it on iOS: every request then fails before it is sent.
 
 The "Testing with a Stub Transport" article of the `Supabase` library shows more: failures,
 retries, and Realtime.

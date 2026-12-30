@@ -21,7 +21,10 @@ import Testing
     try SupabaseClient(
       supabaseURL: URL(string: "https://test.supabase.co")!,
       supabaseKey: "test-key",
-      configuration: .init(global: .init(http: .init(transport: transport)))
+      configuration: .init(
+        auth: .init(storage: InMemoryAuthStorage()),
+        global: .init(http: .init(transport: transport))
+      )
     )
   }
 
