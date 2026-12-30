@@ -87,7 +87,8 @@ error with kind `transport`. Any other error reaches your code unchanged.
 ### Answer more than one request
 
 Register one stub for each kind of request with `respond(when:_:)`. The first stub that matches
-answers. A request that no stub matches fails the test.
+answers. For a request that no stub matches, the transport throws an error. On Apple platforms it
+also fails the test, even when your code catches the error.
 
 ```swift
 let transport = RecordingTransport()

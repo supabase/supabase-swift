@@ -71,16 +71,28 @@ import Testing
     #expect(body == nil)
   }
 
-  @Test func recordingTransportFailsTheTestWhenNoStubMatches() async throws {
-    let supabase = try makeClient(transport: RecordingTransport())
-
-    await withKnownIssue {
-      await #expect(throws: RecordingTransport.MissingStubError.self) {
-        try await supabase.from("todos").insert(["task": "Write tests"]).execute()
+  // `reportIssue` reaches `withKnownIssue` only on Darwin.
+  #if canImport(Darwin)
+    @Test func aRequestWithoutAStubFailsTheTest() async throws {
+      await withKnownIssue {
+        await #expect(throws: RecordingTransport.MissingStubError.self) {
+          try await sendWithoutAStub()
+        }
+      } matching: { issue in
+        issue.comments.contains { $0.rawValue.contains("No stub matches request") }
       }
-    } matching: { issue in
-      issue.comments.contains { $0.rawValue.contains("No stub matches request") }
     }
+  #else
+    @Test func aRequestWithoutAStubThrows() async throws {
+      await #expect(throws: RecordingTransport.MissingStubError.self) {
+        try await sendWithoutAStub()
+      }
+    }
+  #endif
+
+  private func sendWithoutAStub() async throws {
+    let supabase = try makeClient(transport: RecordingTransport())
+    try await supabase.from("todos").insert(["task": "Write tests"]).execute()
   }
 
   @Test func closureTransportErrorReachesTheCallerAsATransportError() async throws {

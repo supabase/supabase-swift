@@ -84,7 +84,8 @@ public struct RecordingTransport: ClientTransport {
 
   /// Records `request` and answers it from the first stub that matches.
   ///
-  /// A request that no stub matches also fails the current test.
+  /// On Apple platforms, a request that no stub matches also fails the current test, even when
+  /// your code catches the error.
   ///
   /// - Throws: ``MissingStubError`` when no stub matches, or the error that the stub throws.
   public func send(_ request: HTTPTypes.HTTPRequest, body: HTTPBody?) async throws -> (

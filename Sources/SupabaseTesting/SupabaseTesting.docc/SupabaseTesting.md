@@ -55,8 +55,9 @@ retries, and Realtime.
 
 ### Handle errors
 
-A request that no stub matches fails the test, and ``RecordingTransport`` throws
-``RecordingTransport/MissingStubError``.
+When no stub matches a request, ``RecordingTransport`` throws
+``RecordingTransport/MissingStubError``. On Apple platforms it also fails the test, even when your
+code catches the error.
 
 The SDK wraps a `URLError` from a transport in the error of the module that sent the request, with
 kind `transport`. Any other error, such as ``RecordingTransport/MissingStubError``, reaches your
