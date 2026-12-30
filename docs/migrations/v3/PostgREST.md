@@ -46,9 +46,12 @@ Changes that still compile but behave differently. Check each one by hand.
   `FetchOptions(head: true)`, such a call now throws a `PostgrestError` of kind
   `.invalidRequest` before it is sent. In v2 it sent the argument in the query string, where
   PostgREST could drop it or read it as a filter. A count-only read of a call without `get`
-  now sends its arguments in the query string instead of dropping them. Search for `rpc` calls
-  with `head: true` or `FetchOptions(head: true)` that pass such an argument, and pass `count:`
-  to `rpc` instead: the call stays a `POST` and returns the count with the rows.
+  now sends its arguments in the query string instead of dropping them, when each of them can be
+  a query parameter, and throws otherwise. Search for `rpc` calls with `head: true` or
+  `FetchOptions(head: true)` that pass such an argument, and pass `count:` to `rpc` instead: the
+  call stays a `POST` and returns the count with the rows. A `POST` is not read-only, so a
+  `VOLATILE` function can write. Use this form only when the function is safe to run with write
+  access.
 - **`csv()` with `stripNulls()` throws one message.** The request still fails before it is sent,
   as a `PostgrestError` of kind `.invalidRequest`. The message is now always
   "`` `.csv()` cannot be combined with `.stripNulls()` ``", whatever the call order. Search for
