@@ -385,7 +385,8 @@ extension PostgrestRequestBuilder where Phase: PostgrestExecutablePhase {
   ///   use the HEAD method. Defaults to ``FetchOptions/init(head:count:)``.
   /// - Returns: A ``PostgrestResponse`` whose `value` is `Void`.
   /// - Throws: ``PostgrestError`` with kind `.server` if PostgREST returns a non-2xx status, or
-  ///   `.transport` if the request never completes.
+  ///   `.transport` if the request never completes. With ``FetchOptions/head``, kind
+  ///   `.invalidRequest` when a function call has an argument that cannot be a query parameter.
   @discardableResult
   public func execute(
     options: FetchOptions = FetchOptions()
@@ -411,7 +412,9 @@ extension PostgrestRequestBuilder where Phase: PostgrestExecutablePhase {
   ///     ``PostgrestError/ServerError`` — that always uses a fixed internal decoder.
   /// - Returns: A ``PostgrestResponse`` whose `value` is the decoded `T`.
   /// - Throws: ``PostgrestError`` with kind `.decoding` if the body cannot be decoded as `T`, or
-  ///   another kind for server, transport and unexpected responses.
+  ///   another kind for server, transport and unexpected responses. With ``FetchOptions/head``,
+  ///   kind `.invalidRequest` when a function call has an argument that cannot be a query
+  ///   parameter.
   @discardableResult
   public func execute<T: Decodable>(
     options: FetchOptions = FetchOptions(),
@@ -439,8 +442,7 @@ extension PostgrestRequestBuilder where Phase: PostgrestExecutablePhase {
   ) async throws -> PostgrestResponse<T> {
     var request = request
     if options.head {
-      request.method = request.countOnlyMethod
-      request.expectsAtMostOneRow = false
+      try request.makeCountOnly()
     }
     if let count = options.count {
       request.setPreference("count=\(count.rawValue)")

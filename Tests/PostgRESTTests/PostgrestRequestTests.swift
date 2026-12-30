@@ -100,8 +100,7 @@ struct PostgrestRequestTests {
     #expect(sent.headerFields[.apikey] == nil)
   }
 
-  /// Only a function call keeps its `POST` when just the count is wanted. A write asked for with
-  /// `head` stays a `HEAD`, which writes nothing.
+  /// A write asked for with `head` is a `HEAD`, which writes nothing.
   @Test
   func headOnAWriteStaysAHead() async throws {
     let insert = try QueryCapture(body: "")

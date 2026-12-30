@@ -42,13 +42,23 @@ struct PostgrestReadOnlyFallbackIntegrationTests {
     #expect(untyped == expected)
   }
 
-  /// A count on a call that fell back to `POST` stays a `POST`, so `note` reaches `repeat_note`
-  /// and PostgREST still reports the count. Over `HEAD`, `eq.5` would be read as a filter.
+  /// A count-only read sends the arguments in the query string of a `HEAD`, so `note` reaches
+  /// `repeat_note` and PostgREST reports the count.
   @Test
-  func aCountAfterTheFallbackReachesTheFunction() async throws {
-    let response = try await client.rpc("repeat_note", params: ["note": "eq.5"], get: true)
+  func aCountReachesTheFunction() async throws {
+    let response = try await client.rpc("repeat_note", params: ["note": "milk"])
       .execute(options: FetchOptions(head: true, count: .exact))
 
     #expect(response.count == 3)
+  }
+
+  /// A count-only read whose argument PostgREST would read as a filter is rejected before
+  /// anything is sent, instead of losing the argument.
+  @Test
+  func aCountWithAFilterLikeArgumentThrows() async throws {
+    await #expect(throws: PostgrestError.self) {
+      try await client.rpc("repeat_note", params: ["note": "eq.5"], get: true)
+        .execute(options: FetchOptions(head: true, count: .exact))
+    }
   }
 }

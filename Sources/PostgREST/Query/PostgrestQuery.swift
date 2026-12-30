@@ -92,8 +92,8 @@ extension _PostgrestQuery {
   /// Asks the server how many rows match, without transferring any of them.
   ///
   /// This is a HEAD request: PostgREST reports the total in the `Content-Range` header and sends
-  /// no body, so counting a large table costs no rows. A read-only function call that fell back
-  /// to `POST`, whose arguments travel in the body, stays a `POST` and also receives its rows.
+  /// no body, so counting a large table costs no rows. A function call sends its arguments in the
+  /// query string, read-only or not, and PostgREST runs it read-only.
   ///
   /// ```swift
   /// let remaining = try await client.from(Todo.self).select()
@@ -108,11 +108,11 @@ extension _PostgrestQuery {
   ///   trade-off.
   /// - Returns: The number of rows matching the filters.
   /// - Throws: ``PostgrestError`` if the response carries no count, or any error thrown by the
-  ///   request itself.
+  ///   request itself. For a function call, ``PostgrestError`` with kind `.invalidRequest` when an
+  ///   argument cannot be a query parameter, as `readOnly()` describes. Nothing is sent.
   public func count(_ option: CountOption) async throws -> Int {
     var request = request
-    request.method = request.countOnlyMethod
-    request.expectsAtMostOneRow = false
+    try request.makeCountOnly()
     request.setPreference("count=\(option.rawValue)")
     let response = try await request.execute(on: client) { _ in () }
     guard let count = response.count else {

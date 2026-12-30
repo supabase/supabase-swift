@@ -58,16 +58,18 @@ public struct _PostgrestRequest: Sendable {
   /// The SDK features used to build this request, added to its `X-Client-Info` header.
   var clientInfoFeatures: Set<ClientInfoFeature> = []
 
-  /// Whether this is a read-only function call sent as a `POST` because an argument cannot be a
-  /// query parameter.
-  var isReadOnlyFallback = false
-
-  /// The method this request takes when only its count is wanted: `HEAD`, except for a read-only
-  /// function call that fell back to `POST`, whose arguments are its body, which a `HEAD` drops.
-  /// Any other `POST`, including a function call made without the read-only option, becomes a
-  /// `HEAD`, so a count never runs a write.
-  var countOnlyMethod: HTTPTypes.HTTPRequest.Method {
-    isReadOnlyFallback ? method : .head
+  /// Turns this request into a count-only `HEAD`, which returns no rows. A function call sent as
+  /// `POST` moves its arguments to the query string, since a `HEAD` has no body.
+  ///
+  /// - Throws: ``PostgrestError`` with kind `.invalidRequest` when an argument of the function
+  ///   call cannot be a query parameter. A `POST` would let a `VOLATILE` function write.
+  mutating func makeCountOnly() throws {
+    if method == .post, relation.hasPrefix("rpc/"), let body {
+      leadingQuery.append(contentsOf: try PostgrestClient.headQueryArguments(forJSONObject: body))
+      self.body = nil
+    }
+    method = .head
+    expectsAtMostOneRow = false
   }
 
   init(

@@ -114,6 +114,17 @@ struct PostgrestRpcTests {
     }
   }
 
+  /// Any JSON object as the arguments of `raw_rows`, a set-returning function.
+  struct RawRows: _PostgrestFunction {
+    typealias Result = [Todo]
+    static let functionName = "raw_rows"
+    var arguments: JSONObject
+    func encode(to encoder: any Encoder) throws {
+      var container = encoder.singleValueContainer()
+      try container.encode(arguments)
+    }
+  }
+
   /// Numbers that a `Double` cannot hold exactly.
   struct Precise: _PostgrestFunction {
     typealias Result = [String]
@@ -335,69 +346,51 @@ struct PostgrestRpcTests {
     #expect(untyped.query == nil)
     #expect(untyped.bodyString == String(decoding: expectedBody, as: UTF8.self))
 
-    // `head: true` asks for a `HEAD`, which PostgREST runs read-only, so it never falls back.
+    // A `HEAD` has no body and no fallback, so it rejects such arguments before sending anything:
+    // `head: true`, and a count-only read of the call, read-only or not.
     let head = try QueryCapture(body: "")
-    _ = try await head.client.rpc("raw", params: arguments, head: true, count: .exact).execute()
-    #expect(head.httpMethod == "HEAD")
-    #expect(head.query != nil)
-    #expect(head.bodyString == nil)
+    let headError = #expect(throws: PostgrestError.self) {
+      try head.client.rpc("raw", params: arguments, head: true, count: .exact)
+    }
+    #expect(headError?.kind == .invalidRequest)
+
+    await #expect(throws: PostgrestError.self) {
+      try await head.client.rpc(RawRows(arguments: arguments)).readOnly().rows().count(.exact)
+    }
+    await #expect(throws: PostgrestError.self) {
+      try await head.client.rpc(RawRows(arguments: arguments)).rows().count(.exact)
+    }
+    await #expect(throws: PostgrestError.self) {
+      try await head.client.rpc("raw", params: arguments, get: true)
+        .execute(options: FetchOptions(head: true, count: .exact))
+    }
+    await #expect(throws: PostgrestError.self) {
+      try await head.client.rpc("raw", params: arguments)
+        .execute(options: FetchOptions(head: true, count: .exact))
+    }
+    #expect(head.httpMethod == nil)
   }
 
-  /// A count on a call that fell back to `POST` keeps the `POST`, so the arguments still reach
-  /// the function: a `HEAD` has no body to carry them.
+  /// A count-only read of a function call sent as `POST` is a `HEAD` with the arguments moved to
+  /// the query string, so they still reach the function, which runs read-only.
   @Test
-  func countAfterAFallbackKeepsThePost() async throws {
+  func countMovesTheArgumentsToTheQuery() async throws {
     let typed = try QueryCapture(responseHeaders: ["Content-Range": "0-1/2"])
-    let count = try await typed.client.rpc(TodosByIDs(ids: [1, 2])).readOnly().rows()
-      .count(.exact)
+    let count = try await typed.client.rpc(find).rows().count(.exact)
     #expect(count == 2)
-    #expect(typed.httpMethod == "POST")
-    #expect(typed.header("Prefer") == "count=exact")
-    #expect(typed.bodyString == #"{"ids":[1,2]}"#)
-
-    let untyped = try QueryCapture(responseHeaders: ["Content-Range": "0-1/2"])
-    let response = try await untyped.client
-      .rpc("todos_by_ids", params: ["ids": [1, 2]] as JSONObject, get: true)
-      .execute(options: FetchOptions(head: true, count: .exact))
-    #expect(response.count == 2)
-    #expect(untyped.httpMethod == "POST")
-    #expect(untyped.header("Prefer") == "count=exact")
-    #expect(untyped.bodyString == #"{"ids":[1,2]}"#)
-  }
-
-  /// A count on a function call made without the read-only option is a `HEAD`, as before, so a
-  /// count never runs a function that writes.
-  @Test
-  func countOnAPlainCallIsAHead() async throws {
-    let typed = try QueryCapture(responseHeaders: ["Content-Range": "0-1/2"])
-    _ = try await typed.client.rpc(TodosByIDs(ids: [1, 2])).rows().count(.exact)
     #expect(typed.httpMethod == "HEAD")
+    #expect(typed.query == "keyword=milk&page=3")
+    #expect(typed.bodyString == nil)
 
     let untyped = try QueryCapture(responseHeaders: ["Content-Range": "0-1/2"])
-    _ = try await untyped.client.rpc("todos_by_ids", params: ["ids": [1, 2]] as JSONObject)
-      .execute(options: FetchOptions(head: true, count: .exact))
-    #expect(untyped.httpMethod == "HEAD")
-  }
-
-  /// A count after a fallback reads the count even when at most one row was asked for: the rows
-  /// the `POST` returns are not checked.
-  @Test
-  func countAfterAFallbackIgnoresTheOneRowLimit() async throws {
-    let rows = #"[{"id":1,"is_done":true},{"id":2,"is_done":false}]"#
-
-    let typed = try QueryCapture(body: rows, responseHeaders: ["Content-Range": "0-1/2"])
-    let count = try await typed.client.rpc(TodosByIDs(ids: [1, 2])).readOnly().rows()
-      .maybeSingle().count(.exact)
-    #expect(count == 2)
-    #expect(typed.httpMethod == "POST")
-
-    let untyped = try QueryCapture(body: rows, responseHeaders: ["Content-Range": "0-1/2"])
     let response = try await untyped.client
-      .rpc("todos_by_ids", params: ["ids": [1, 2]] as JSONObject, get: true)
+      .rpc("find_todos", params: ["keyword": "milk", "page": 3] as JSONObject)
       .maybeSingle()
       .execute(options: FetchOptions(head: true, count: .exact))
     #expect(response.count == 2)
-    #expect(untyped.httpMethod == "POST")
+    #expect(untyped.httpMethod == "HEAD")
+    #expect(untyped.query == "keyword=milk&page=3")
+    #expect(untyped.bodyString == nil)
   }
 
   /// A count on a call that travels in the query string is a `HEAD`, as before.
