@@ -122,6 +122,8 @@ struct DatabaseModel: Equatable {
     var name: String
     /// `nil` when the document does not list the type.
     var type: RpcType?
+    /// Whether the column can be `NULL`. `true` when the document does not say.
+    var isNullable: Bool
   }
 
   /// A Postgres type: its schema, and its name, which is `_text` for an array of `text`.
@@ -248,7 +250,9 @@ extension DatabaseModel {
               returnRelation: overload.returns.relationId.flatMap { relationNames[$0] },
               columns: overload.returns.columns.map { columns in
                 columns.map {
-                  RpcColumn(name: $0.name, type: rpcType(format: $0.format, schema: $0.typeSchema))
+                  RpcColumn(
+                    name: $0.name, type: rpcType(format: $0.format, schema: $0.typeSchema),
+                    isNullable: $0.isNullable ?? true)
                 }
               },
               isSetReturning: overload.isSetReturning,

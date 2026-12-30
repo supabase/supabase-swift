@@ -75,6 +75,30 @@ struct EmitterTests {
   }
 
   @Test
+  func onlyPublicRowsGetAWrittenInit() {
+    let internalRows = run(arguments: []) { Fixture.integration }
+    let publicRows = run(arguments: ["--access-control", "public"]) { Fixture.integration }
+    #expect(!internalRows.standardOutput.contains("  init("))
+    #expect(
+      publicRows.standardOutput.contains(
+        """
+          public init(key: String, value: JSONValue? = nil) {
+            self.key = key
+            self.value = value
+          }
+        """))
+  }
+
+  @Test
+  func aFunctionResultColumnIsOptionalUnlessTheDocumentSaysItIsNotNull() throws {
+    let output = run(arguments: GoldenCase.hostile.arguments) { Fixture.hostile }.standardOutput
+    let row = try #require(output.components(separatedBy: "struct ReportRow").last)
+      .prefix { $0 != "}" }
+    #expect(row.contains("var columnsColumn: Int\n"))
+    #expect(row.contains("var selfColumn: String?\n"))
+  }
+
+  @Test
   func noticeNamesTheProductTheFileImports() {
     let result = run(arguments: []) { Fixture.integration }
     #expect(

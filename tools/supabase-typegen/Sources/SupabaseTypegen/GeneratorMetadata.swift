@@ -143,6 +143,8 @@ struct GeneratorMetadata: Decodable {
       var name: String
       var format: String?
       var typeSchema: String?
+      /// Whether the column can be `NULL`. A document that does not say has no value here.
+      var isNullable: Bool?
     }
   }
 

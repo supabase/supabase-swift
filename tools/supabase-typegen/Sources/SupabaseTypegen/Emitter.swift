@@ -273,7 +273,8 @@ extension FilePlan {
             DatabaseModel.Column(
               name: column.name, format: column.type?.name.name ?? "",
               typeSchema: column.type?.name.schema ?? "", enumID: column.type?.enumID,
-              hasDefault: false, identityGeneration: nil, isGenerated: false, isNullable: true)
+              hasDefault: false, identityGeneration: nil, isGenerated: false,
+              isNullable: column.isNullable)
           },
           primaryKey: [],
           functions: []
@@ -813,6 +814,10 @@ extension FilePlan {
             let name = TokenSyntax.identifier(property.name)
             DeclSyntax("\(attributes) \(access) var \(name): \(property.type.syntax)")
           }
+          if accessControl == .public {
+            MemberBlockItemSyntax(
+              leadingTrivia: .newlines(2), decl: publicInitializer(of: relation))
+          }
         }
         .with(\.leadingTrivia, .newlines(2))
 
@@ -967,6 +972,23 @@ extension FilePlan {
       """
       \(access) func \(raw: function.name)(\(raw: parameters)) throws -> \(raw: returnType) {
         try call(\(raw: function.typeName)(\(raw: arguments)))
+      }
+      """
+    )
+  }
+
+  /// The memberwise init of a `public` row. The one that Swift writes is internal, so code in
+  /// another module, such as a preview or a test fake, could not build a row without this.
+  private func publicInitializer(of relation: RelationPlan) -> DeclSyntax {
+    let parameters = relation.properties.map { property in
+      let isOptional = if case .optional = property.type { true } else { false }
+      return "\(property.name): \(property.type.syntax)\(isOptional ? " = nil" : "")"
+    }
+    let assignments = relation.properties.map { "self.\($0.name) = \($0.name)" }
+    return DeclSyntax(
+      """
+      public init(\(raw: parameters.joined(separator: ", "))) {
+        \(raw: assignments.joined(separator: "\n  "))
       }
       """
     )
