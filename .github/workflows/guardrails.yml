@@ -5,9 +5,13 @@ name: Guardrail Changes
 # test, or fewer tests. scripts/check-guardrail-changes.sh lists the rules. A maintainer approves
 # such a change with the `guardrail-change-ok` label.
 #
-# pull_request_target runs this file and the script as they are on the base branch, so a pull
-# request cannot edit the check that judges it. The job only reads the pull request's commits
-# with git; it never builds or runs its code, and its token can only read.
+# pull_request_target runs this file, and the checkout gets the script, from the default branch, so
+# a pull request cannot edit the check that judges it, and a base branch without the script
+# (release/v2) is checked too. The job only reads the pull request's commits with git; it never
+# builds or runs its code, and its token can only read.
+#
+# GitHub blocks pull_request_target in public repositories by default. A repository Actions policy
+# (Settings > Actions > Policies) must allow it for this file, or each run ends in startup_failure.
 on:
   pull_request_target: # zizmor: ignore[dangerous-triggers]
     types: [opened, synchronize, reopened, labeled, unlabeled]
@@ -31,7 +35,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
           fetch-depth: 0
           persist-credentials: false
       - name: Fetch the pull request's commits
