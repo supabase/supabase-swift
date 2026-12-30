@@ -73,22 +73,13 @@ struct ScalarRow<Value: Decodable>: Decodable {
   init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     // `stripNulls()` leaves the key out of a row whose value is `NULL`.
-    if !container.contains(.value),
-      let none = (Value.self as? any OptionalValue.Type)?.nilValue as? Value
-    {
+    // The cast succeeds only when `Value` is an optional.
+    if !container.contains(.value), let none = Any?.none as? Value {
       value = none
     } else {
       value = try container.decode(Value.self, forKey: .value)
     }
   }
-}
-
-private protocol OptionalValue {
-  static var nilValue: Any { get }
-}
-
-extension Optional: OptionalValue {
-  fileprivate static var nilValue: Any { Wrapped?.none as Any }
 }
 
 extension _PostgrestQuery: _PostgrestFilterableRequest {

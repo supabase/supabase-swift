@@ -151,7 +151,7 @@ extension _PostgrestMutation where Phase: _PostgrestExecutableMutationPhase {
   ///
   /// - Returns: A ``_PostgrestQuery`` decoding into `[R]`.
   public func returning() -> _PostgrestQuery<R, [R]> {
-    returning(columns: nil)
+    _PostgrestQuery(client: client, request: representationRequest())
   }
 
   /// Requests the affected rows back, with only the columns a selection type declares.
@@ -176,8 +176,7 @@ extension _PostgrestMutation where Phase: _PostgrestExecutableMutationPhase {
   /// empty array means the write touched nothing. A selection of only the key keeps the response
   /// small. ``execute(count:)`` gives the same answer as a number, without the rows.
   ///
-  /// Like ``returning()``, this sets only the `return=` preference in the `Prefer` header, so it
-  /// keeps whatever else a write method set there, such as an upsert's `resolution=`.
+  /// Like ``returning()``, this keeps the other preferences a write method set.
   ///
   /// - Parameter selection: A type declaring the columns to return, normally annotated with
   ///   `@SelectionOf` from the `PostgrestMacros` module.
@@ -185,7 +184,7 @@ extension _PostgrestMutation where Phase: _PostgrestExecutableMutationPhase {
   public func returning<S: _PostgrestSelection>(
     _ selection: S.Type
   ) -> _PostgrestQuery<R, [S]> where S.Source == R {
-    returning(columns: S.selectString)
+    _PostgrestQuery(client: client, request: representationRequest(select: S.selectString))
   }
 
   /// Requests one column of the affected rows back, decoded as `[Value]`.
@@ -241,11 +240,7 @@ extension _PostgrestMutation where Phase: _PostgrestExecutableMutationPhase {
       request: representationRequest(select: "\(ScalarRow<Value>.alias):\(expression)"))
   }
 
-  private func returning<Output>(columns: String?) -> _PostgrestQuery<R, Output> {
-    _PostgrestQuery(client: client, request: representationRequest(select: columns))
-  }
-
-  private func representationRequest(select columns: String?) -> _PostgrestRequest {
+  private func representationRequest(select columns: String? = nil) -> _PostgrestRequest {
     var request = request
     request.setPreference("return=representation")
     if let columns {
