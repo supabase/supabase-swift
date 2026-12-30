@@ -31,6 +31,10 @@ public struct _PostgrestQuery<R: _PostgrestRelation, Output: Decodable & Sendabl
   /// Turns a 2xx body into `Output`. Chosen by the method that produced this query.
   let decode: @Sendable (Data) throws -> Output
 
+  /// Whether each row is a ``ScalarRow`` that `Output` unwraps, as after `returning(\.id)`.
+  /// ``single()`` and ``maybeSingle()`` read it to keep unwrapping.
+  let decodesScalarRows: Bool
+
   init(
     client: PostgrestClient,
     request: _PostgrestRequest,
@@ -40,6 +44,41 @@ public struct _PostgrestQuery<R: _PostgrestRelation, Output: Decodable & Sendabl
     self.request = request
     self.decode =
       decode ?? { try client.configuration.typedDecoder.decode(Output.self, from: $0) }
+    self.decodesScalarRows = false
+  }
+
+  /// A query whose rows each carry one value under ``ScalarRow/alias``, decoded as `[Value]`.
+  init<Value>(scalarRowsOf client: PostgrestClient, request: _PostgrestRequest)
+  where Output == [Value] {
+    self.client = client
+    self.request = request
+    self.decode = {
+      try client.configuration.typedDecoder.decode([ScalarRow<Value>].self, from: $0).map(\.value)
+    }
+    self.decodesScalarRows = true
+  }
+}
+
+/// A row that holds one value, under the alias that `returning(\.column)` gives it in `select`.
+struct ScalarRow<Value: Decodable>: Decodable {
+  /// The alias in `select=value:column`. A fixed key, whatever the column expression renders to.
+  static var alias: String { CodingKeys.value.rawValue }
+
+  let value: Value
+
+  private enum CodingKeys: String, CodingKey {
+    case value
+  }
+
+  init(from decoder: any Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    // `stripNulls()` leaves the key out of a row whose value is `NULL`.
+    // The cast succeeds only when `Value` is an optional.
+    if !container.contains(.value), let none = Any?.none as? Value {
+      value = none
+    } else {
+      value = try container.decode(Value.self, forKey: .value)
+    }
   }
 }
 
@@ -150,7 +189,13 @@ extension _PostgrestQuery {
   ///
   /// - Returns: A ``_PostgrestQuery`` decoding into a single `Element`.
   public func single<Element>() -> _PostgrestQuery<R, Element> where Output == [Element] {
-    var query = _PostgrestQuery<R, Element>(client: client, request: request)
+    var decode: (@Sendable (Data) throws -> Element)?
+    if decodesScalarRows {
+      decode = { [client] in
+        try client.configuration.typedDecoder.decode(ScalarRow<Element>.self, from: $0).value
+      }
+    }
+    var query = _PostgrestQuery<R, Element>(client: client, request: request, decode: decode)
     query.request.headerFields[.accept] = Self.objectMediaType
     return query
   }
@@ -179,7 +224,13 @@ extension _PostgrestQuery {
   ///
   /// - Returns: A ``_PostgrestQuery`` decoding into `Element?`.
   public func maybeSingle<Element>() -> _PostgrestQuery<R, Element?> where Output == [Element] {
-    var query = _PostgrestQuery<R, Element?>(client: client, request: request)
+    var decode: (@Sendable (Data) throws -> Element?)?
+    if decodesScalarRows {
+      decode = { [client] in
+        try client.configuration.typedDecoder.decode(ScalarRow<Element>?.self, from: $0)?.value
+      }
+    }
+    var query = _PostgrestQuery<R, Element?>(client: client, request: request, decode: decode)
     query.request.expectsAtMostOneRow = true
     return query
   }

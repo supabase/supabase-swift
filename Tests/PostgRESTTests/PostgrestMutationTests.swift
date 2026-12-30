@@ -223,6 +223,87 @@ struct PostgrestMutationTests {
     #expect(capture.query?.contains("id=eq.1") == true)
   }
 
+  struct TodoID: _PostgrestSelection, Equatable {
+    typealias Source = Todo
+    static let selectString = "id"
+
+    var id: Int
+  }
+
+  @Test
+  func returningASelectionAsksForOnlyItsColumns() async throws {
+    let capture = try QueryCapture(body: #"[{"id":1}]"#)
+    let rows = try await capture.client.from(Todo.self)
+      .update { $0.task = "done" }.where { $0.id.eq(1) }.returning(TodoID.self).execute().value
+    #expect(rows == [TodoID(id: 1)])
+    #expect(capture.query?.contains("select=id") == true)
+    #expect(capture.query?.contains("id=eq.1") == true)
+    #expect(capture.header("Prefer") == "return=representation")
+  }
+
+  @Test
+  func returningASelectionKeepsTheUpsertResolution() async throws {
+    let capture = try QueryCapture(body: #"[{"id":1}]"#)
+    _ = try await capture.client.from(Todo.self)
+      .upsert(Todo.Draft(task: "a")).returning(TodoID.self).execute()
+    #expect(capture.header("Prefer") == "resolution=merge-duplicates,return=representation")
+    #expect(capture.query?.contains("select=id") == true)
+  }
+
+  @Test
+  func returningASelectionDecodesAWriteThatMatchedNoRowAsEmpty() async throws {
+    let capture = try QueryCapture(body: "[]")
+    let rows = try await capture.client.from(Todo.self)
+      .delete().where { $0.id.eq(1) }.returning(TodoID.self).execute().value
+    #expect(rows.isEmpty)
+  }
+
+  @Test
+  func returningAColumnAsksForOnlyThatColumnAndDecodesItsValues() async throws {
+    let capture = try QueryCapture(body: #"[{"value":1},{"value":2}]"#)
+    let ids = try await capture.client.from(Todo.self)
+      .update { $0.isDone = true }.where { $0.isDone.eq(false) }.returning(\.id).execute().value
+    #expect(ids == [1, 2])
+    #expect(capture.query?.contains("select=value:id") == true)
+    #expect(capture.header("Prefer") == "return=representation")
+  }
+
+  @Test
+  func returningANullableColumnDecodesNullAndAStrippedNullAsNil() async throws {
+    let capture = try QueryCapture(body: #"[{"value":null},{"value":"x"},{}]"#)
+    let notes = try await capture.client.from(Todo.self)
+      .delete().all().returning(\.note).stripNulls().execute().value
+    #expect(notes == [nil, "x", nil])
+  }
+
+  @Test
+  func returningAColumnThenSingleDecodesOneValue() async throws {
+    let capture = try QueryCapture(body: #"{"value":1}"#)
+    let id = try await capture.client.from(Todo.self)
+      .insert(Todo.Draft(task: "a")).returning(\.id).single().execute().value
+    #expect(id == 1)
+    #expect(capture.header("Accept") == "application/vnd.pgrst.object+json")
+  }
+
+  @Test(arguments: [(#"[{"value":1}]"#, 1), ("[]", nil)] as [(String, Int?)])
+  func returningAColumnThenMaybeSingleDecodesAtMostOneValue(body: String, id: Int?) async throws {
+    let capture = try QueryCapture(body: body)
+    let value = try await capture.client.from(Todo.self)
+      .update { $0.task = "a" }.where { $0.id.eq(1) }.returning(\.id).maybeSingle().execute()
+      .value
+    #expect(value == id)
+  }
+
+  @Test(arguments: [#"[{"value":null}]"#, "[]"])
+  func returningANullableColumnThenMaybeSingleFlattensToNil(body: String) async throws {
+    let capture = try QueryCapture(body: body)
+    let note: String? =
+      try await capture.client.from(Todo.self)
+      .update { $0.task = "a" }.where { $0.id.eq(1) }.returning(\.note).maybeSingle().execute()
+      .value ?? nil
+    #expect(note == nil)
+  }
+
   @Test
   func returningDecodesRows() async throws {
     let capture = try QueryCapture(body: #"[{"id":1,"task":"buy milk","is_done":false}]"#)

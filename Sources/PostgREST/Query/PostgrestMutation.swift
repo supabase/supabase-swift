@@ -151,9 +151,120 @@ extension _PostgrestMutation where Phase: _PostgrestExecutableMutationPhase {
   ///
   /// - Returns: A ``_PostgrestQuery`` decoding into `[R]`.
   public func returning() -> _PostgrestQuery<R, [R]> {
+    _PostgrestQuery(client: client, request: representationRequest())
+  }
+
+  /// Requests the affected rows back, with only the columns a selection type declares.
+  ///
+  /// ```swift
+  /// @SelectionOf(Todo.self)
+  /// struct TodoID { var id: Int }
+  ///
+  /// let updated = try await client.from(Todo.self)
+  ///   .update { $0.isDone = true }
+  ///   .where { $0.id.eq(id) }
+  ///   .returning(TodoID.self)
+  ///   .execute()
+  ///   .value
+  /// ```
+  ///
+  /// ### Detecting a write that matched no row
+  ///
+  /// An `update` or `delete` that matches no row succeeds, just as one that matches a row does.
+  /// Under row level security this is also what a write to a row the user cannot see does, so
+  /// without a check the write is lost silently. Ask for the rows back and check the result: an
+  /// empty array means the write touched nothing. A selection of only the key keeps the response
+  /// small. ``execute(count:)`` gives the same answer as a number, without the rows.
+  ///
+  /// Like ``returning()``, this keeps the other preferences a write method set.
+  ///
+  /// `order` on the result can use only a column that `selection` returns. PostgREST sorts the
+  /// returned rows, so any other column fails the request, and nothing is written.
+  ///
+  /// - Parameter selection: A type declaring the columns to return, normally annotated with
+  ///   `@SelectionOf` from the `PostgrestMacros` module.
+  /// - Returns: A ``_PostgrestQuery`` decoding into `[S]`.
+  public func returning<S: _PostgrestSelection>(
+    _ selection: S.Type
+  ) -> _PostgrestQuery<R, [S]> where S.Source == R {
+    _PostgrestQuery(client: client, request: representationRequest(select: S.selectString))
+  }
+
+  /// Requests one `NOT NULL` column of the affected rows back, decoded as `[Value]`.
+  ///
+  /// ```swift
+  /// let ids = try await client.from(Todo.self)
+  ///   .update { $0.isDone = true }
+  ///   .where { $0.listID.eq(listID) }
+  ///   .returning(\.id)
+  ///   .execute()
+  ///   .value  // [UUID]
+  /// ```
+  ///
+  /// A write can match any number of rows, so this returns an array. Chain
+  /// ``_PostgrestQuery/single()`` for exactly one value, or ``_PostgrestQuery/maybeSingle()`` for
+  /// at most one. An empty array means the write matched no row.
+  ///
+  /// A column that can be `NULL` has its own overload, which decodes `[Value?]`. A column of an
+  /// embedded relation, a cast and an aggregate are not accepted: declare a selection type for
+  /// those, and pass it to `returning(_:)`.
+  ///
+  /// `order` on the result can use only the returned column. PostgREST sorts the returned rows, so
+  /// any other column fails the request, and nothing is written.
+  ///
+  /// The request gives the column the alias `value`, so ``_PostgrestQuery/csv()`` and
+  /// ``_PostgrestQuery/explain(analyze:verbose:settings:buffers:wal:format:)`` show that name.
+  ///
+  /// - Parameter column: The column to return.
+  /// - Returns: A ``_PostgrestQuery`` decoding into `[Value]`.
+  public func returning<C: _PostgrestNotNullExpression>(
+    _ column: KeyPath<R.Columns, C>
+  ) -> _PostgrestQuery<R, [C.Value]> where C.Root == R, C.Value: Decodable & Sendable {
+    returning(scalar: R.columns[keyPath: column].postgrestExpression)
+  }
+
+  /// Requests one nullable column of the affected rows back, decoded as `[Value?]`.
+  ///
+  /// The same as the overload for a `NOT NULL` column, for a value that can be `NULL`: a nullable
+  /// column, a computed field, or a property you added to `Columns` for a JSON path.
+  ///
+  /// After ``_PostgrestQuery/maybeSingle()`` the value is a `Value??`: `nil` when the write matched
+  /// no row, and a wrapped `nil` when the column is `NULL`. Add `?? nil` to treat both as `nil`.
+  ///
+  /// - Parameter column: The column to return.
+  /// - Returns: A ``_PostgrestQuery`` decoding into `[Value?]`.
+  public func returning<C: _PostgrestNullableExpression>(
+    _ column: KeyPath<R.Columns, C>
+  ) -> _PostgrestQuery<R, [C.Value?]> where C.Root == R, C.Value: Decodable & Sendable {
+    returning(scalar: R.columns[keyPath: column].postgrestExpression)
+  }
+
+  /// Reading a nullable column as a non-optional value is an error with a clear message. Without
+  /// this overload the compiler fails to produce a diagnostic.
+  @available(
+    *, unavailable,
+    message:
+      "this column can be NULL, so each value is optional; after 'maybeSingle()', add '?? nil'"
+  )
+  public func returning<C: _PostgrestNullableExpression>(
+    _ column: KeyPath<R.Columns, C>
+  ) -> _PostgrestQuery<R, [C.Value]> where C.Root == R, C.Value: Decodable & Sendable {
+    fatalError("unavailable")
+  }
+
+  private func returning<Value>(scalar expression: String) -> _PostgrestQuery<R, [Value]> {
+    _PostgrestQuery(
+      scalarRowsOf: client,
+      request: representationRequest(select: "\(ScalarRow<Value>.alias):\(expression)"))
+  }
+
+  private func representationRequest(select columns: String? = nil) -> _PostgrestRequest {
     var request = request
     request.setPreference("return=representation")
-    return _PostgrestQuery(client: client, request: request)
+    if let columns {
+      request.query.append(URLQueryItem(name: "select", value: columns))
+    }
+    return request
   }
 
   /// Sends the request without asking for the affected rows.
@@ -174,6 +285,9 @@ extension _PostgrestMutation where Phase: _PostgrestExecutableMutationPhase {
   ///   .execute(count: .exact)
   ///   .count
   /// ```
+  ///
+  /// A count of `0` means the write matched no row, which under row level security includes a row
+  /// the user cannot see. `returning(_:)` gives the same answer as the rows themselves.
   ///
   /// This composes with ``returning()``, which sets a different `Prefer` preference: the count is
   /// applied when the request is sent, and each preference replaces only its own key.

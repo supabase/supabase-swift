@@ -93,6 +93,12 @@ public protocol _PostgrestOrderableExpression<Root, Value>: _PostgrestColumnExpr
 /// conforming, instead of the operator having to be redeclared on it.
 public protocol _PostgrestNullableExpression<Root, Value>: _PostgrestFilterableExpression {}
 
+/// A filterable expression whose value is never `NULL`.
+///
+/// Only a stored or generated `NOT NULL` column conforms. ``_PostgrestMutation/returning(_:)``
+/// reads one as a plain `Value`, which would throw on a `NULL` after the write is committed.
+public protocol _PostgrestNotNullExpression<Root, Value>: _PostgrestFilterableExpression {}
+
 /// Whether a stored column's database type admits `NULL`.
 ///
 /// A phantom type on ``_PostgrestStoredColumn``, never a value and never on the wire: it exists so
@@ -137,6 +143,9 @@ public struct _PostgrestStoredColumn<
 extension _PostgrestStoredColumn: _PostgrestNullableExpression
 where Nullability == _PostgrestNullable {}
 
+extension _PostgrestStoredColumn: _PostgrestNotNullExpression
+where Nullability == _PostgrestNotNull {}
+
 /// A stored `NOT NULL` column.
 public typealias _PostgrestColumn<Root: _PostgrestRelation, Value> =
   _PostgrestStoredColumn<Root, Value, _PostgrestNotNull>
@@ -175,6 +184,9 @@ public struct _PostgrestGeneratedColumn<
 
 extension _PostgrestGeneratedColumn: _PostgrestNullableExpression
 where Nullability == _PostgrestNullable {}
+
+extension _PostgrestGeneratedColumn: _PostgrestNotNullExpression
+where Nullability == _PostgrestNotNull {}
 
 /// A computed field: a scalar function whose only argument is `Root`'s row type, which PostgREST
 /// exposes as though it were a column.

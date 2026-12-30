@@ -232,6 +232,156 @@
       }
     }
 
+    /// A write returns rows of its own relation. It cannot return a selection declared against
+    /// another relation.
+    @Test func returningSelectionOfAnotherRelation() async {
+      await assertCompilation {
+        """
+        @_spi(Experimental) import PostgREST
+
+        struct Todo: _PostgrestWritableRelation {
+          static let relationName = "todos"
+          static let selectString = "*"
+
+          var id: Int
+
+          struct Columns: Sendable {
+            let id = _PostgrestColumn<Todo, Int>("id")
+          }
+
+          static let columns = Columns()
+
+          struct Draft: Encodable, Sendable {}
+        }
+
+        struct Comment: _PostgrestRelation {
+          static let relationName = "comments"
+          static let selectString = "*"
+
+          var id: Int
+
+          struct Columns: Sendable {}
+
+          static let columns = Columns()
+        }
+
+        struct CommentID: _PostgrestSelection {
+          typealias Source = Comment
+          static let selectString = "id"
+
+          var id: Int
+        }
+
+        func forbidden(_ client: PostgrestClient) {
+          _ = client.from(Todo.self).delete().where { $0.id.eq(1) }.returning(CommentID.self)
+        }
+        """
+      } diagnostics: {
+        """
+        @_spi(Experimental) import PostgREST
+
+        struct Todo: _PostgrestWritableRelation {
+          static let relationName = "todos"
+          static let selectString = "*"
+
+          var id: Int
+
+          struct Columns: Sendable {
+            let id = _PostgrestColumn<Todo, Int>("id")
+          }
+
+          static let columns = Columns()
+
+          struct Draft: Encodable, Sendable {}
+        }
+
+        struct Comment: _PostgrestRelation {
+          static let relationName = "comments"
+          static let selectString = "*"
+
+          var id: Int
+
+          struct Columns: Sendable {}
+
+          static let columns = Columns()
+        }
+
+        struct CommentID: _PostgrestSelection {
+          typealias Source = Comment
+          static let selectString = "id"
+
+          var id: Int
+        }
+
+        func forbidden(_ client: PostgrestClient) {
+          _ = client.from(Todo.self).delete().where { $0.id.eq(1) }.returning(CommentID.self)
+                                                                    ˄
+                                                                    ╰─ error: instance method 'returning' requires the types 'Todo' and 'CommentID.Source' (aka 'Comment') be equivalent
+        }
+        """
+      }
+    }
+
+    /// A nullable column returns `[Value?]`. Reading it as `[Value]` would throw on a `NULL`, after
+    /// the write is committed.
+    @Test func returningNullableColumnAsNotNull() async {
+      await assertCompilation {
+        #"""
+        @_spi(Experimental) import PostgREST
+
+        struct Todo: _PostgrestWritableRelation {
+          static let relationName = "todos"
+          static let selectString = "*"
+
+          var id: Int
+          var note: String?
+
+          struct Columns: Sendable {
+            let id = _PostgrestColumn<Todo, Int>("id")
+            let note = _PostgrestNullableColumn<Todo, String>("note")
+          }
+
+          static let columns = Columns()
+
+          struct Draft: Encodable, Sendable {}
+        }
+
+        func forbidden(_ client: PostgrestClient) async throws {
+          let _: [String] = try await client.from(Todo.self)
+            .delete().where { $0.id.eq(1) }.returning(\.note).execute().value
+        }
+        """#
+      } diagnostics: {
+        #"""
+        @_spi(Experimental) import PostgREST
+
+        struct Todo: _PostgrestWritableRelation {
+          static let relationName = "todos"
+          static let selectString = "*"
+
+          var id: Int
+          var note: String?
+
+          struct Columns: Sendable {
+            let id = _PostgrestColumn<Todo, Int>("id")
+            let note = _PostgrestNullableColumn<Todo, String>("note")
+          }
+
+          static let columns = Columns()
+
+          struct Draft: Encodable, Sendable {}
+        }
+
+        func forbidden(_ client: PostgrestClient) async throws {
+          let _: [String] = try await client.from(Todo.self)
+            .delete().where { $0.id.eq(1) }.returning(\.note).execute().value
+                                            ˄
+                                            ╰─ error: 'returning' is unavailable: this column can be NULL, so each value is optional; after 'maybeSingle()', add '?? nil'
+        }
+        """#
+      }
+    }
+
     /// A `tstzrange` filter rejects a `daterange`, though both hold points in time.
     @Test func rangeFilterOnSiblingRangeType() async {
       await assertCompilation {
