@@ -61,7 +61,7 @@ extension SupabaseError {
   /// }
   /// ```
   ///
-  /// It is `true` when this error, or an error it wraps at any depth, is a `URLError` other than
+  /// It is `true` when this error wraps, at any depth, a `URLError` other than
   /// `URLError.cancelled`. So it also covers a database call that failed with kind `accessToken`
   /// because the session refresh before it could not reach the Auth server.
   ///
@@ -70,12 +70,13 @@ extension SupabaseError {
   public var isNetworkFailure: Bool {
     var next = underlyingError
     while let error = next {
-      if let urlError = error as? URLError {
-        return urlError.code != .cancelled
+      let nsError = error as NSError
+      if nsError.domain == NSURLErrorDomain {
+        return nsError.code != NSURLErrorCancelled
       }
       next =
         (error as? any SupabaseError)?.underlyingError
-        ?? (error as NSError).userInfo[NSUnderlyingErrorKey] as? any Error
+        ?? nsError.userInfo[NSUnderlyingErrorKey] as? any Error
     }
     return false
   }
