@@ -66,6 +66,23 @@ of rows that the user cannot see is not an error either. It changes no rows. An 
 `update` whose new row fails a policy check, throws with the code
 ``PostgrestError/Code-swift.struct/insufficientPrivilege``.
 
+### Network failures
+
+To show an offline message, check `isNetworkFailure`. Every error of the SDK has it:
+
+```swift
+do {
+  try await supabase.from("todos").select().execute()
+} catch let error as any SupabaseError where error.isNetworkFailure {
+  showOfflineBanner()
+}
+```
+
+It looks through every wrapped error for a `URLError`. That matters when the session has expired:
+the call first refreshes it, and when that refresh cannot reach the Auth server, the kind is
+``PostgrestError/Kind-swift.struct/accessToken``, not
+``PostgrestError/Kind-swift.struct/transport``.
+
 ### Transport failures and retries
 
 A transport failure means no answer arrived, so whether the database applied the request is

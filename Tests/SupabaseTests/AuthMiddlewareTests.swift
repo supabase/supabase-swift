@@ -638,17 +638,18 @@ private let storageRLSDenialBody = Data(
     .utf8)
 
 func sessionJSON(
-  accessToken: String,
-  refreshToken: String,
-  userID: String = "f33d3ec9-a2ee-47c4-80e1-5bd919f3d8b8"
+  accessToken: String = "token-1",
+  refreshToken: String = "refresh-1",
+  userID: String = "f33d3ec9-a2ee-47c4-80e1-5bd919f3d8b8",
+  expiresIn: Int = 3600
 ) -> Data {
   Data(
     """
     {
       "access_token": "\(accessToken)",
       "token_type": "bearer",
-      "expires_in": 3600,
-      "expires_at": \(Int(Date().timeIntervalSince1970) + 3600),
+      "expires_in": \(expiresIn),
+      "expires_at": \(Int(Date().timeIntervalSince1970) + expiresIn),
       "refresh_token": "\(refreshToken)",
       "user": {
         "id": "\(userID)",

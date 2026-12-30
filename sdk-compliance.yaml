@@ -173,6 +173,7 @@ supporting_symbols:
   - SupabaseError.message
   - SupabaseError.response
   - SupabaseError.underlyingError
+  - SupabaseError.isNetworkFailure
   - SupabaseError.errorDescription
   - HTTPErrorResponse
   - HTTPErrorResponse.init
