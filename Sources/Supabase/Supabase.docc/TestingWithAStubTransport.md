@@ -36,10 +36,17 @@ func makeClient(transport: any ClientTransport) throws -> SupabaseClient {
   try SupabaseClient(
     supabaseURL: URL(string: "https://test.supabase.co")!,
     supabaseKey: "test-key",
-    configuration: .init(global: .init(http: .init(transport: transport)))
+    configuration: .init(
+      auth: .init(storage: InMemoryAuthStorage()),
+      global: .init(http: .init(transport: transport))
+    )
   )
 }
 ```
+
+Keep the session in memory with `InMemoryAuthStorage`. The default storage is the Keychain, and a
+test bundle without a host app cannot use it on iOS: every request then fails before it is sent.
+In memory, a test also starts with no session and leaves none behind.
 
 Let the code under test receive the client as a parameter. Do not let it read a global client.
 
