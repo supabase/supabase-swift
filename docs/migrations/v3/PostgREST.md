@@ -279,7 +279,9 @@ cancel its task. The call then throws `CancellationError`.
 
 v3 adds a typed query API: the `@Table` and `@SelectionOf` macros, `from(Todo.self)` and
 `schema(MySchema.self)`. The entry points are `@_spi(Experimental)`, and the types it declares
-have a `_` prefix. The API can change in a minor release.
+have a `_` prefix. The API can change in a minor release. The
+[Typed Queries](../../../Sources/PostgREST/PostgREST.docc/TypedQueries.md#why-the-api-is-experimental)
+article says why, and when that ends.
 
 ```swift
 @_spi(Experimental) import Supabase

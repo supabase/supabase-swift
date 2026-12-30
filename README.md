@@ -231,6 +231,11 @@ for try await chunk in response.body {
 supabase gen types --lang swift --local > Sources/App/Database.swift
 ```
 
+The typed query API that uses these structs is experimental: its shape can change in a minor
+release, and a file that queries with them needs `@_spi(Experimental) import Supabase`. The
+[Typed Queries](Sources/PostgREST/PostgREST.docc/TypedQueries.md#why-the-api-is-experimental)
+article says why, and when that ends.
+
 The generated file imports `PostgrestMacros`, which the `Supabase` product does not include. Add
 both products to the target that compiles it:
 

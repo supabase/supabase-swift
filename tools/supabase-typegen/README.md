@@ -60,8 +60,9 @@ schema with its generated models. After changing a migration there, refresh the 
 the goldens.
 
 The generated file starts with a comment that says not to edit it, names the generator release
-(`version` in `Version.swift`), and names the `PostgrestMacros` product that its import needs, since
-the `Supabase` product does not include it. The goldens hold `VERSION` in place of the release, so
+(`version` in `Version.swift`), names the `PostgrestMacros` product that its import needs, since
+the `Supabase` product does not include it, and says that the typed query API is experimental. When
+that API becomes stable, remove those lines from the header. The goldens hold `VERSION` in place of the release, so
 a release bump does not change them.
 
 A Postgres enum becomes a Swift `enum` (`String, Codable, Hashable, Sendable,
